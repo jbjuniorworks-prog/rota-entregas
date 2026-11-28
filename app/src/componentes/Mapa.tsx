@@ -11,7 +11,7 @@ import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
 import {longeDoProprioCep} from '../logica/longeDoCep';
-import {numerosDaShopee} from '../logica/paradasDaShopee';
+import {etiquetaDaParada} from '../logica/paradasDaShopee';
 import {haversine} from '../logica/geo';
 import {anguloLegivel, inicioDoGiro, proximoGiro, suavizarGiro} from '../logica/giro';
 import {A_FRENTE_ALTURA, olharAFrente, passoDoSeguir, SEGUIR_ATE_M, type Leitura} from '../logica/seguir';
@@ -176,13 +176,6 @@ const iconeDeMim = (rumo: number | null) => L.divIcon({
   html: `<div class="eu">${rumo == null ? '' : `<i style="transform:rotate(${Math.round(rumo)}deg) translateY(-17px)"></i>`}</div>`,
 });
 
-function balaoDoGrupo(g: {stops: string[]; adicionais: number; pacotes: number}): string {
-  const daParada = [
-    g.stops.length ? `P${g.stops.slice(0, 3).join('+')}${g.stops.length > 3 ? '+' : ''}` : '',
-    g.adicionais ? 'ADS' : '',
-  ].filter(Boolean).join(' ');
-  return [daParada, g.pacotes > 1 ? `×${g.pacotes}` : ''].filter(Boolean).join(' ');
-}
 
 interface NoMapa {
   mk: L.Marker;
@@ -423,11 +416,7 @@ export default function Mapa() {
         const pendentes = g.ps.filter(x => !x.entregue);
         // O Leaflet põe o texto do balão como HTML. O número da parada só entra com dígitos
         // (numeroDaParada), mas essa trava mora longe daqui: escapar aqui não depende dela.
-        const balao = esc(((xarope ? '! ' : '') + balaoDoGrupo({
-          stops: numerosDaShopee(pendentes),
-          adicionais: pendentes.filter(x => x.adicional).length,
-          pacotes: pendentes.reduce((n, x) => n + (x.unidades || 1), 0),
-        })).trim());
+        const balao = esc(((xarope ? '! ' : '') + etiquetaDaParada(pendentes)).trim());
         const sig = [onde.lat, onde.lng, rotulo, cor, apagado, borda, balao, giro].join('|');
         const antes = pinos.current[chave];
         if (antes && antes.sig === sig) continue;

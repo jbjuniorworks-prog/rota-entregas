@@ -52,6 +52,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .metros{font-size:22px;font-weight:800;line-height:1.1}
 .faixa .rua{font-size:18px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .faixa .frase{font-size:14px;opacity:.85}
+.etiqueta-parada{flex:none;font-weight:800;font-size:15px;background:#111827;color:#fff;border-radius:6px;padding:1px 6px}
 .faixa .depois{grid-column:1/-1;font-size:15px;font-weight:600;opacity:.9}
 #app:has(.faixa) .leaflet-top.leaflet-left{top:110px}
 #app:has(#status.on):has(.faixa) .leaflet-top.leaflet-left{top:190px}

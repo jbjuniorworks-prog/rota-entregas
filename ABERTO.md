@@ -162,6 +162,16 @@ Fora da lista:
 - Testado: 2 e2e (girado, o balão aparece em pé, acima e alinhado ao pino; com o norte para cima, o de sempre).
   Sem o balão no pino, quebra. O primeiro ajuste o encostava na cabeça do pino; o teste pegou. Tipos, 841 de
   unidade e 449 e2e. Print a 412×915.
+- Depois, o dono: "precisamos ver qual parada é para pegar os pacotes, igual P4×5, e ao chegar poderia abrir a
+  aba onde tem Entreguei, para adiantar". Na mesma branch:
+  - A etiqueta "P4 ×5" (`etiquetaDaParada`, em `logica/paradasDaShopee.ts`, que era o balão do mapa) aparece
+    também na barra do cartão minimizado, antes do endereço, e na faixa da chegada, junto do "Chegando".
+  - Com o cartão minimizado, a menos de 60 m da próxima (GPS de até 30 m), ele abre sozinho com os botões de
+    entregar. Uma vez por parada: minimizou de novo, fica. Não mexe na escolha de minimizar: entregue ela, a
+    próxima já vem minimizada. Conta `abriu-ao-chegar`.
+  - Testado: 4 de unidade da etiqueta, 3 e2e (a barra mostra a etiqueta; abre a 40 m e não a 200 m, e não reabre
+    depois de minimizar; depois da entrega, a próxima minimizada) e a faixa com a etiqueta. Sem abrir ao chegar e
+    sem as etiquetas, quebram. Tipos, 845 de unidade e 452 e2e. Print da barra a 412 px.
 
 ## O giro suave (28/11, dono, depois de ver na rua: "ficou bom, só não está suave, parece que vira dando umas pancadas"): publicado em 28/11 (#64)
 
