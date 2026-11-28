@@ -24,7 +24,7 @@ const feitaNaLinha = (id: string) => { const p = loja.parada(id); return !!(p?.e
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]!));
 
-function icone(texto: string, cor: string, apagado = false, borda = '', ids = '', giro = 0) {
+function icone(texto: string, cor: string, apagado = false, borda = '', ids = '', giro = 0, balao = '') {
   // Não verificado (dono, 19/10): vazado, com a cor da área na borda e no número, para a cor da
   // área continuar dizendo de que área é. A borda de dúvida, quando há, fica no lugar da dela.
   const vazio = /\bnao-verificado\b/.test(borda);
@@ -35,7 +35,9 @@ function icone(texto: string, cor: string, apagado = false, borda = '', ids = ''
   // em pé: com o mapa girado, o pino gira de volta em volta da ponta (giro.ts)
   return L.divIcon({
     className: '', iconSize: [30, 30], iconAnchor: [15, 30],
-    html: `<div class="em-pe">${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
+    // `balao` já vem escapado: o número da parada, desenhado no pino só com o mapa girado (o balão do
+    // Leaflet giraria torto). Dono, 28/11: "tem que deixar a parada mostrando no pino".
+    html: `<div class="em-pe">${balao ? `<span class="balao-em-pe">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
   });
 }
 
@@ -434,7 +436,7 @@ export default function Mapa() {
         // separa dois pinos no mesmo lugar. Acima dos nomes das ruas, que não se tocam.
         const camada = apagado ? POR_BAIXO : 0;
         if (!antes) {
-          const mk = L.marker([onde.lat, onde.lng], {icon: icone(rotulo, cor, apagado, borda, chave, giro), zIndexOffset: camada});
+          const mk = L.marker([onde.lat, onde.lng], {icon: icone(rotulo, cor, apagado, borda, chave, giro, balao), zIndexOffset: camada});
           // O pino abre o cartão de baixo com as entregas dele, os mesmos botões do cartão da
           // próxima. O balão do Leaflet era pequeno para o dedo e montado em texto, à parte.
           mk.on('click', () => {
@@ -454,7 +456,7 @@ export default function Mapa() {
           antes.lat = onde.lat;
           antes.lng = onde.lng;
         }
-        antes.mk.setIcon(icone(rotulo, cor, apagado, borda, chave, giro));
+        antes.mk.setIcon(icone(rotulo, cor, apagado, borda, chave, giro, balao));
         // a mesma pilha pode virar entregue (uma parada só) ou voltar, com o desfazer
         antes.mk.setZIndexOffset(camada);
         // o zoom abre e fecha o leque: o balão muda de lugar com a inclinação

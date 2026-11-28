@@ -136,6 +136,32 @@ test('tocando num pino com o mapa girado, o cartão abre nele e o pino fica à v
   expect(onde.dentro, 'o pino tocado à vista').toBe(true);
 });
 
+// Dono, 28/11, com a foto do mapa girado: "tem que deixar a parada mostrando no pino". O balão "P" do
+// Leaflet ficava escondido enquanto o mapa girava.
+test('com o mapa girado, o número da parada aparece em pé, em cima do pino', async ({page}) => {
+  await andandoParaOLeste(page);
+  await expect.poll(() => giroDoMapa(page)).toBe(-90);
+  await page.waitForTimeout(800);
+  const balao = page.locator('#map .balao-em-pe').first();
+  await expect(balao).toBeVisible();
+  // P e o número da parada da Shopee, ou ADS, a entrega a mais sem número
+  await expect(balao).toHaveText(/^(! )?(P\d|ADS)/);
+  const pos = await balao.evaluate(b => {
+    const r = b.getBoundingClientRect(), p = b.parentElement!.querySelector('.pino')!.getBoundingClientRect();
+    return {largo: r.width > r.height, acima: r.bottom <= p.top + 4, alinhado: Math.abs((r.left + r.width / 2) - (p.left + p.width / 2)) < 4};
+  });
+  expect(pos, 'deitado no mapa girado, ele ficaria mais alto que largo e ao lado do pino').toEqual({largo: true, acima: true, alinhado: true});
+});
+
+test('com o norte para cima, o balão da parada é o de sempre', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await gps(page, P.lat, P.lng, null, null);
+  await montar(page);
+  await expect(page.locator('#map .leaflet-tooltip.balao').first()).toBeVisible();
+  await expect(page.locator('#map .balao-em-pe').first()).toBeHidden();
+});
+
 test('abrindo o cartão de um pino, o norte volta para cima', async ({page}) => {
   await andandoParaOLeste(page);
   await expect.poll(() => giroDoMapa(page)).toBe(-90);

@@ -154,7 +154,16 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O giro suave (28/11, dono, depois de ver na rua: "ficou bom, só não está suave, parece que vira dando umas pancadas"): na branch `giro-suave`
+## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
+
+- Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o
+  mesmo texto ("P30", "ADS", "×4", "!") é desenhado dentro do próprio pino, acima dele, e fica em pé com o pino
+  (gira de volta em volta da ponta). Com o norte para cima, continua o balão de sempre.
+- Testado: 2 e2e (girado, o balão aparece em pé, acima e alinhado ao pino; com o norte para cima, o de sempre).
+  Sem o balão no pino, quebra. O primeiro ajuste o encostava na cabeça do pino; o teste pegou. Tipos, 841 de
+  unidade e 449 e2e. Print a 412×915.
+
+## O giro suave (28/11, dono, depois de ver na rua: "ficou bom, só não está suave, parece que vira dando umas pancadas"): publicado em 28/11 (#64)
 
 - Causas, pelo código: o giro mudava de 10 em 10 graus; cada leitura do GPS reiniciava uma animação de CSS de
   0,6 s; e o mapa pulava de lugar a cada leitura, sem animação, o que no mapa girado parecia mais um tranco.
