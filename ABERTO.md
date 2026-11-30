@@ -167,6 +167,17 @@ Fora da lista:
   Sem desgirar o toque, sem desgirar o arrasto e sem os dois dedos, cada um quebra. Tipos, 849 de unidade e 463 e2e.
   No celular, falta ver a torção junto com a pinça.
 
+## Aviso de CEPs diferentes na mesma parada da Shopee: medido e recusado (30/11, dono: "faça o aviso também")
+
+- O caso: o pedido da Rua C, 100 (Lot. Galego, CEP 49008-590) veio na mesma P6 da Rua C, 47 (Lot. Santa Rita, CEP
+  49007-400), com o pino da planilha a 4 m da 47; foi entregue lá, e a casa certa ficava a 2,8 km (porta de admin
+  id 7224, gravada com o ponto que o dono mandou).
+- Medido em todas as rotas da nuvem (8.028 paradas da Shopee): 792 (9,9%) juntam CEPs diferentes; nas 635 com as duas
+  portas conhecidas, a distância mediana é 38 m, 394 a até 50 m, e só 58 a mais de 300 m. Os 5 primeiros dígitos do
+  CEP diferentes não separam: mediana de 24 m. O mesmo nome de rua com CEP diferente (167 paradas) também é quase
+  sempre o mesmo lugar.
+- Um aviso por esse critério apareceria numa parada a cada dez e acertaria uma vez a cada catorze: barulho. Não entra.
+
 ## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
