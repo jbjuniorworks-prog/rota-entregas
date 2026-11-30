@@ -154,7 +154,17 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
+## O nome do arquivo que virava parada (30/11, dono, com print: "ao compartilhar o arquivo, fica assim"): na branch `compartilhar-sem-titulo`
+
+- A planilha compartilhada do WhatsApp chega com um texto junto ("Documento de Jb", o nome de quem mandou). O
+  texto que não tinha cara de endereço entrava linha a linha, e virava uma parada "Não encontrado".
+- Agora, com arquivo junto, só entra do texto o que tem cara de endereço (`extrairEnderecos`). Sem arquivo, o
+  texto continua entrando linha a linha, como antes.
+- Testado: 2 e2e (a planilha com "Documento de Jb" entra sem a parada a mais; um endereço escrito junto com o
+  arquivo continua entrando). O primeiro quebra sem o conserto, com a parada "Documento de Jb". Tipos, 845 de
+  unidade e 455 e2e.
+
+## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): publicado em 30/11 (#67)
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
   todos). Agora também no topo do Admin: endereço, código do pacote ou bairro, com dia, motorista e de onde vem o
