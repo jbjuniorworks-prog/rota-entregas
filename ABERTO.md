@@ -154,7 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
+## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
+
+- A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
+  todos). Agora também no topo do Admin: endereço, código do pacote ou bairro, com dia, motorista e de onde vem o
+  ponto (onde a entrega foi marcada, ou a posição da planilha).
+- Cada entrega achada, e a entrega aberta no mapa do app, tem "Maps", "Waze" e "Copiar localização" (o link do
+  Google Maps do ponto; sem área de transferência, o link fica na mensagem para copiar à mão).
+- A lista dos achados saiu do Conferir para `componentes/EntregasAntigas.tsx`, usada pelos dois.
+- Testado: 4 e2e (a busca no Admin com o motorista e o Ver no mapa; o Maps e o Waze no ponto da entrega; o copiar
+  na área de transferência; os botões no cartão da entrega aberta). Sem a busca no Admin e sem os botões, quebram.
+  Tipos, 845 de unidade e 457 e2e; uma vez o "salto do GPS" estourou o tempo abrindo o navegador (máquina
+  ocupada), e passou 5 de 5 sozinho.
+
+## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): publicado em 30/11 (#66)
 
 - Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o
   mesmo texto ("P30", "ADS", "×4", "!") é desenhado dentro do próprio pino, acima dele, e fica em pé com o pino

@@ -79,3 +79,16 @@ export function estouNaPortaDaAntiga() {
     status('Porta marcada onde você está. Vai para a nuvem assim que houver internet.', 6000);
   }, () => status('Não consegui a sua posição. Use "Marcar no mapa".', 6000), 'Pegando a sua posição…');
 }
+
+// O link do ponto no Google Maps, para colar no WhatsApp ou onde precisar (dono, 29/11).
+export async function copiarLocalizacao(p: {lat: number; lng: number}) {
+  const link = `https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+  contar('antiga-copiar');
+  try {
+    await navigator.clipboard.writeText(link);
+    status('Localização copiada: ' + link, 5000);
+  } catch {
+    // sem a área de transferência (navegador sem permissão): o link fica na tela para copiar à mão
+    status('Não consegui copiar. O link: ' + link, 15000);
+  }
+}

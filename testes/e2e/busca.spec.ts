@@ -197,4 +197,55 @@ test.describe('quem administra', () => {
     await page.locator('[data-dias-anteriores]').click();
     await expect(page.locator('[data-antiga] [data-motorista]')).toHaveText('Motorista: Pedro');
   });
+
+  // Dono, 29/11: "na parte de administração, tentei achar uma entrega específica, olhar no mapa, pegar a
+  // localização de uma planilha que já foi feita, e não dá; tá muita burocracia". A busca morava no Conferir.
+  test('acha a entrega pelo Admin, com o motorista, e abre no mapa do app', async ({page, nuvem}) => {
+    entregasAntigas(nuvem, 'Pedro');
+    await abrir(page);
+    await menu(page, /^Admin/);
+    await page.getByLabel('Procurar uma entrega').fill('acacias 77');
+    await page.locator('[data-procurar-entrega]').getByRole('button', {name: 'Procurar'}).click();
+    const antiga = page.locator('[data-procurar-entrega] [data-antiga]');
+    await expect(antiga).toHaveCount(1);
+    await expect(antiga.locator('[data-motorista]')).toHaveText('Motorista: Pedro');
+    await expect(antiga.locator('[data-de-onde]')).toHaveText('Ponto: onde a entrega foi marcada');
+    await antiga.getByRole('button', {name: 'Ver no mapa'}).click();
+    await expect(page.locator('[data-folha="antiga"]')).toBeVisible();
+  });
+});
+
+// "Às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá" (dono, 29/11)
+test.describe('ir até o lugar de uma entrega de outro dia', () => {
+  test.use({permissions: ['clipboard-read', 'clipboard-write']});
+
+  async function achar(page, nuvem: NuvemFalsa) {
+    entregasAntigas(nuvem);
+    await abrir(page);
+    await menu(page, 'Procurar uma entrega');
+    await page.getByLabel('Buscar').fill('acacias 77');
+    await page.locator('[data-dias-anteriores]').click();
+    return page.locator('[data-antiga]');
+  }
+
+  test('o Maps e o Waze levam ao ponto onde a entrega foi marcada', async ({page, nuvem}) => {
+    const antiga = await achar(page, nuvem);
+    await expect(antiga.getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9601,-37\.0602/);
+    await expect(antiga.getByRole('link', {name: 'Waze'})).toHaveAttribute('href', /ll=-10\.9601,-37\.0602/);
+  });
+
+  test('"Copiar localização" põe o link do ponto na área de transferência', async ({page, nuvem}) => {
+    const antiga = await achar(page, nuvem);
+    await antiga.getByRole('button', {name: 'Copiar localização'}).click();
+    await expect(page.locator('#status')).toContainText('Localização copiada');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://www.google.com/maps?q=-10.960100,-37.060200');
+  });
+
+  test('aberta no mapa do app, a entrega também tem o Maps, o Waze e o copiar', async ({page, nuvem}) => {
+    const antiga = await achar(page, nuvem);
+    await antiga.getByRole('button', {name: 'Ver no mapa'}).click();
+    const cartao = page.locator('[data-folha="antiga"]');
+    await expect(cartao.getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9601,-37\.0602/);
+    await expect(cartao.getByRole('button', {name: 'Copiar localização'})).toBeVisible();
+  });
 });

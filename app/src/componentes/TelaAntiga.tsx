@@ -2,6 +2,7 @@ import * as A from '../acoes';
 import {diaCurto} from '../logica/diaNovo';
 import {useLoja} from '../loja';
 import {AvisoXarope, Cabecalho, ComentariosDoLugar, MarcarXarope} from './comuns';
+import {IrAoLugar} from './EntregasAntigas';
 
 // A entrega de outro dia, no mapa, como um pino da rota (dono, 26/11: "aparecer igual como se
 // estivesse em rota: entregou errado, cliente xarope, comentário, pra o entregador lembrar melhor").
@@ -25,6 +26,7 @@ export function CartaoAntiga() {
       {x.codigo ? ` · pacote ${x.codigo}` : ''}
       {' · '}{x.ponto?.daEntrega ? 'no mapa, onde a entrega foi marcada' : 'no mapa, a posição da planilha'}
     </div>
+    {x.ponto && <IrAoLugar ponto={x.ponto} />}
     {!x.chave
       ? <div className="aviso">Esta entrega veio sem CEP e sem bairro: não dá para guardar a porta, o cliente xarope nem o comentário.</div>
       : <>
