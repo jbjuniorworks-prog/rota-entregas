@@ -13,6 +13,7 @@ import {guarda, loja, status, useLoja, type Marca} from '../loja';
 import * as Adm from '../servicos/admin';
 import {nuvem} from '../servicos/nuvem';
 import {PortasExplicadas} from './comuns';
+import {ProcurarEntrega} from './EntregasAntigas';
 
 const CORES_MOTORISTA = ['#1d4ed8', '#db2777', '#ea580c', '#0d9488', '#7c3aed', '#65a30d'];
 // a mesma cor para o mesmo motorista em todo o Admin: na lista, nas marcadas e no mapa do dia
@@ -151,6 +152,7 @@ export function TelaAdmin() {
   return <div className="corpo">
     <h2>Administração</h2>
     <div className="linha" style={{marginTop: 0}}><button className="btn" onClick={carregar} disabled={lendo}>{lendo ? 'Buscando…' : '↻ Atualizar'}</button></div>
+    <ProcurarEntrega />
     {erro && <div className="aviso">Não consegui carregar: {erro}</div>}
     {(!motoristas || !rotas || !lugares) && !erro && <div className="info">Carregando…</div>}
     <NumerosDoDia dia={dia} esperando={esperando} faltam={falhas.map(f => f.curto)} pendencias={pendencias || []} />
