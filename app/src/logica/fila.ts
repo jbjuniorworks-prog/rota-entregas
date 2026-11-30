@@ -37,7 +37,9 @@ export type Operacao =
   // o texto inteiro, nunca a mudança: reenviado, dá no mesmo; vazio apaga (034)
   | {tipo: 'comentario'; chave: string; texto: string}
   // o id feito no celular: reenviado, o banco não põe de novo (035)
-  | {tipo: 'relato'; id: string; texto: string; contexto: Record<string, unknown>};
+  | {tipo: 'relato'; id: string; texto: string; contexto: Record<string, unknown>}
+  // o trecho da linha que ele largou e o caminho que fez no lugar (036, logica/desviosDaLinha.ts)
+  | {tipo: 'desvio'; id: string; quando: number; evitado: [number, number][]; feito: [number, number][]};
 
 export interface ItemRegistro {
   tn: string;
@@ -85,6 +87,7 @@ export interface ClienteNuvem {
   comentar(chave: string, texto: string): Promise<void>;
   comentarios(chaves: string[]): Promise<ComentarioDaNuvem[]>;
   relatar(id: string, texto: string, contexto: Record<string, unknown>): Promise<void>;
+  registrarDesvio(id: string, quando: number, evitado: [number, number][], feito: [number, number][]): Promise<void>;
   marcarComercial(chave: string): Promise<void>;
   // `todas`: o admin tirando a marca de todos; senão, só a de quem manda
   tirarComercial(chave: string, todas: boolean): Promise<void>;
@@ -164,6 +167,8 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         await c.comentar(op.chave, op.texto);
       } else if (op.tipo === 'relato') {
         await c.relatar(op.id, op.texto, op.contexto);
+      } else if (op.tipo === 'desvio') {
+        await c.registrarDesvio(op.id, op.quando, op.evitado, op.feito);
       } else {
         await c.apagarCorrecao(op.chave, op.lat, op.lng);
       }

@@ -154,7 +154,19 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Como cada um vai de pino em pino, e o "Ir até aqui" (30/11, dono: "o que podemos fazer para o app pensar melhor na hora de fazer a rota, ou de como estamos dirigindo e se adaptar"; "dentro do app ter um 'ir até esse pino'"; "analisar como cada motorista vai para os pinos"): na branch `ir-ate-aqui`
+## O app aprendendo com os desvios (30/11, dono: "temos que ensinar com o que estamos rodando, já que estou fazendo tudo para evitar que abram outros mapas"): na branch `aprender-desvios`; **falta o dono rodar a 036**
+
+- O "Teste do caminho" (24/11) grava só no celular e não ensina nada: era para medir bateria e cobertura.
+- Feito, a coleta: cada vez que o caminho é refeito porque ele largou a linha (252 vezes na semana de 23 a 30/11),
+  o celular guarda o rastro do último minuto e meio (GPS de até 30 m), acha onde ele saiu (o último ponto ainda a
+  25 m da linha), e 45 s depois manda pela fila o trecho evitado (300 m da linha dali) e o caminho que fez no lugar,
+  até 60 pontos cada. Nada da entrega: nem endereço, nem cliente, nem parada. Conta `desvio-anotado`.
+- `supabase/036_desvios.sql`: tabela `desvios` sem acesso direto; `registrar_desvio` (conta ativa, id do celular)
+  e `desvios_recentes` (só admin). Sem a 036, os desvios esperam na fila do celular.
+- Próximo, depois de uma semana de desvios: juntar os trechos evitados por mais de um motorista ou dia, e o app
+  pedir ao serviço de ruas um caminho que não passe por eles.
+
+## Como cada um vai de pino em pino, e o "Ir até aqui" (30/11, dono: "o que podemos fazer para o app pensar melhor na hora de fazer a rota, ou de como estamos dirigindo e se adaptar"; "dentro do app ter um 'ir até esse pino'"; "analisar como cada motorista vai para os pinos"): publicado em 30/11 (#79)
 
 - Medido, 14 dias, em linha reta entre os pontos das entregas na ordem em que foram marcadas, contra o melhor caminho
   pelos mesmos pontos (vizinho mais perto + 2-opt) e contra a ordem da Shopee:
