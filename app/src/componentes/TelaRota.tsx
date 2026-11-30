@@ -202,6 +202,8 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
     {confirmada
       ? <div className="fileira">{entregar}{ir}</div>
       : <><div className="fileira">{entregar}</div><div className="fileira">{ir}</div></>}
+    {/* sem porta verificada: pedir a localização ao cliente (dono, 30/11) */}
+    {!confirmada && <div className="trecho-maps"><button className="link" data-acao="pedir-localizacao" data-ids={ids} onClick={() => A.pedirLocalizacao(abertas[0])}>Pedir a localização no WhatsApp</button></div>}
     {trecho && paradasDoTrecho > 1 && <div className="trecho-maps">
       <a className="link" data-acao="maps-varios" data-ids={ids} data-pontos={trecho.length} href={linkMapsVarios(trecho.map(x => x.alvo))}
         onClick={() => A.contar('maps-varios')} target="_blank" rel="noopener">Maps com as próximas {paradasDoTrecho}</a>
@@ -462,6 +464,7 @@ function CartaoProxima() {
         ? <button className="link" onClick={() => A.estouAqui(alvo)}>Pino errado? Estou aqui</button>
         : <button className="link" data-acao="porta-errada" onClick={() => { A.contar('porta-errada'); A.estouAqui(alvo); }}>Porta errada? Estou aqui</button>}
       {alvo.precisao !== 'confirmado' && <button className="link" data-acao="colar-link" onClick={() => A.colarLinkDoMapa(alvo)}>Colar link do mapa</button>}
+      {alvo.precisao !== 'confirmado' && <button className="link" data-acao="pedir-localizacao" onClick={() => A.pedirLocalizacao(alvo)}>Pedir a localização no WhatsApp</button>}
       <a className="link" href={linkMaps(alvo as Ponto)} onClick={() => A.contar('maps')} target="_blank" rel="noopener">Google Maps</a>
       <button className="link" data-escolher-maps onClick={A.escolherParaMaps}>Escolher pinos para o Maps</button>
     </div>

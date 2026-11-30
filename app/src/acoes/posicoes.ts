@@ -13,6 +13,7 @@ import {entregaDoEndereco, marcarSeparada, separarParada} from '../logica/import
 import {CHAVES} from '../logica/guarda';
 import {localDeHoje} from '../logica/localGuardado';
 import {portaDesfazivel} from '../logica/desfazerPorta';
+import {linkDoWhatsAppPara, mensagemPedirLocalizacao, numeroParaWhatsApp} from '../logica/telefone';
 import type {Parada, PortaAntes, Ponto} from '../logica/tipos';
 import {guarda, loja, MINIMIZADO, status} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
@@ -728,6 +729,22 @@ export function comMinhaPosicao(
     pos => usar(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
     err => semGps(err.code === 1 ? 'permissão negada. Libere a localização para este site.' : err.message),
     {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+}
+
+// Pedir a localização ao cliente pelo WhatsApp (logica/telefone.ts). O número que ele copiou do app da Shopee
+// aparece já na caixa, para ele conferir: um número velho na área de transferência levaria a mensagem a
+// outro cliente. Ele não é guardado.
+export async function pedirLocalizacao(p: Parada) {
+  contar('pedir-localizacao');
+  let copiado = '';
+  try { copiado = await navigator.clipboard.readText(); } catch {}
+  const sugestao = numeroParaWhatsApp(copiado) ? copiado.trim() : '';
+  const digitado = prompt('Número do cliente (copie do app da Shopee):', sugestao);
+  if (digitado == null) return;
+  const numero = numeroParaWhatsApp(digitado);
+  if (!numero) { status('Não reconheci esse número. Confira os dígitos, com o DDD.', 6000); return; }
+  window.open(linkDoWhatsAppPara(numero, mensagemPedirLocalizacao(p.texto)), '_blank', 'noopener');
+  status('Quando o cliente mandar a localização, use o Compartilhar do WhatsApp para mandar ao app, ou copie o link e toque em "Colar link do mapa".', 10000);
 }
 
 export function estouAqui(p: Parada) {

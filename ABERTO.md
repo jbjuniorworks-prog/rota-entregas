@@ -154,7 +154,18 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Pôr o pino onde ele está, de longe (30/11, vídeo do João pelo dono: "tentando arrumar um pino e não consegue"): na branch `pino-onde-estou`
+## Pedir a localização ao cliente pelo WhatsApp (30/11, dono: "nos endereços que não estão verificados, mandar msg no zap deles"; Luan, no grupo: "tem uns números com 55 79 e 55 55 79 que o WhatsApp não identifica"): na branch `pedir-localizacao`
+
+- A planilha não traz telefone, e mandar sozinho exigiria o número e a API paga do WhatsApp Business. Na rota do
+  dono de 30/11, 4 dos 40 endereços que faltavam não tinham porta verificada.
+- Feito: nas entregas sem porta verificada, "Pedir a localização no WhatsApp" (cartão da próxima e cartão do
+  pino). Pede o número (vem já com o que ele copiou do app da Shopee, para conferir), arruma o formato (55 repetido,
+  0 do interurbano, sem DDD vira 79, celular sem o 9) e abre a conversa com a mensagem pronta. Conta
+  `pedir-localizacao`.
+- O número não é guardado nem vai para a nuvem: monta o link e some. A resposta do cliente entra pelo Compartilhar
+  ou pelo "Colar link do mapa", que já existiam.
+
+## Pôr o pino onde ele está, de longe (30/11, vídeo do João pelo dono: "tentando arrumar um pino e não consegue"): publicado em 30/11 (#77)
 
 - No vídeo (28 s): a #34 (P18, Rodovia dos Náufragos, 88) com o pino a 6,5 km. O "Entreguei aqui" entregou e deixou
   o pino lá (a régua dos 3 km, do Pedro na base, 26/10); ele arrastou e aproximou o mapa uns 10 s, entrou no
