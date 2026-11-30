@@ -1,5 +1,6 @@
 import {describe, expect, it, test} from 'vitest';
-import {cartaoAoAndar, MOVER_M, olharAFrente, passoDoSeguir, SAIR_DO_CARTAO_M, SEGUIR_ATE_M, type Leitura} from './seguir';
+import {adiante, cartaoAoAndar, MOVER_M, olharAFrente, passoDoSeguir, ritmoDoGps, SAIR_DO_CARTAO_M, SEGUIR_ATE_M, type Leitura} from './seguir';
+import {haversine} from './geo';
 
 // 0,0001 grau de latitude são uns 11 m
 const A: Leitura = {lat: -10.96, lng: -37.05, quando: 0};
@@ -97,5 +98,25 @@ describe('olhar à frente', () => {
   test('o rumo tremendo uns graus não mexe o mapa', () => {
     expect(olharAFrente(83, 412, 600)).toEqual(olharAFrente(90, 412, 600));
     expect(olharAFrente(97, 412, 600)).toEqual(olharAFrente(90, 412, 600));
+  });
+});
+
+describe('entre uma leitura do GPS e a seguinte', () => {
+  it('o ritmo anda devagar para o intervalo novo, e fica entre 0,6 e 2 s', () => {
+    expect(ritmoDoGps(1000, 1600)).toBe(1200);
+    expect(ritmoDoGps(1000, 100)).toBe(700);
+    expect(ritmoDoGps(2000, 60000)).toBe(2000);
+    expect(ritmoDoGps(1000, 0)).toBe(1000);
+  });
+  it('andando a 10 m/s para o leste, daqui a 1 s ele está 10 m adiante', () => {
+    const eu = {lat: -10.96, lng: -37.04, rumo: 90, velocidade: 10};
+    const la = adiante(eu, 1000);
+    expect(haversine(eu, la)).toBeCloseTo(10, 0);
+    expect(la.lng).toBeGreaterThan(eu.lng);
+    expect(la.lat).toBeCloseTo(eu.lat, 6);
+  });
+  it('devagar, ou sem rumo, fica na leitura', () => {
+    expect(adiante({lat: -10.96, lng: -37.04, rumo: 90, velocidade: 1.5}, 1000)).toEqual({lat: -10.96, lng: -37.04});
+    expect(adiante({lat: -10.96, lng: -37.04, rumo: null, velocidade: 10}, 1000)).toEqual({lat: -10.96, lng: -37.04});
   });
 });

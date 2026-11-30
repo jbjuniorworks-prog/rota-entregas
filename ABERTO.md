@@ -164,7 +164,24 @@ Fora da lista:
   régua dos 3 km fica: sem o toque dele, nada muda de lugar.
 - Na porta verificada, o "Pôr o pino aqui" pede a confirmação de sempre antes.
 
-## O zoom fluido (30/11, vídeo do Luan pelo dono: "o zoom para onde quer e fica dando umas travadas"): na branch `zoom-fluido`
+## O mapa andando junto com o carro (30/11, dono: "tudo fluido, todas as ações no mapa, reagindo bem à nossa movimentação, na mão e no carro"): publicado em 30/11 (#76)
+
+- Medido no navegador, processador 6 vezes mais lento, seguindo a 36 km/h com o GPS de 1 a 1,6 s: o mapa ficava
+  parado em 32 a 40% dos quadros (deslizava 0,9 s e esperava a próxima leitura) e saltava 10 a 20 px num quadro.
+- Os saltos, pelo registro de cada chamada que move o mapa: a leitura nova chegando no meio do deslize faz o
+  Leaflet encerrar o de antes e avisar o fim da mexida ali mesmo, e o "voltar para ele" (do fim da pinça)
+  recentrava sem animação; e o giro assentado disparava um fim de mexida falso para redesenhar os nomes, com o
+  mesmo efeito na curva.
+- Feito: andando (2 m/s ou mais, com rumo), a bolinha e o mapa vão até onde ele estará na próxima leitura, pela
+  velocidade do GPS, no tempo médio entre leituras; o "voltar para ele" não age no meio de um deslize; o giro
+  avisa só os nomes das ruas. Medido de novo: parado em 12% dos quadros, sem salto na chegada das leituras; na
+  curva sobra o próprio giro.
+- Os ladrilhos em branco não puderam ser medidos (no teste o mapa não baixa os ladrilhos). No vídeo do João
+  (30/11, 22 s) o mapa aparece cinza perto dele depois de aproximar: carregar os ladrilhos com o mapa andando
+  (`updateWhenIdle: false`) fica para medir no celular.
+- Na mão (arrastar, pinçar, tocar no pino) ainda não houve conserto; o da pinça é o #75.
+
+## O zoom fluido (30/11, vídeo do Luan pelo dono: "o zoom para onde quer e fica dando umas travadas"): publicado em 30/11 (#75)
 
 - Quadro a quadro (20 s, tela de montar): cada pinça acompanha os dedos e, ao soltar, o mapa ia para o zoom
   inteiro mais perto; a pinça pequena voltava para a vista de antes (6,0 s e 8,0 s iguais ao começo). E os pinos
