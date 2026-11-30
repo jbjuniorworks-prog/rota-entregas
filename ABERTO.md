@@ -154,6 +154,16 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Pôr o pino onde ele está, de longe (30/11, vídeo do João pelo dono: "tentando arrumar um pino e não consegue"): na branch `pino-onde-estou`
+
+- No vídeo (28 s): a #34 (P18, Rodovia dos Náufragos, 88) com o pino a 6,5 km. O "Entreguei aqui" entregou e deixou
+  o pino lá (a régua dos 3 km, do Pedro na base, 26/10); ele arrastou e aproximou o mapa uns 10 s, entrou no
+  "Arrumar o pino" (só "Colar link do mapa" e "Cancelar"), tocou no mapa ainda cinza e conseguiu aos 24 s.
+- Feito: o aviso de "longe demais" (do "Entreguei aqui" e do "Estou aqui") tem o botão "Pôr o pino aqui", que
+  pergunta com a distância; e a faixa do "Arrumar o pino" tem o "Onde estou" (conta `arrumar-onde-estou`). A
+  régua dos 3 km fica: sem o toque dele, nada muda de lugar.
+- Na porta verificada, o "Pôr o pino aqui" pede a confirmação de sempre antes.
+
 ## O zoom fluido (30/11, vídeo do Luan pelo dono: "o zoom para onde quer e fica dando umas travadas"): na branch `zoom-fluido`
 
 - Quadro a quadro (20 s, tela de montar): cada pinça acompanha os dedos e, ao soltar, o mapa ia para o zoom
