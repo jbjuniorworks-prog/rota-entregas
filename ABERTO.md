@@ -154,6 +154,13 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O P da Shopee no cartão do pino (30/11, dono, com a foto do cartão "Neste pino: 7 Rodovia Ecologista..." sem o P: "o P4, P5 sempre tem que estar à vista, porque é ele que vamos atrás no carro para entregar"): na branch `p-no-cartao`
+
+- Cada entrega do cartão do pino mostra a etiqueta da parada ("P48 ×2", `etiquetaDaParada`) em destaque, acima do
+  endereço. O número do círculo continua sendo a ordem do app.
+- Testado: 1 e2e (a primeira entrega do cartão com a etiqueta); sem ela, quebra. Tipos, 845 de unidade e 454 e2e.
+  Print a 412×915.
+
 ## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
 
 - Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o

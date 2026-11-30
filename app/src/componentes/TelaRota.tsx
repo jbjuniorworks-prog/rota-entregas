@@ -129,6 +129,9 @@ function EntregasDoPonto({ps}: {ps: Parada[]}) {
             quebravam linha e espremiam o endereço para fora da tela (12/10) */}
         <div className="badge" style={{background: loja.area(g.ps[0].area).cor}}>{rotuloDe(g.ps[0])}{varias ? `+${g.ps.length - 1}` : ''}</div>
         <div className="txt">
+          {/* a parada da Shopee, à vista: é por ela que se acha o pacote no carro (dono, 30/11: "o P4, P5 sempre tem
+              que estar à vista"); o número do círculo é a ordem do app */}
+          {etiquetaDaParada(abertas.length ? abertas : g.ps) && <span className="etiqueta-parada" data-etiqueta>{etiquetaDaParada(abertas.length ? abertas : g.ps)}</span>}
           <div className="end">{varias ? partesDoEndereco(g.ps).comum : g.ps[0].texto}</div>
           {varias ? <div className="achado">{g.ps.length} entregas · {g.pacotes} pacotes</div> : <Meta p={g.ps[0]} />}
           {(DUVIDA.has(g.ps[0].precisao) || QUASE.has(g.ps[0].precisao)) && <Tag p={g.ps[0]} />}
