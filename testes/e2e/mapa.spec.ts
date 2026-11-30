@@ -858,7 +858,10 @@ test.describe('agir pelo pino', () => {
     const xs = todas.map(p => p.x).filter(x => x > caixa.x + caixa.width / 3 && x < caixa.x + 2 * caixa.width / 3).sort((a, b) => a - b);
     let corte = caixa.x + caixa.width / 2, vao = 0;
     for (let k = 1; k < xs.length; k++) if (xs[k] - xs[k - 1] > vao) { vao = xs[k] - xs[k - 1]; corte = (xs[k] + xs[k - 1]) / 2; }
-    const [cima, baixo] = [caixa.y + 40, painel.y - 3];
+    // abaixo da mira, que fica sobre o mapa à direita: o risco que passa por ela fala com o botão, não com
+    // o mapa (com o zoom fracionado, 30/11, o enquadramento ficou justo e há pinos naquele canto)
+    const mira = (await page.locator('#btnEu').boundingBox())!;
+    const [cima, baixo] = [Math.max(caixa.y + 40, mira.y + mira.height + 4), painel.y - 3];
     const direita = {x0: corte, x1: caixa.x + caixa.width - 5}, esquerda = {x0: caixa.x + 5, x1: corte};
     const dentro = (r: {x0: number; x1: number}) => todas.filter(p => p.x > r.x0 && p.x < r.x1 && p.y > cima && p.y < baixo).map(p => p.id).sort();
     const daDireita = dentro(direita), daEsquerda = dentro(esquerda);
