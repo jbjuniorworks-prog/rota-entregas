@@ -7,6 +7,7 @@ import {loja, useLoja} from '../loja';
 import {rotuloDe} from '../logica/rotulo';
 import {buscarNosDiasAnteriores, type EntregaAntiga} from '../servicos/historico';
 import {nuvem} from '../servicos/nuvem';
+import {ListaDeAntigas} from './EntregasAntigas';
 import {AvisoXarope, Cabecalho, ComentariosDoLugar, DesfazerPorta, hhmm, MarcarXarope, Meta, Sugestao, Tag} from './comuns';
 
 const precisaConferir = (p: Parada) => DUVIDA.has(p.precisao) || p.precisao === 'pendente' || !!p.sugestao;
@@ -78,8 +79,6 @@ function Agrupadas() {
   </>;
 }
 
-const diaCurto = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-const quando = (t: string) => `${new Date(t).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'})} às ${hhmm(Date.parse(t))}`;
 
 // B.O. que chega depois do resetar (pedido de 02/10): só a nuvem lembra. Vai lá só quando ele
 // pede, porque precisa de internet e quase nunca é usado.
@@ -102,20 +101,7 @@ function DiasAnteriores({busca}: {busca: string}) {
   if (!Array.isArray(estado)) return <div className="aviso" data-antigas-erro>Não consegui procurar nos dias anteriores ({estado.erro}). Precisa de internet.{' '}
     <button className="link" onClick={procurar}>Tentar de novo</button></div>;
   if (!estado.length) return <div className="info" data-antigas-vazio>Nada com isso nos dias anteriores{admin ? '' : ', nas suas rotas'}.</div>;
-  return <div className="antigas">
-    <div className="area-cab"><span className="txt">Dias anteriores</span><span className="info">{estado.length}</span></div>
-    {estado.map((x, i) => <div className="item" key={i} data-antiga>
-      <span className="orig">{x.endereco}{x.bairro ? `, ${x.bairro}` : ''}</span>
-      {x.codigo && <span className="achado">Pacote {x.codigo}</span>}
-      {x.entregueEm
-        ? <span className="feita" data-entregue>Entregue em {quando(x.entregueEm)}</span>
-        : <span className="achado">Rota de {diaCurto(x.dia)}, não marcada como entregue</span>}
-      {admin && x.motorista && <span className="achado" data-motorista>Motorista: {x.motorista}</span>}
-      {/* dono, 26/11: "ver no mapa e editar, igual numa rota". No mapa do app, com a porta e o
-          cliente xarope a um toque; o link do Google ficava fora do app e não arrumava nada */}
-      {x.ponto && <button className="btn peq" data-acao="ver-antiga" onClick={() => A.abrirAntiga(x)}>Ver no mapa</button>}
-    </div>)}
-  </div>;
+  return <ListaDeAntigas lista={estado} />;
 }
 
 function ItemConferir({p, pacotes}: {p: Parada; pacotes?: string[]}) {
