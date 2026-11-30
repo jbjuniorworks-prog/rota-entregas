@@ -154,6 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): na branch `relatos`; **falta o dono rodar a 035**
+
+- Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,
+  espera; e espera também a migração, se ainda não rodou (o relato fica no celular de quem mandou).
+- Vai junto, sem ele escrever: versão do app, a tela de onde abriu, tamanho da tela, se estava sem internet, a
+  margem do GPS e a idade dele (não a posição), e a contagem da rota. Nada de endereço nem coordenada; o teste
+  confere que não sai coordenada.
+- Telefone não sai do celular: a mesma regra do comentário (034), no app e no banco.
+- O dono lê no Admin, em "Relatos dos motoristas", com nome, hora, tela e versão, e marca como resolvido. A seção
+  abre sozinha quando há relato sem resolver. Sem a 035, ela diz que falta rodar.
+- `supabase/035_relatos.sql`: tabela `relatos` sem acesso direto; `relatar` (conta ativa; o id feito no celular
+  impede o repetido, porque a fila entrega pelo menos uma vez), `relatos_recentes` e `marcar_relato` (só admin).
+- Fica para depois: foto junto do relato (por ora, o print vai pelo WhatsApp) e aviso ao dono quando chega um.
+
 ## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de

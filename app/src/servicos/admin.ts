@@ -5,6 +5,7 @@ import {hojeEmMaceio, resumirDia, type Dia, type MarcaDoAdmin, type PacoteDoDia}
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
+import type {RelatoDaNuvem} from '../logica/relatos';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
 
@@ -70,6 +71,21 @@ function cliente(): SupabaseClient {
   const c = nuvem.cliente;
   if (!c || !nuvem.sessao) throw new Error('entre na conta de administrador');
   return c;
+}
+
+// Os relatos dos motoristas (035). Sem a migração, a função não existe: volta nulo, e o Admin diz.
+export async function relatosRecentes(dias = 30): Promise<RelatoDaNuvem[] | null> {
+  const {data, error} = await cliente().rpc('relatos_recentes', {dias});
+  if (error) {
+    if (/relatos_recentes|function|does not exist|schema cache/i.test(error.message)) return null;
+    falhou(error);
+  }
+  return (data || []) as RelatoDaNuvem[];
+}
+
+export async function marcarRelato(id: number, resolvido: boolean) {
+  const {error} = await cliente().rpc('marcar_relato', {id_: id, resolvido_: resolvido});
+  falhou(error);
 }
 
 export async function listarMotoristas(): Promise<Motorista[]> {
