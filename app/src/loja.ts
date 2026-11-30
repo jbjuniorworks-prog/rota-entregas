@@ -47,7 +47,8 @@ export interface Ui {
   desfazer: (() => void) | null;
   // uma segunda ação ao lado do Desfazer (26/11: "Não foi na porta", que tira só a porta)
   extra: {rotulo: string; fazer: () => void} | null;
-  marcas: {pontos: Marca[]; vez: number} | null;
+  // `foco`: o que o mapa enquadra; sem ele, todos os pontos (Admin)
+  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]} | null;
   // Onde o motorista está, e para onde está apontado. O mapa mostrava os pinos e não mostrava
   // ele: sem se ver no meio deles não dá para saber para que lado sair da esquina.
   euAqui: {lat: number; lng: number; precisao: number; rumo: number | null; quando: number} | null;
@@ -69,6 +70,8 @@ export interface Ui {
   antiga: EntregaAntiga | null;
   // ela como parada desta tela, com a chave fixa: o xarope e o comentário da rota servem nela
   paradaAntiga: Parada | null;
+  // quantas outras entregas a rota da entrega antiga tinha (acoes/antiga.ts); null enquanto não chegou
+  rotaDaAntiga: number | null;
   // a entrega com o campo do comentário aberto (034)
   comentando: string | null;
   // versão publicada mais nova que a que está rodando, com rota andando: a barra de atualizar
@@ -104,7 +107,7 @@ const ui: Ui = {
   tela: estado.paradas.length ? 'rota' : 'inicio', folha: 'proxima', escolhidas: [], grupos: [], pino: null, menu: false,
   // a Conferir que se abre pelo aviso do mapa é a das paradas que precisam dele
   posicionando: null, marcandoLugar: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
-  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, manobras: null, podeInstalar: false,
+  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, manobras: null, podeInstalar: false,
   minimizado: lerMinimizado(), semEspaco: false,
 };
 

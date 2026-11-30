@@ -568,7 +568,8 @@ export default function Mapa() {
     if (querAdmin || querEnquadrar || querFocar || comecando || pediuEu) m.invalidateSize({pan: false});
     if (querAdmin) {
       marcado.current = marcasAdmin!.vez;
-      if (marcasAdmin!.pontos.length) m.fitBounds(marcasAdmin!.pontos.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
+      const enquadrar = marcasAdmin!.foco || marcasAdmin!.pontos;
+      if (enquadrar.length) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
     }
     if (querEnquadrar) {
       enquadrado.current = ui.enquadrar;

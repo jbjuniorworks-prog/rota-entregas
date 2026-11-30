@@ -161,7 +161,45 @@ Fora da lista:
 - Testado: 1 e2e (a primeira entrega do cartão com a etiqueta); sem ela, quebra. Tipos, 845 de unidade e 454 e2e.
   Print a 412×915.
 
-## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
+## O nome do arquivo que virava parada (30/11, dono, com print: "ao compartilhar o arquivo, fica assim"): publicado em 30/11 (#68)
+
+- A planilha compartilhada do WhatsApp chega com um texto junto ("Documento de Jb", o nome de quem mandou). O
+  texto que não tinha cara de endereço entrava linha a linha, e virava uma parada "Não encontrado".
+- Agora, com arquivo junto, só entra do texto o que tem cara de endereço (`extrairEnderecos`). Sem arquivo, o
+  texto continua entrando linha a linha, como antes.
+- Testado: 2 e2e (a planilha com "Documento de Jb" entra sem a parada a mais; um endereço escrito junto com o
+  arquivo continua entrando). O primeiro quebra sem o conserto, com a parada "Documento de Jb". Tipos, 845 de
+  unidade e 455 e2e.
+
+## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): publicado em 30/11 (#67)
+
+- A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
+  todos). Agora também no topo do Admin: endereço, código do pacote ou bairro, com dia, motorista e de onde vem o
+  ponto (onde a entrega foi marcada, ou a posição da planilha).
+- Cada entrega achada, e a entrega aberta no mapa do app, tem "Maps", "Waze" e "Copiar localização" (o link do
+  Google Maps do ponto; sem área de transferência, o link fica na mensagem para copiar à mão).
+- A lista dos achados saiu do Conferir para `componentes/EntregasAntigas.tsx`, usada pelos dois.
+- Depois, o dono: "quando é pino antigo não dá para ver nada, testei ontem, só vi a posição no pino lá". Ele pediu os
+  dados, os dois pontos, a rota daquele dia e os botões. A entrega antiga aberta no mapa agora mostra a parada da
+  Shopee (P4), a hora, o motorista, bairro, CEP, pacote e a posição na rota; o ✓ onde a entrega foi marcada e o "PL"
+  onde a planilha punha o pino (quando a mais de 15 m), com a distância; e, em cinza, as outras entregas da mesma rota
+  com a ordem (`entregasDaRota`). O mapa enquadra a entrega e a planilha, não a rota inteira.
+- Testado depois: 1 e2e (os dados, a distância, o PL e a outra entrega no mapa); sem buscar a rota e sem o ponto da
+  planilha, quebra. O primeiro texto dizia "as outras 0 entregas"; o teste pegou. Tipos, 845 de unidade e 458 e2e.
+- Depois, o dono, vendo o print: "muito poluída; na rua é só o que já estava, aí faz sentido para o Admin". O detalhe
+  (os dados, o PL, a rota do dia) e os botões Maps, Waze e Copiar ficam só para quem administra, na tela da entrega
+  antiga e na lista dos achados. O motorista vê a entrega antiga como antes, só com ela no mapa.
+- Testado: 1 e2e do motorista (como antes, sem o detalhe, só o ✓ no mapa); mostrando o detalhe a todos, quebra. Os de
+  detalhe e dos botões rodam como Admin. Tipos, 845 de unidade e 459 e2e.
+- E, em seguida: "o motorista que marcou errado e entregou errado precisa da marcação antiga também, para ver qual é a
+  certa". O ponto da planilha (PL) volta para o motorista, no mapa e numa linha ("✓ onde foi marcada, a 25 m da planilha
+  (PL)"). A rota do dia, os dados e os botões seguem só no Admin. Sem o PL para o motorista, o teste dele quebra.
+- Testado: 4 e2e (a busca no Admin com o motorista e o Ver no mapa; o Maps e o Waze no ponto da entrega; o copiar
+  na área de transferência; os botões no cartão da entrega aberta). Sem a busca no Admin e sem os botões, quebram.
+  Tipos, 845 de unidade e 457 e2e; uma vez o "salto do GPS" estourou o tempo abrindo o navegador (máquina
+  ocupada), e passou 5 de 5 sozinho.
+
+## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): publicado em 30/11 (#66)
 
 - Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o
   mesmo texto ("P30", "ADS", "×4", "!") é desenhado dentro do próprio pino, acima dele, e fica em pé com o pino
