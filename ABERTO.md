@@ -154,7 +154,19 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Girar o mapa à mão (30/11, Luan, pelo dono: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle sobre"): na branch `girar-a-mao`
+## Os lugares de uma entrega e o WhatsApp, no Admin (30/11, dono: "achar endereços, ter o nome da pessoa, telefone se possível, localização, e compartilhar com o WhatsApp tudo que precisar; localização da Shopee e da nossa verificada, ou da entrega que precisa resolver"): na branch `admin-lugares`
+
+- Nome e telefone do cliente não existem nos nossos dados: a planilha da Shopee só traz AT ID, sequência, parada,
+  código, endereço, bairro, cidade, CEP e o ponto. Não há o que mostrar sem outra fonte.
+- Na entrega achada (busca do Admin e do Conferir, para quem administra) e no mapa dela: até três lugares, cada um
+  com Maps, Waze e Copiar: a porta verificada de hoje (`posicoes`, só a confirmada), onde a entrega foi marcada e o
+  ponto da Shopee. A menos de 15 m, dois viram uma linha só ("Porta verificada e onde foi entregue").
+- "Mandar no WhatsApp": abre o WhatsApp (wa.me) com endereço, CEP, pacote, P, dia, motorista, hora da entrega e um
+  link do Google Maps por lugar; ele escolhe para quem.
+- No mapa da entrega antiga, para quem administra, a porta verificada aparece como V quando está a mais de 15 m.
+- Se a leitura das portas verificadas falhar, a busca segue sem elas.
+
+## Girar o mapa à mão (30/11, Luan, pelo dono: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle sobre"): publicado em 30/11 (#72)
 
 - Dois dedos girando giram o mapa, como no Google Maps, a partir de 12° de torção (uma pinça com uns graus de torção
   não gira). Fora do seguir, ou parado; seguindo e andando, o giro é o do caminho, e o feito à mão sai.
@@ -178,7 +190,7 @@ Fora da lista:
   sempre o mesmo lugar.
 - Um aviso por esse critério apareceria numa parada a cada dez e acertaria uma vez a cada catorze: barulho. Não entra.
 
-## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); **falta o dono rodar a 035**
+## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); 035 rodada pelo dono em 30/11 (conferido: tabela e as três funções respondem)
 
 - Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,
   espera; e espera também a migração, se ainda não rodou (o relato fica no celular de quem mandou).

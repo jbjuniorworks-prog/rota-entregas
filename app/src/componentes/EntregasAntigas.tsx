@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import * as A from '../acoes';
+import {linkDoWhatsApp, lugaresDaEntrega, mensagemDaEntrega} from '../logica/lugares';
 import {linkMaps, linkWaze} from '../logica/otimizacao';
 import type {Ponto} from '../logica/tipos';
 import {buscarNosDiasAnteriores, type EntregaAntiga} from '../servicos/historico';
@@ -16,6 +17,22 @@ export function IrAoLugar({ponto}: {ponto: Ponto}) {
     <a className="btn peq contorno-azul" href={linkMaps(ponto)} target="_blank" rel="noopener" onClick={() => A.contar('antiga-maps')}>Maps</a>
     <a className="btn peq contorno-azul" href={linkWaze(ponto)} target="_blank" rel="noopener" onClick={() => A.contar('antiga-waze')}>Waze</a>
     <button className="btn peq" data-copiar-local onClick={() => A.copiarLocalizacao(ponto)}>Copiar localização</button>
+  </div>;
+}
+
+// Os lugares da entrega, cada um com o Maps, o Waze e o copiar, e tudo junto para o WhatsApp (dono,
+// 30/11: "compartilhar com o WhatsApp tudo que precisar; localização da Shopee e da nossa verificada, ou
+// da entrega que precisa resolver"). Nome e telefone do cliente não vêm na planilha.
+export function LugaresDaEntrega({x}: {x: EntregaAntiga}) {
+  const lugares = lugaresDaEntrega({verificada: x.verificada, entrega: x.entrega, shopee: x.planilha});
+  if (!lugares.length) return null;
+  return <div className="lugares" data-lugares>
+    {lugares.map(l => <div key={l.tipos.join()} className="lugar" data-lugar={l.tipos[0]}>
+      <span className="achado">{l.rotulo}</span>
+      <IrAoLugar ponto={l} />
+    </div>)}
+    <a className="btn peq whatsapp" data-whatsapp href={linkDoWhatsApp(mensagemDaEntrega(x, lugares))} target="_blank" rel="noopener"
+      onClick={() => A.contar('antiga-whatsapp')}>Mandar no WhatsApp</a>
   </div>;
 }
 
@@ -36,7 +53,7 @@ export function ListaDeAntigas({lista}: {lista: EntregaAntiga[]}) {
           cliente xarope a um toque */}
       {x.ponto && <button className="btn peq" data-acao="ver-antiga" onClick={() => A.abrirAntiga(x)}>Ver no mapa</button>}
       {/* ir até o lugar e levar o ponto para fora: do Admin (dono, 30/11) */}
-      {admin && x.ponto && <IrAoLugar ponto={x.ponto} />}
+      {admin && <LugaresDaEntrega x={x} />}
     </div>)}
   </div>;
 }

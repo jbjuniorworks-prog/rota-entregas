@@ -4,7 +4,7 @@ import {haversine} from '../logica/geo';
 import {useLoja} from '../loja';
 import {nuvem} from '../servicos/nuvem';
 import {AvisoXarope, Cabecalho, ComentariosDoLugar, MarcarXarope} from './comuns';
-import {IrAoLugar} from './EntregasAntigas';
+import {LugaresDaEntrega} from './EntregasAntigas';
 
 // A entrega de outro dia, no mapa, como um pino da rota (dono, 26/11: "aparecer igual como se
 // estivesse em rota: entregou errado, cliente xarope, comentário, pra o entregador lembrar melhor").
@@ -47,10 +47,11 @@ export function CartaoAntiga() {
             ? `No mapa: ✓ onde a entrega foi marcada, a ${distancia} m de onde a planilha punha o pino${distancia > 15 ? ' (PL)' : ''}.`
             : 'No mapa: ✓ onde a entrega foi marcada.'
           : 'No mapa: a posição da planilha (a entrega não tem o ponto de onde foi marcada).'}
+        {x.verificada && x.ponto && haversine(x.verificada, x.ponto) > 15 ? ` V: a porta verificada, a ${Math.round(haversine(x.verificada, x.ponto))} m.` : ''}
         {ui.rotaDaAntiga ? ` Em cinza, ${ui.rotaDaAntiga === 1 ? 'a outra entrega' : `as outras ${ui.rotaDaAntiga} entregas`} da rota, com a ordem.` : ''}
       </div>
     </div>}
-    {admin && x.ponto && <IrAoLugar ponto={x.ponto} />}
+    {admin && <LugaresDaEntrega x={x} />}
     {!x.chave
       ? <div className="aviso">Esta entrega veio sem CEP e sem bairro: não dá para guardar a porta, o cliente xarope nem o comentário.</div>
       : <>

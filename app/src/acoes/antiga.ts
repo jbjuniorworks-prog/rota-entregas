@@ -30,6 +30,9 @@ function marcasDaAntiga(x: EntregaAntiga, ponto: {lat: number; lng: number}, daR
     foco.push({lat: x.planilha.lat, lng: x.planilha.lng, rotulo: 'PL', texto: 'Onde a planilha punha o pino', cor: '#6b7280'});
   }
   if (!doAdmin()) return {pontos: foco, foco, vez: (ui.marcas?.vez || 0) + 1};
+  if (x.verificada && haversine(x.verificada, ponto) > PLANILHA_A_PARTE_M) {
+    foco.push({lat: x.verificada.lat, lng: x.verificada.lng, rotulo: 'V', texto: 'Porta verificada', cor: '#16a34a'});
+  }
   const outras: Marca[] = daRota.filter(o => !(x.codigo && o.codigo === x.codigo)).map(o => ({
     lat: o.lat, lng: o.lng, rotulo: o.sequencia != null ? String(o.sequencia) : '·',
     texto: `${o.parada ? `P${o.parada} · ` : ''}${o.endereco}${o.entregueEm ? ` · entregue às ${new Date(o.entregueEm).toLocaleTimeString('pt-BR', {timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit'})}` : ' · não entregue'}`,
