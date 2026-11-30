@@ -7,7 +7,7 @@ import {agruparPorEndereco, blocos, fmtKm, fmtMin, linkMaps, linkMapsVarios, lin
 import {resumoDoDia} from '../logica/diaNovo';
 import {etiquetaDaParada, numerosDaShopee, paradasDaShopee, textoDasParadas} from '../logica/paradasDaShopee';
 import {avisoDeAproximar, pinosDoDia} from '../logica/pinos';
-import {caminhoDaProxima} from '../logica/linhaQueFalta';
+import {destinoDaVez} from '../logica/linhaQueFalta';
 import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
@@ -90,7 +90,7 @@ export function FaixaDaCurva() {
     raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(f.getBoundingClientRect().bottom - area.getBoundingClientRect().top) + 10) + 'px');
   });
   const m = ui.manobras, eu = ui.euAqui;
-  if (!A.guiaLigado() || !m || !eu || !e.rota || caminhoDaProxima(e.rota, loja.parada)?.id !== m.para) return null;
+  if (!A.guiaLigado() || !m || !eu || !e.rota || destinoDaVez(e.rota, loja.parada, ui.irAte)?.id !== m.para) return null;
   const v = manobraDaVez(m.lista, m.passadas, eu);
   if (!v) return null;
   const t = textoDaManobra(v.agora);
@@ -185,7 +185,12 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
     <button className="btn contorno-ok" data-acao="entregue" data-ids={ids} onClick={() => { A.contar('balao-entreguei'); abertas.length > 1 ? A.entregarTodas(abertas) : A.marcarEntregue(abertas[0], true); }}>Entreguei{quantas}</button>
     {!confirmada && <button className="btn contorno" data-acao="arrumar" data-ids={abertas[0].id} onClick={() => A.posicionar(abertas[0].id)}>Arrumar o pino</button>}
   </>;
+  // Dentro do app, até este pino, sem mudar a ordem da rota (dono, 30/11). No pino para onde a navegação já
+  // vai (a próxima, ou o escolhido), o botão não faria nada.
+  const destino = R ? destinoDaVez(R, loja.parada, loja.ui.irAte)?.id : null;
+  const mostraIr = !!R && abertas.every(p => p.id !== destino);
   const ir = <>
+    {mostraIr && <button className="btn contorno-azul" data-acao="ir-ate-aqui" data-ids={ids} onClick={() => A.irAte(abertas[0].id)}>Ir até aqui</button>}
     {/* "Cadê o botão do Waze?" (Luan, 06/10): ele toca no pino para ir até ele. Um por endereço,
         porque um pino de ruas diferentes tem mais de um destino. Contados, aqui e em todo link
         para o Waze e o Maps (15/11): se eles vão pelo Waze, redesenhar a nossa linha quando ele
@@ -199,7 +204,8 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
       : <button className="btn contorno" data-acao="depois" data-ids={ids} onClick={() => A.deixarParaDepois(...abertas)}>Depois</button>)}
   </>;
   return <div className="botoes-entrega">
-    {confirmada
+    {/* na porta verificada as quatro cabem numa fileira; com o "Ir até aqui", são cinco: duas fileiras */}
+    {confirmada && !mostraIr
       ? <div className="fileira">{entregar}{ir}</div>
       : <><div className="fileira">{entregar}</div><div className="fileira">{ir}</div></>}
     {/* sem porta verificada: pedir a localização ao cliente (dono, 30/11) */}
@@ -347,6 +353,18 @@ function AvisosDaRota() {
   </>;
 }
 
+// A caminho de um pino escolhido com "Ir até aqui": diz qual, e volta para a ordem da rota num toque.
+function IndoAte() {
+  const {ui} = useLoja();
+  const p = ui.irAte ? loja.parada(ui.irAte) : undefined;
+  if (!p || p.entregue) return null;
+  const etiqueta = etiquetaDaParada([p]);
+  return <div className="indo-ate" data-indo-ate>
+    <span>Indo até {etiqueta || rotuloDe(p)}, fora da ordem da rota.</span>
+    <button className="link" data-acao="voltar-para-ordem" onClick={A.voltarParaAOrdem}>Voltar para a ordem da rota</button>
+  </div>;
+}
+
 function CartaoProxima() {
   const {e, ui} = useLoja();
   const R = e.rota!;
@@ -384,6 +402,15 @@ function CartaoProxima() {
       <AbrirMinhasPortas de="fim" />
     </div>;
   }
+  // Indo até um pino escolhido, o cartão é dele, com os botões dele: o "Entreguei aqui" grande da próxima da
+  // rota, embaixo da faixa "Indo até", era a entrega errada a um toque.
+  const escolhida = ui.irAte ? loja.parada(ui.irAte) : undefined;
+  if (escolhida && !escolhida.entregue) {
+    const ra = R.areas.find(a => a.ordem.includes(escolhida.id));
+    const b = ra && blocos(ra.ordem, loja.parada).find(x => x.includes(escolhida.id));
+    agora = {ra: ra || agora.ra, b: b || [escolhida.id], k: -1};
+  }
+  const indo = !!escolhida && !escolhida.entregue;
   const bp = agora.b.map(loja.parada).filter((p): p is Parada => !!p);
   const pend = bp.filter(p => !p.entregue);
   const alvo = pend[0];
@@ -391,6 +418,7 @@ function CartaoProxima() {
   if (ui.minimizado && !pend.some(p => p.id === ui.abertoAoChegar)) {
     const etiqueta = etiquetaDaParada(pend);
     return <div className="folha proxima minimizada" data-folha="proxima">
+      <IndoAte />
       <button className="linha-minimizada" aria-label="Mostrar a próxima entrega" onClick={() => A.minimizarCartao(false)}>
         <span className="badge" style={{background: loja.area(alvo.area).cor}}>{rotuloDe(alvo)}</span>
         {/* de qual parada pegar os pacotes, à vista sem abrir (dono, 28/11) */}
@@ -413,6 +441,7 @@ function CartaoProxima() {
   // O mapa é a maior parte da tela (pedido de 03/10, com o print do Pedro): acima dos botões fica
   // só o que ele lê antes de tocar. Os avisos da rota e o resto vêm depois, rolando o cartão.
   return <div className="folha proxima" data-folha="proxima">
+    <IndoAte />
     <div className="topo-folha">
       {puxar}
       <button className="minimizar" aria-label="Minimizar" onClick={() => A.minimizarCartao(true)}><Icone nome="baixo" /></button>
@@ -420,7 +449,7 @@ function CartaoProxima() {
     <div className="linha-entrega">
       <div className="badge grande-badge" style={{background: loja.area(alvo.area).cor}}>{rotuloDe(alvo)}</div>
       <div className="txt">
-        <div className="rotulo-proxima" data-rotulo-proxima>Próxima{daShopee.length ? ` · ${textoDasParadas(daShopee)}` : alvo.adicional ? ' · ADS' : ''}{pacotes > 1 ? ` · ${pacotes} pacotes` : ''}{perna && perna.dur ? ` · ${fmtMin(perna.dur)}` : ''}</div>
+        <div className="rotulo-proxima" data-rotulo-proxima>{indo ? 'Indo até' : 'Próxima'}{daShopee.length ? ` · ${textoDasParadas(daShopee)}` : alvo.adicional ? ' · ADS' : ''}{pacotes > 1 ? ` · ${pacotes} pacotes` : ''}{perna && perna.dur ? ` · ${fmtMin(perna.dur)}` : ''}</div>
         <div className="endereco">{alvo.texto}</div>
         {/* junto do endereço, à vista sem rolar: embaixo dos botões o Pedro não via (10/10) */}
         {pend.every(x => x.precisao === 'confirmado') && <div className="verificado" data-confirmada>Endereço verificado</div>}

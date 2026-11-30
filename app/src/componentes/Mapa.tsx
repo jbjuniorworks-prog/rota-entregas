@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import {abrir, buscarNomesDasRuas, fecharLaco, mapaGira, pararDeSeguir, pausaDoSeguir, tocarParaEscolher, tocouNoMapa, trocar, voltar} from '../acoes';
 import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
-import {aPartirDeMim, caminhoDaProxima} from '../logica/linhaQueFalta';
+import {aPartirDeMim, destinoDaVez} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
 import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, emLeque, empilhar, inclinacao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
@@ -451,7 +451,9 @@ export default function Mapa() {
     const grupos = circulando ? gruposValidos(ui.grupos, loja.parada) : [];
     const cores = coresDosGrupos(e.areas);
     const grupoDe = new Map(grupos.flatMap((g, k) => g.ids.map(id => [id, k] as const)));
-    const alvo = comLocal
+    // o pino escolhido com "Ir até aqui", enquanto falta entregar; senão, a próxima da rota
+    const escolhido = ui.irAte ? comLocal.find(p => p.id === ui.irAte && !p.entregue) : undefined;
+    const alvo = escolhido ?? comLocal
       .filter(p => !p.entregue && !p.adiada)
       .map(p => ({p, i: ondeNaRota(p.id)}))
       .filter((x): x is {p: typeof x.p; i: number} => x.i != null)
@@ -474,6 +476,8 @@ export default function Mapa() {
       circulando ? 'grupos' + grupos.map(g => g.ids.join(',')).join('|') : '',
       // o leque é em pixels: muda de lugar no mapa a cada zoom
       pilhas.some(g => g.dx != null) ? 'leque' + z : '',
+      // o pino destacado muda sem entrega nenhuma com o "Ir até aqui"
+      'alvo' + (alvo?.id ?? ''),
     ].join('#');
 
     if (desenho !== desenhado.current) {
@@ -608,7 +612,7 @@ export default function Mapa() {
       const camadaR = camadaLinha.current!;
       camadaR.clearLayers();
       // só até a próxima (a do cartão); se ele saiu da linha, o caminho refeito de onde ele está
-      const c = e.rota && alvo ? caminhoDaProxima(e.rota, loja.parada) : null;
+      const c = e.rota && alvo ? destinoDaVez(e.rota, loja.parada, ui.irAte) : null;
       const trecho = c && (ui.desvio?.para === c.id ? ui.desvio.linha : c.trecho);
       linhaBase.current = c && trecho ? {trecho, traco: L.polyline([], {color: loja.area(c.area).cor, weight: 4, opacity: .75, className: 'linha-da-rota'}).addTo(camadaR)} : null;
     }
