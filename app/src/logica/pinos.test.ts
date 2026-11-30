@@ -1,4 +1,4 @@
-import {abrirAsQueSeCobrem, avisoDeAproximar, emLeque, empilhar, inclinacao, pinosDoDia, SE_COBREM} from './pinos';
+import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, avisoDeAproximar, emLeque, empilhar, inclinacao, pinosDoDia, SE_COBREM} from './pinos';
 import type {Parada, Ponto} from './tipos';
 
 const GRAU = 111320;
@@ -47,6 +47,28 @@ describe('empilhar pinos', () => {
     ];
     expect(ids(empilhar(ps, tela(10)))).toEqual([['a', 'b']]);
     expect(ids(empilhar(ps, tela(0.5)))).toEqual([['a'], ['b']]);
+  });
+
+  // Dono, 30/11: chegando na P8, o pino era "P8+13 ×2", e a P13 é outra casa, a 16 m.
+  it('a próxima parada tem o pino dela: outro endereço perto não entra, nem ela entra no dele', () => {
+    const ps = [
+      parada('p8', 'Rua Mangabeiras, 126', 0),
+      parada('p13', 'Rua Mangabeiras, 197', 16),
+      parada('p8b', 'Rua Mangabeiras, 126, Casa', 3),
+    ];
+    const naRota: Record<string, number> = {p13: 0, p8: 1, p8b: 2};
+    expect(ids(empilhar(ps, tela(2), p => naRota[p.id]))).toEqual([['p13', 'p8', 'p8b']]);
+    expect(ids(empilhar(ps, tela(2), p => naRota[p.id], false, p => p.id === 'p8'))).toEqual([['p13'], ['p8', 'p8b']]);
+    expect(ids(empilhar(ps, tela(2), p => naRota[p.id], false, p => p.id === 'p13'))).toEqual([['p13'], ['p8', 'p8b']]);
+  });
+
+  it('a próxima e o pino que ela cobre abrem em V; o resto do mapa fica onde está', () => {
+    const ps = [parada('p8', 'Rua Mangabeiras, 126', 0), parada('p13', 'Rua Mangabeiras, 197', 16), parada('longe', 'Rua Outra, 5', 400)];
+    const pilhas = abrirEmVoltaDaProxima(empilhar(ps, tela(2), () => 0, false, p => p.id === 'p8'), p => p.id === 'p8');
+    const de = (id: string) => pilhas.find(g => g.ps.some(p => p.id === id))!;
+    expect(de('p8').dx).not.toBeUndefined();
+    expect(de('p13').dx).not.toBeUndefined();
+    expect(de('longe').dx).toBeUndefined();
   });
 
   it('entregue não empilha com pendente', () => {

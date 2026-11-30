@@ -154,6 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A próxima parada com o pino dela (30/11, dono, com a foto do "P8+13 ×2" chegando na P8: "tem que dividir logo os pinos, atrapalha, pensamos que é o mesmo lugar"): na branch `proxima-sozinha`
+
+- A P8 (Mangabeiras 126) e a P13 (197) ficam a 16 m: abaixo do zoom máximo o desenho juntava as duas (38 px).
+  Na foto anterior, a Rua C 14 e a Rosa Mística 40, a 103 m, também viravam um pino.
+- Medido nas rotas de 30/11 (dono, Pedro, Luan): no zoom 17, de 5 a 7 pinos por rota juntavam lugares a mais de
+  20 m. Só juntar o mesmo endereço abria em V de 13 a 31 pinos por rota; juntar só até 25 m não separava o caso
+  da foto (16 m). Recusados os dois.
+- Feito: a próxima parada só junta o mesmo endereço, em qualquer zoom. Quando ela cobre o pino das vizinhas que
+  deixou de fora, as duas abrem em V, cada uma ligada ao seu ponto por um traço (por cima, ela tirava o toque da
+  pilha embaixo). O resto do mapa continua juntando pelo desenho.
+- Também em 30/11, achado na varredura da rota do dono: a porta de admin da Rua C, 14 foi gravada em 29/11 10:01
+  pela conta do dono a 43 m da Rosa Mística 82, a 572 m das três entregas de antes. Não regravada: espera o sim
+  dele ou a marcação na porta certa.
+
 ## Os lugares de uma entrega e o WhatsApp, no Admin (30/11, dono: "achar endereços, ter o nome da pessoa, telefone se possível, localização, e compartilhar com o WhatsApp tudo que precisar; localização da Shopee e da nossa verificada, ou da entrega que precisa resolver"): na branch `admin-lugares`
 
 - Nome e telefone do cliente não existem nos nossos dados: a planilha da Shopee só traz AT ID, sequência, parada,

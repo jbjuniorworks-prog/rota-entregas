@@ -1363,8 +1363,15 @@ test.describe('entreguei aqui, pelo pino', () => {
     expect(enviados(nuvem, 'observacoes')).toEqual([]);
   });
 
-  // Pilha é coisa da tela. Com as 80 paradas enquadradas, a próxima junta 24 entregas de ruas
-  // diferentes num pino só, e um "Entreguei aqui" por endereço ali era um toque errado de dar
+  // A maior pilha do mapa que não é a da próxima (a próxima tem o pino dela desde 30/11).
+  const maiorPilha = async (page: Page) => {
+    const chave = await page.locator('.pino:not(.alvo)').evaluateAll(els => els.map(el => el.getAttribute('data-ids') || '')
+      .sort((a, b) => b.split('+').length - a.split('+').length)[0]);
+    return page.locator(`.pino[data-ids="${chave}"]`);
+  };
+
+  // Pilha é coisa da tela. Com as 80 paradas enquadradas, um pino junta entregas de ruas
+  // diferentes, e um "Entreguei aqui" por endereço ali era um toque errado de dar
   // como entregue, e com a porta aqui, o pacote de outra rua.
   test('com o mapa afastado, a pilha de ruas diferentes não oferece o Entreguei aqui', async ({page}) => {
     const {garantirMapa} = await import('./apoio');
@@ -1372,9 +1379,9 @@ test.describe('entreguei aqui, pelo pino', () => {
     await carregar(page, 'testes/planilhas/rota-d.xlsx');
     await montar(page);
     await garantirMapa(page);
-    await page.locator('.pino.alvo').click();
+    await (await maiorPilha(page)).click();
     const cartao = page.locator(PINO);
-    await expect(cartao, 'o caso depende de a próxima estar empilhada com outras').toContainText(/Neste pino: \d+ entregas/);
+    await expect(cartao, 'o caso depende de o pino juntar várias entregas').toContainText(/Neste pino: \d+ entregas/);
     await expect(cartao.locator('[data-acao=aqui]')).toHaveCount(0);
     // a distância, que é o que se sabe; "ruas diferentes" era chute (25/11)
     await expect(cartao.locator('[data-aproxime]')).toHaveText(/^Entregas a (até )?[\d,]+ k?m uma da outra neste pino: aproxime o mapa para marcar a porta de cada uma\.$/);
@@ -1394,9 +1401,11 @@ test.describe('entreguei aqui, pelo pino', () => {
     await carregar(page, 'testes/planilhas/rota-d.xlsx');
     await montar(page);
     await garantirMapa(page);
-    await page.locator('.pino.alvo').click();
+    const pilha = await maiorPilha(page);
+    const chave = (await pilha.getAttribute('data-ids'))!;
+    await pilha.click();
     await expect(page.locator(`${PINO} [data-aproxime]`), 'o caso depende de a pilha ter o aviso antes').toBeVisible();
-    const ids = (await page.locator('.pino.alvo').getAttribute('data-ids'))!.split('+');
+    const ids = chave.split('+');
     await page.evaluate(is => {
       const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
       for (const p of s.paradas) if (is.includes(p.id)) p.precisao = 'confirmado';
@@ -1405,7 +1414,7 @@ test.describe('entreguei aqui, pelo pino', () => {
     await page.reload();
     await abrir(page);
     await garantirMapa(page);
-    await page.locator('.pino.alvo').click();
+    await page.locator(`.pino[data-ids="${chave}"]`).click();
     await expect(page.locator(PINO), 'a mesma pilha de antes').toContainText(`Neste pino: ${ids.length} entregas`);
     await expect(page.locator(`${PINO} [data-aproxime]`)).toHaveCount(0);
   });
