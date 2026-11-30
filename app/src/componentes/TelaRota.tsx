@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import * as A from '../acoes';
 import {haversine, RAIO_BLOCO} from '../logica/geo';
 import {escolhidasValidas, LETRAS} from '../logica/escolha';
@@ -81,6 +81,14 @@ export function TopoRota() {
 // vez até a próxima parada, e a seguinte quando vem logo depois.
 export function FaixaDaCurva() {
   const {e, ui} = useLoja();
+  const caixa = useRef<HTMLDivElement>(null);
+  // onde a faixa termina, para o + e o − do mapa ficarem logo abaixo (estilo.css, --faixa-baixo)
+  useLayoutEffect(() => {
+    const raiz = document.documentElement.style;
+    const f = caixa.current, area = document.querySelector('.mapwrap');
+    if (!f || !area) { raiz.removeProperty('--faixa-baixo'); return; }
+    raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(f.getBoundingClientRect().bottom - area.getBoundingClientRect().top) + 10) + 'px');
+  });
   const m = ui.manobras, eu = ui.euAqui;
   if (!A.guiaLigado() || !m || !eu || !e.rota || caminhoDaProxima(e.rota, loja.parada)?.id !== m.para) return null;
   const v = manobraDaVez(m.lista, m.passadas, eu);
@@ -90,7 +98,7 @@ export function FaixaDaCurva() {
   const ra = e.rota.areas.find(a => a.ordem.includes(m.para));
   const bloco = ra ? blocos(ra.ordem, loja.parada).find(b => b.includes(m.para)) || [m.para] : [m.para];
   const etiqueta = etiquetaDaParada(bloco.map(loja.parada).filter((p): p is Parada => !!p && !p.entregue));
-  return <div className="faixa" data-faixa role="status">
+  return <div className="faixa" data-faixa role="status" ref={caixa}>
     <div className="seta" aria-hidden>{t.seta}</div>
     <div className="txt">
       <div className="metros" data-metros>{metrosLegiveis(v.metros)}</div>
@@ -99,7 +107,7 @@ export function FaixaDaCurva() {
       {/* chegando: de qual parada pegar os pacotes (dono, 28/11) */}
       {v.agora.tipo === 'arrive' && etiqueta && <div className="metros" data-etiqueta>{etiqueta}</div>}
     </div>
-    {v.depois && <div className="depois" data-depois>Depois, <span aria-hidden>{textoDaManobra(v.depois).seta}</span></div>}
+    {v.depois && <div className="depois" data-depois>Depois, {v.depois.tipo === 'arrive' ? 'chegada' : <span aria-hidden>{textoDaManobra(v.depois).seta}</span>}</div>}
   </div>;
 }
 
