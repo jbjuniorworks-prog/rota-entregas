@@ -32,7 +32,13 @@ const mesmoLugar = (a: Parada, b: Parada) => haversine(a as Ponto, b as Ponto) <
 // Os 38 px dão uns 11 m ali, e duas casas uma em frente à outra, a 8 m, viravam um pino que nenhum
 // zoom separava (dono, 15/11: "pra arrumar é um saco"). No histórico, 11,5% dos endereços ficavam
 // presos num pino dividido. Ali só junta o mesmo endereço, e as que se cobrem abrem em leque.
-export function empilhar(ps: Parada[], projetar: (p: Ponto) => {x: number; y: number}, ordem: (p: Parada) => number = () => 0, soMesmoLugar = false): Pilha[] {
+//
+// A próxima parada (`aparte`) também só junta o mesmo endereço, em qualquer zoom (dono, 30/11, com a
+// foto do "P8+13 ×2" chegando na P8, a 16 m da P13: "tem que dividir logo os pinos, atrapalha, pensamos
+// que é o mesmo lugar"). Separar todas pelo endereço abria em V de 13 a 31 pinos por rota no zoom 17;
+// só a próxima é um pino a mais, e é para ela que ele está indo.
+export function empilhar(ps: Parada[], projetar: (p: Ponto) => {x: number; y: number}, ordem: (p: Parada) => number = () => 0, soMesmoLugar = false,
+  aparte: (p: Parada) => boolean = () => false): Pilha[] {
   const out: Pilha[] = [];
   for (const p of [...ps].sort((a, b) => ordem(a) - ordem(b))) {
     if (p.lat == null || p.lng == null) continue;
@@ -40,7 +46,7 @@ export function empilhar(ps: Parada[], projetar: (p: Ponto) => {x: number; y: nu
     const estado = estadoDe(p);
     if (sozinha(p)) { out.push({ps: [p], x: pt.x, y: pt.y, estado}); continue; }
     const doLugar = out.find(x => x.estado === estado && !sozinha(x.ps[0]) && mesmoLugar(x.ps[0], p));
-    const g = doLugar || !soMesmoLugar && out.find(x => x.estado === estado && !sozinha(x.ps[0])
+    const g = doLugar || !soMesmoLugar && !aparte(p) && out.find(x => x.estado === estado && !sozinha(x.ps[0]) && !x.ps.some(aparte)
       && Math.abs(x.x - pt.x) < PIXELS_JUNTOS && Math.abs(x.y - pt.y) < PIXELS_JUNTOS);
     if (g) g.ps.push(p);
     else out.push({ps: [p], x: pt.x, y: pt.y, estado});
@@ -120,6 +126,18 @@ export function emLeque(pilhas: Pilha[], raio = RAIO_LEQUE): Pilha[] {
 // ao seu ponto por um traço. Da esquerda para a direita como estão, para os traços não se cruzarem.
 // Só os que faltam: é neles que ele toca para entregar e arrumar.
 export const SE_COBREM = 24;
+
+// Fora do zoom máximo, só a próxima tem o pino dela (empilhar, `aparte`), e as vizinhas que ela
+// deixou de fora ficam embaixo dela: abrem em V com ela, para ele ver que são lugares diferentes e
+// tocar em qualquer um. As outras pilhas do mapa ficam como estão.
+export function abrirEmVoltaDaProxima(pilhas: Pilha[], ehProxima: (p: Parada) => boolean, raio = RAIO_LEQUE): Pilha[] {
+  const dela = pilhas.find(g => g.ps.some(ehProxima));
+  if (!dela || dela.dx != null) return pilhas;
+  const cobertas = pilhas.filter(g => g !== dela && g.estado !== 'e' && g.dx == null
+    && Math.abs(g.x - dela.x) < SE_COBREM && Math.abs(g.y - dela.y) < SE_COBREM);
+  if (cobertas.length) abrirAsQueSeCobrem([dela, ...cobertas], raio);
+  return pilhas;
+}
 export function abrirAsQueSeCobrem(pilhas: Pilha[], raio = RAIO_LEQUE): Pilha[] {
   const livres = pilhas.filter(g => g.estado !== 'e' && g.dx == null);
   const feitas = new Set<Pilha>();
