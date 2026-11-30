@@ -6,7 +6,7 @@ import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
 import {aPartirDeMim, caminhoDaProxima} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
-import {abrirAsQueSeCobrem, emLeque, empilhar, inclinacao} from '../logica/pinos';
+import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, emLeque, empilhar, inclinacao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
@@ -50,6 +50,7 @@ function balaoDo(giro: number) {
 }
 // os nomes das ruas ficam em -1000; as que faltam, em 0
 const POR_BAIXO = -500;
+const POR_CIMA = 500;
 const ZOOM_DO_FOCO = 17;
 // a distância de quando o mapa começa a segui-lo: a do "onde estou" de antes, que o Pedro usava
 const ZOOM_DE_MIM = 17;
@@ -427,8 +428,8 @@ export default function Mapa() {
     const z = m.getZoom();
     // no zoom máximo, casa diferente não divide pino (logica/pinos.ts)
     const noMaximo = z >= m.getMaxZoom();
-    const empilhadas = emLeque(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo));
-    const pilhas = noMaximo ? abrirAsQueSeCobrem(empilhadas) : empilhadas;
+    const empilhadas = emLeque(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo, q => q.id === alvo?.id));
+    const pilhas = noMaximo ? abrirAsQueSeCobrem(empilhadas) : abrirEmVoltaDaProxima(empilhadas, q => q.id === alvo?.id);
     const desenho = [
       pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, p.stop, p.adicional, p.unidades, rotuloDe(p),
         (p.reclamacoes || []).map(r => r.motivo).join('+'), ehComercial(p)].join(',')).join(';')).join('/'),
@@ -495,7 +496,8 @@ export default function Mapa() {
         // Entregue ou adiada vai por baixo (Luan, 10/11): no mesmo ponto das que faltam, o pino que
         // saía por último na ordem da rota ficava em cima e levava todo toque, e aproximar não
         // separa dois pinos no mesmo lugar. Acima dos nomes das ruas, que não se tocam.
-        const camada = apagado ? POR_BAIXO : 0;
+        // a próxima, que tem o pino só dela, fica por cima das vizinhas que a cobririam
+        const camada = apagado ? POR_BAIXO : borda.includes('alvo') ? POR_CIMA : 0;
         if (!antes) {
           const mk = L.marker([onde.lat, onde.lng], {icon: icone(rotulo, cor, apagado, borda, chave, giro, balao), zIndexOffset: camada});
           // O pino abre o cartão de baixo com as entregas dele, os mesmos botões do cartão da
