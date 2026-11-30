@@ -59,6 +59,8 @@ test('a faixa mostra a curva até a próxima e, feita a curva, a chegada', async
   // fez a curva: a da vez é a chegada
   await context.setGeolocation({latitude: curva.lat, longitude: curva.lng, accuracy: 8});
   await expect(faixa(page).locator('[data-frase]')).toHaveText('Chegando');
+  // e de qual parada pegar os pacotes (dono, 28/11)
+  await expect(faixa(page).locator('[data-etiqueta]')).toHaveText(/^(P\d+|ADS)/);
 });
 
 // Pedro, pelo dono, 28/11: "gostaria que desse para ativar e desativar aquele guia por cima do mapa".

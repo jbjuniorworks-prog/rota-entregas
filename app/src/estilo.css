@@ -54,6 +54,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .metros{font-size:22px;font-weight:800;line-height:1.1}
 .faixa .rua{font-size:18px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .faixa .frase{font-size:14px;opacity:.85}
+.etiqueta-parada{flex:none;font-weight:800;font-size:15px;background:#111827;color:#fff;border-radius:6px;padding:1px 6px}
 .faixa .depois{grid-column:1/-1;font-size:15px;font-weight:600;opacity:.9}
 #app:has(.faixa) .leaflet-top.leaflet-left{top:110px}
 #app:has(#status.on):has(.faixa) .leaflet-top.leaflet-left{top:190px}
@@ -265,10 +266,13 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
    Com o id: a regra do Leaflet tem o mesmo peso de duas classes e chega depois, no pedaço do mapa, e
    ganhava. No celular do Luan o dedo não desenhava nada; com o mouse, funcionava. */
 #map.circulando{touch-action:none;cursor:crosshair}
-/* o mapa girado (Mapa.tsx, aplicarGiro): a animação é quadro a quadro, no código; os pinos de volta em pé, sem os balões */
-.em-pe{width:30px;height:30px}
+/* o mapa girado (Mapa.tsx, aplicarGiro): a animação é quadro a quadro, no código; os pinos de volta em pé, e o
+   balão da parada desenhado dentro do pino, em pé com ele, no lugar do balão do Leaflet */
+.em-pe{position:relative;width:30px;height:30px}
+.balao-em-pe{display:none}
 #map.girando .em-pe{transform:rotate(var(--desgiro));transform-origin:50% 100%}
 #map.girando .leaflet-tooltip.balao{display:none}
+#map.girando .balao-em-pe{display:block;position:absolute;left:50%;bottom:100%;transform:translate(-50%,-8px);background:#111827;color:#fff;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
 /* o + e o − e o crédito, fora do elemento que gira */
 /* .leaflet-container dá a fonte e o tamanho do + e −, mas também um fundo cinza: o CSS do Leaflet chega depois.
    Sem z-index: com ele, o + e o − e o crédito desciam para baixo da borda do cartão */

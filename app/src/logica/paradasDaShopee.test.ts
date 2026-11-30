@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {estadoVazio} from './guarda';
 import {adicionarDaPlanilha} from './importar';
-import {numerosDaShopee, paradasDaShopee, textoDasParadas} from './paradasDaShopee';
+import {etiquetaDaParada, numerosDaShopee, paradasDaShopee, textoDasParadas} from './paradasDaShopee';
 import {itensDaPlanilha} from './planilha';
 import type {Estado} from './tipos';
 
@@ -86,5 +86,23 @@ describe('os números da Shopee de uma parada juntada', () => {
     expect(textoDasParadas(['6'])).toBe('parada 6');
     expect(textoDasParadas(['6', '40'])).toBe('paradas 6 e 40');
     expect(textoDasParadas(['6', '12', '40'])).toBe('paradas 6, 12 e 40');
+  });
+});
+
+// Dono, 28/11: "precisamos ver qual parada é para pegar os pacotes, igual P4×5"
+describe('a etiqueta da parada', () => {
+  const p = (stop: string | null, extra: object = {}) => ({stop, itens: undefined, adicional: false, unidades: null, ...extra});
+  it('a parada e quantos pacotes', () => {
+    expect(etiquetaDaParada([p('4', {unidades: 5})])).toBe('P4 ×5');
+    expect(etiquetaDaParada([p('4'), p('4')])).toBe('P4 ×2');
+  });
+  it('um pacote só, sem o ×', () => {
+    expect(etiquetaDaParada([p('12')])).toBe('P12');
+  });
+  it('paradas juntas no mesmo ponto', () => {
+    expect(etiquetaDaParada([p('6'), p('40')])).toBe('P6+40 ×2');
+  });
+  it('a entrega a mais, sem número', () => {
+    expect(etiquetaDaParada([p(null, {adicional: true})])).toBe('ADS');
   });
 });

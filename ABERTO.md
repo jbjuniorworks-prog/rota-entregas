@@ -154,7 +154,26 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A página que arrastava para o lado com o mapa girado (28/11, dono, com print: "continua com bug, consigo arrastar para o lado"): na branch `giro-sem-arrastar-a-pagina`
+## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
+
+- Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o
+  mesmo texto ("P30", "ADS", "×4", "!") é desenhado dentro do próprio pino, acima dele, e fica em pé com o pino
+  (gira de volta em volta da ponta). Com o norte para cima, continua o balão de sempre.
+- Testado: 2 e2e (girado, o balão aparece em pé, acima e alinhado ao pino; com o norte para cima, o de sempre).
+  Sem o balão no pino, quebra. O primeiro ajuste o encostava na cabeça do pino; o teste pegou. Tipos, 841 de
+  unidade e 449 e2e. Print a 412×915.
+- Depois, o dono: "precisamos ver qual parada é para pegar os pacotes, igual P4×5, e ao chegar poderia abrir a
+  aba onde tem Entreguei, para adiantar". Na mesma branch:
+  - A etiqueta "P4 ×5" (`etiquetaDaParada`, em `logica/paradasDaShopee.ts`, que era o balão do mapa) aparece
+    também na barra do cartão minimizado, antes do endereço, e na faixa da chegada, junto do "Chegando".
+  - Com o cartão minimizado, a menos de 60 m da próxima (GPS de até 30 m), ele abre sozinho com os botões de
+    entregar. Uma vez por parada: minimizou de novo, fica. Não mexe na escolha de minimizar: entregue ela, a
+    próxima já vem minimizada. Conta `abriu-ao-chegar`.
+  - Testado: 4 de unidade da etiqueta, 3 e2e (a barra mostra a etiqueta; abre a 40 m e não a 200 m, e não reabre
+    depois de minimizar; depois da entrega, a próxima minimizada) e a faixa com a etiqueta. Sem abrir ao chegar e
+    sem as etiquetas, quebram. Tipos, 845 de unidade e 452 e2e. Print da barra a 412 px.
+
+## A página que arrastava para o lado com o mapa girado (28/11, dono, com print: "continua com bug, consigo arrastar para o lado"): publicado em 28/11 (#65)
 
 - Publicado no #63 e no #64: o mapa girado cresce até a diagonal da área (aplicarGiro), e o contêiner dele não
   cortava o que passava. A página ficava 147 px mais larga que a tela (412 px), e arrastando o app ia para o lado,

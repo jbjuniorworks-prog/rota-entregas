@@ -5,7 +5,7 @@ import {escolhidasValidas, LETRAS} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos} from '../logica/grupos';
 import {agruparPorEndereco, blocos, fmtKm, fmtMin, linkMaps, linkMapsVarios, linkWaze, MAPS_MAX, partesDoEndereco, porPerto, trechoDesde, trechos} from '../logica/otimizacao';
 import {resumoDoDia} from '../logica/diaNovo';
-import {numerosDaShopee, paradasDaShopee, textoDasParadas} from '../logica/paradasDaShopee';
+import {etiquetaDaParada, numerosDaShopee, paradasDaShopee, textoDasParadas} from '../logica/paradasDaShopee';
 import {avisoDeAproximar, pinosDoDia} from '../logica/pinos';
 import {caminhoDaProxima} from '../logica/linhaQueFalta';
 import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
@@ -86,12 +86,18 @@ export function FaixaDaCurva() {
   const v = manobraDaVez(m.lista, m.passadas, eu);
   if (!v) return null;
   const t = textoDaManobra(v.agora);
+  // as entregas do mesmo ponto da próxima, como no cartão (blocos)
+  const ra = e.rota.areas.find(a => a.ordem.includes(m.para));
+  const bloco = ra ? blocos(ra.ordem, loja.parada).find(b => b.includes(m.para)) || [m.para] : [m.para];
+  const etiqueta = etiquetaDaParada(bloco.map(loja.parada).filter((p): p is Parada => !!p && !p.entregue));
   return <div className="faixa" data-faixa role="status">
     <div className="seta" aria-hidden>{t.seta}</div>
     <div className="txt">
       <div className="metros" data-metros>{metrosLegiveis(v.metros)}</div>
       <div className="rua" data-frase>{v.agora.rua && v.agora.tipo !== 'arrive' ? v.agora.rua : t.frase}</div>
       {v.agora.rua && v.agora.tipo !== 'arrive' && <div className="frase">{t.frase}</div>}
+      {/* chegando: de qual parada pegar os pacotes (dono, 28/11) */}
+      {v.agora.tipo === 'arrive' && etiqueta && <div className="metros" data-etiqueta>{etiqueta}</div>}
     </div>
     {v.depois && <div className="depois" data-depois>Depois, <span aria-hidden>{textoDaManobra(v.depois).seta}</span></div>}
   </div>;
@@ -363,10 +369,13 @@ function CartaoProxima() {
   const pend = bp.filter(p => !p.entregue);
   const alvo = pend[0];
   // minimizado, o mapa fica com a tela: sobra a próxima numa linha, e o toque traz os botões
-  if (ui.minimizado) {
+  if (ui.minimizado && !pend.some(p => p.id === ui.abertoAoChegar)) {
+    const etiqueta = etiquetaDaParada(pend);
     return <div className="folha proxima minimizada" data-folha="proxima">
       <button className="linha-minimizada" aria-label="Mostrar a próxima entrega" onClick={() => A.minimizarCartao(false)}>
         <span className="badge" style={{background: loja.area(alvo.area).cor}}>{rotuloDe(alvo)}</span>
+        {/* de qual parada pegar os pacotes, à vista sem abrir (dono, 28/11) */}
+        {etiqueta && <span className="etiqueta-parada" data-etiqueta>{etiqueta}</span>}
         <span className="end-curto">{alvo.texto}</span>
         <Icone nome="cima" />
       </button>

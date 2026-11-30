@@ -1,4 +1,5 @@
 import {devoRefazer, ENTRE_PEDIDOS_MS, GPS_BOM_M, vigiaNova} from '../logica/desvio';
+import {haversine} from '../logica/geo';
 import {caminhoDaProxima, proximaDaRota} from '../logica/linhaQueFalta';
 import {manobraDaVez} from '../logica/manobras';
 import {CHAVES} from '../logica/guarda';
@@ -72,6 +73,21 @@ export function vigiarAProxima() {
   });
 }
 
+// Chegando na próxima com o cartão minimizado, ele abre sozinho com os botões de entregar (dono,
+// 28/11: "ao chegar poderia abrir a aba onde tem Entreguei, para adiantar"). Uma vez por parada:
+// minimizou de novo, fica. Não mexe na escolha de minimizar: a próxima já vem minimizada.
+export const CHEGANDO_M = 60;
+let abriuPara: string | null = null;
+function abrirAoChegar(eu: {lat: number; lng: number; precisao: number}, id: string) {
+  if (!ui.minimizado || abriuPara === id || eu.precisao > GPS_BOM_M) return;
+  const p = loja.parada(id);
+  if (!p || p.lat == null || p.lng == null || haversine(eu, {lat: p.lat, lng: p.lng}) > CHEGANDO_M) return;
+  abriuPara = id;
+  ui.abertoAoChegar = id;
+  contar('abriu-ao-chegar');
+  loja.mudou(false);
+}
+
 // Cada leitura do GPS passa por aqui. Só com a Rota na frente: o Admin aberto no computador, longe de
 // tudo, pedia um caminho a cada 20 s o dia inteiro.
 export function vigiarCaminho() {
@@ -81,6 +97,7 @@ export function vigiarCaminho() {
   if (ui.desvio && ui.desvio.para !== c?.id) ui.desvio = null;
   if (ui.manobras && ui.manobras.para !== c?.id) ui.manobras = null;
   if (!c) return;
+  abrirAoChegar(eu, c.id);
   if (ui.manobras) {
     const v = manobraDaVez(ui.manobras.lista, ui.manobras.passadas, eu);
     if (v && v.passadas !== ui.manobras.passadas) ui.manobras = {...ui.manobras, passadas: v.passadas};

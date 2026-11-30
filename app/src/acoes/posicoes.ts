@@ -815,6 +815,8 @@ export function pararDeSeguir() {
 // O cartão da próxima vira uma linha e o mapa fica com a tela; um toque na linha traz de volta.
 export function minimizarCartao(sim: boolean) {
   ui.minimizado = sim;
+  // minimizou de novo o que abriu sozinho na chegada: fica minimizado (abrirAoChegar não reabre)
+  if (sim) ui.abertoAoChegar = null;
   try { if (sim) localStorage.setItem(MINIMIZADO, '1'); else localStorage.removeItem(MINIMIZADO); } catch {}
   // para saber no Admin se alguém usa
   if (sim) contar('minimizar');
