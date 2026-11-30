@@ -154,6 +154,18 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Os lugares de uma entrega e o WhatsApp, no Admin (30/11, dono: "achar endereços, ter o nome da pessoa, telefone se possível, localização, e compartilhar com o WhatsApp tudo que precisar; localização da Shopee e da nossa verificada, ou da entrega que precisa resolver"): na branch `admin-lugares`
+
+- Nome e telefone do cliente não existem nos nossos dados: a planilha da Shopee só traz AT ID, sequência, parada,
+  código, endereço, bairro, cidade, CEP e o ponto. Não há o que mostrar sem outra fonte.
+- Na entrega achada (busca do Admin e do Conferir, para quem administra) e no mapa dela: até três lugares, cada um
+  com Maps, Waze e Copiar: a porta verificada de hoje (`posicoes`, só a confirmada), onde a entrega foi marcada e o
+  ponto da Shopee. A menos de 15 m, dois viram uma linha só ("Porta verificada e onde foi entregue").
+- "Mandar no WhatsApp": abre o WhatsApp (wa.me) com endereço, CEP, pacote, P, dia, motorista, hora da entrega e um
+  link do Google Maps por lugar; ele escolhe para quem.
+- No mapa da entrega antiga, para quem administra, a porta verificada aparece como V quando está a mais de 15 m.
+- Se a leitura das portas verificadas falhar, a busca segue sem elas.
+
 ## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): na branch `relatos`; **falta o dono rodar a 035**
 
 - Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,

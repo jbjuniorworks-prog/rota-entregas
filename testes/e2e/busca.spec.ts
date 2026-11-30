@@ -264,13 +264,13 @@ test.describe('ir até o lugar de uma entrega de outro dia, pelo Admin', () => {
   }
 
   test('o Maps e o Waze levam ao ponto onde a entrega foi marcada', async ({page, nuvem}) => {
-    const antiga = await achar(page, nuvem);
+    const antiga = (await achar(page, nuvem)).locator('[data-lugar="entrega"]');
     await expect(antiga.getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9601,-37\.0602/);
     await expect(antiga.getByRole('link', {name: 'Waze'})).toHaveAttribute('href', /ll=-10\.9601,-37\.0602/);
   });
 
   test('"Copiar localização" põe o link do ponto na área de transferência', async ({page, nuvem}) => {
-    const antiga = await achar(page, nuvem);
+    const antiga = (await achar(page, nuvem)).locator('[data-lugar="entrega"]');
     await antiga.getByRole('button', {name: 'Copiar localização'}).click();
     await expect(page.locator('#status')).toContainText('Localização copiada');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://www.google.com/maps?q=-10.960100,-37.060200');
@@ -280,7 +280,45 @@ test.describe('ir até o lugar de uma entrega de outro dia, pelo Admin', () => {
     const antiga = await achar(page, nuvem);
     await antiga.getByRole('button', {name: 'Ver no mapa'}).click();
     const cartao = page.locator('[data-folha="antiga"]');
-    await expect(cartao.getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9601,-37\.0602/);
-    await expect(cartao.getByRole('button', {name: 'Copiar localização'})).toBeVisible();
+    await expect(cartao.locator('[data-lugar="entrega"]').getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9601,-37\.0602/);
+    await expect(cartao.locator('[data-lugar="entrega"]').getByRole('button', {name: 'Copiar localização'})).toBeVisible();
+  });
+
+  // Dono, 30/11: "localização da Shopee e da nossa verificada, ou da entrega que precisa resolver; e
+  // compartilhar com o WhatsApp tudo que precisar".
+  const portaVerificada = (nuvem: NuvemFalsa) => {
+    nuvem.rpc.posicoes = (c: {chaves: string[]}) => c.chaves.includes('k77')
+      ? [{chave_lugar: 'k77', lat: -10.9621, lng: -37.0602, situacao: 'confirmado', motoristas: 2, fonte: 'admin', minha: false}] : [];
+  };
+
+  test('os três lugares, cada um com o seu link: a porta verificada, onde foi entregue e a Shopee', async ({page, nuvem}) => {
+    portaVerificada(nuvem);
+    const antiga = await achar(page, nuvem);
+    await expect(antiga.locator('[data-lugar] > .achado')).toHaveText(['Porta verificada', 'Onde foi entregue', 'Ponto da Shopee']);
+    await expect(antiga.locator('[data-lugar="verificada"]').getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.9621,-37\.0602/);
+    await expect(antiga.locator('[data-lugar="shopee"]').getByRole('link', {name: 'Maps'})).toHaveAttribute('href', /destination=-10\.96,-37\.06(&|$)/);
+  });
+
+  test('"Mandar no WhatsApp" leva o endereço, o pacote, quem entregou e os links', async ({page, nuvem}) => {
+    portaVerificada(nuvem);
+    const antiga = await achar(page, nuvem);
+    const href = await antiga.locator('[data-whatsapp]').getAttribute('href');
+    expect(href).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    expect(decodeURIComponent(href!.split('text=')[1]).split('\n')).toEqual([
+      'Rua das Acácias, 77, Bairro Norte, CEP 49000-777',
+      'Pacote BRTESTH0077 · P4 · rota de 28/09 (Você Teste)',
+      'Entregue em 28/09 às 14:32',
+      'Porta verificada: https://www.google.com/maps?q=-10.962100,-37.060200',
+      'Onde foi entregue: https://www.google.com/maps?q=-10.960100,-37.060200',
+      'Ponto da Shopee: https://www.google.com/maps?q=-10.960000,-37.060000',
+    ]);
+  });
+
+  test('no mapa da entrega, a porta verificada aparece como V', async ({page, nuvem}) => {
+    portaVerificada(nuvem);
+    const antiga = await achar(page, nuvem);
+    await antiga.getByRole('button', {name: 'Ver no mapa'}).click();
+    await expect.poll(() => page.locator('#map .pino').allInnerTexts()).toEqual(expect.arrayContaining(['✓', 'PL', 'V']));
+    await expect(page.locator('[data-folha="antiga"] [data-pontos]')).toContainText(/V: a porta verificada, a 2\d\d m\./);
   });
 });

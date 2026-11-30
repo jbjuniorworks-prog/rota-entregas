@@ -26,6 +26,8 @@ export interface EntregaAntiga {
   parada?: string | null;
   sequencia?: number | null;
   rotaId?: string | null;
+  // a porta verificada do endereço, hoje (dono, 30/11: "localização da Shopee e da nossa verificada")
+  verificada?: {lat: number; lng: number} | null;
 }
 
 // As entregas da mesma rota, para o mapa da entrega antiga mostrar o caminho daquele dia.
@@ -76,6 +78,13 @@ export async function buscarNosDiasAnteriores(busca: string, deHoje: Set<string>
     if (e2) throw new Error(e2.message);
     for (const o of (obs || []) as any[]) portas.set(`${o.chave_lugar}|${o.motorista_id}|${o.dia}`, {lat: o.lat, lng: o.lng});
   }
+  // as portas verificadas dos endereços achados; sem elas a busca serve do mesmo jeito
+  const verificadas = new Map<string, {lat: number; lng: number}>();
+  const todas = [...new Set(achadas.filter(p => p.chave_lugar).map(p => p.chave_lugar as string))];
+  if (todas.length) {
+    const {data: ps, error: e3} = await s.rpc('posicoes', {chaves: todas});
+    if (!e3) for (const v of (ps || []) as any[]) if (v.situacao === 'confirmado') verificadas.set(v.chave_lugar, {lat: v.lat, lng: v.lng});
+  }
   return achadas.map(p => {
     const porta = p.entregue_em && p.chave_lugar ? portas.get(`${p.chave_lugar}|${p.rotas.motorista_id}|${diaLocal(p.entregue_em)}`) : undefined;
     return {
@@ -85,6 +94,7 @@ export async function buscarNosDiasAnteriores(busca: string, deHoje: Set<string>
       entrega: porta || null,
       planilha: p.lat != null && p.lng != null ? {lat: p.lat, lng: p.lng} : null,
       cep: p.cep || null, parada: p.parada != null ? String(p.parada) : null, sequencia: p.sequencia ?? null, rotaId: p.rota_id || null,
+      verificada: (p.chave_lugar && verificadas.get(p.chave_lugar)) || null,
     };
   });
 }
