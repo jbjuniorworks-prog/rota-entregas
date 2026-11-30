@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest';
-import {anguloLegivel, inicioDoGiro, proximoGiro, suavizarGiro} from './giro';
+import {anguloLegivel, inicioDoGiro, paraOMapa, proximoGiro, quantoTorceu, suavizarGiro} from './giro';
 
 describe('o giro do mapa', () => {
   test('começa no rumo; sem rumo, fica como está', () => {
@@ -62,5 +62,23 @@ describe('o giro andando suave', () => {
     expect(inicioDoGiro(90)).toBe(0);
     expect(inicioDoGiro(270)).toBe(360);
     expect(inicioDoGiro(-10)).toBe(0);
+  });
+});
+
+describe('o toque no mapa girado', () => {
+  const perto = (v: {x: number; y: number}, x: number, y: number) => { expect(v.x).toBeCloseTo(x, 6); expect(v.y).toBeCloseTo(y, 6); };
+  test('sem giro, igual', () => perto(paraOMapa(30, -10, 0), 30, -10));
+  test('com o leste para cima (giro 90), o dedo indo para cima na tela vai para o leste no mapa', () => {
+    // para cima na tela é y negativo; o leste no mapa é x positivo
+    perto(paraOMapa(0, -100, 90), 100, 0);
+  });
+  test('de cabeça para baixo (giro 180), para a direita na tela é para a esquerda no mapa', () => perto(paraOMapa(50, 0, 180), -50, 0));
+});
+
+describe('dois dedos girando', () => {
+  test('pelo caminho curto, passando do 180', () => {
+    expect(quantoTorceu(170, -170)).toBe(20);
+    expect(quantoTorceu(-170, 170)).toBe(-20);
+    expect(quantoTorceu(10, 40)).toBe(30);
   });
 });

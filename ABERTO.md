@@ -154,7 +154,31 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): na branch `relatos`; **falta o dono rodar a 035**
+## Girar o mapa à mão (30/11, Luan, pelo dono: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle sobre"): na branch `girar-a-mao`
+
+- Dois dedos girando giram o mapa, como no Google Maps, a partir de 12° de torção (uma pinça com uns graus de torção
+  não gira). Fora do seguir, ou parado; seguindo e andando, o giro é o do caminho, e o feito à mão sai.
+- A bússola (botão com o N, abaixo da mira) aparece com o mapa girado à mão e volta o norte para cima.
+- O toque e o arrasto agora funcionam com o mapa girado: o ponto do dedo e o deslocamento chegam ao Leaflet
+  desgirados (`paraOMapa`, em `logica/giro.ts`; o arrasto também desfaz a escala da caixa girada). O arrasto, que
+  ficava desligado com o mapa girado (#63), voltou a valer, também seguindo.
+- Testado: 5 de unidade da conta e da torção; 4 e2e (a bússola; arrastar com o mapa a 90° leva o mapa junto do dedo;
+  o "Arrumar o pino" marca o ponto tocado com o mapa girado; dois dedos de verdade, pelo navegador, giram o mapa).
+  Sem desgirar o toque, sem desgirar o arrasto e sem os dois dedos, cada um quebra. Tipos, 849 de unidade e 463 e2e.
+  No celular, falta ver a torção junto com a pinça.
+
+## Aviso de CEPs diferentes na mesma parada da Shopee: medido e recusado (30/11, dono: "faça o aviso também")
+
+- O caso: o pedido da Rua C, 100 (Lot. Galego, CEP 49008-590) veio na mesma P6 da Rua C, 47 (Lot. Santa Rita, CEP
+  49007-400), com o pino da planilha a 4 m da 47; foi entregue lá, e a casa certa ficava a 2,8 km (porta de admin
+  id 7224, gravada com o ponto que o dono mandou).
+- Medido em todas as rotas da nuvem (8.028 paradas da Shopee): 792 (9,9%) juntam CEPs diferentes; nas 635 com as duas
+  portas conhecidas, a distância mediana é 38 m, 394 a até 50 m, e só 58 a mais de 300 m. Os 5 primeiros dígitos do
+  CEP diferentes não separam: mediana de 24 m. O mesmo nome de rua com CEP diferente (167 paradas) também é quase
+  sempre o mesmo lugar.
+- Um aviso por esse critério apareceria numa parada a cada dez e acertaria uma vez a cada catorze: barulho. Não entra.
+
+## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); **falta o dono rodar a 035**
 
 - Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,
   espera; e espera também a migração, se ainda não rodou (o relato fica no celular de quem mandou).

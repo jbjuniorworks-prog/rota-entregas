@@ -13,7 +13,7 @@ import {ehComercial} from '../logica/comerciais';
 import {longeDoProprioCep} from '../logica/longeDoCep';
 import {etiquetaDaParada} from '../logica/paradasDaShopee';
 import {haversine} from '../logica/geo';
-import {anguloLegivel, inicioDoGiro, proximoGiro, suavizarGiro} from '../logica/giro';
+import {anguloLegivel, inicioDoGiro, paraOMapa, proximoGiro, quantoTorceu, suavizarGiro} from '../logica/giro';
 import {A_FRENTE_ALTURA, olharAFrente, passoDoSeguir, SEGUIR_ATE_M, type Leitura} from '../logica/seguir';
 import {loja, useLoja} from '../loja';
 
@@ -57,6 +57,8 @@ const ZOOM_DE_MIM = 17;
 // bolinha e o corte da linha deslizam juntos nesse tempo (dono, 28/11: "tanto a rotação quanto as
 // linhas sumindo, quanto mais suave melhor"); antes, tudo pulava a cada leitura.
 const DESLIZAR_MS = 900;
+// a torção dos dois dedos, em graus, a partir da qual o mapa começa a girar
+const TORCER_A_PARTIR = 12;
 // salto maior que isto (o GPS se acertando, a primeira leitura boa) não desliza: vai direto
 const DESLIZAR_ATE_M = 150;
 
@@ -145,14 +147,12 @@ function aplicarGiro(m: L.Map, giro: number | null) {
     if (!el.classList.contains('girando')) return;
     el.classList.remove('girando');
     for (const k of ['width', 'height', 'left', 'top', 'right', 'bottom', 'transform', '--desgiro']) el.style.removeProperty(k);
-    m.dragging.enable();
     if (giroDosNomes !== 0) { giroDosNomes = 0; m.fire('moveend'); }
     return;
   }
   const w = pai.clientWidth, h = pai.clientHeight, d = Math.ceil(Math.hypot(w, h));
   el.classList.add('girando');
   Object.assign(el.style, {width: d + 'px', height: d + 'px', left: (w - d) / 2 + 'px', top: (h - d) / 2 + 'px', right: 'auto', bottom: 'auto'});
-  m.dragging.disable();
   animacao.alvo = giro;
   if (animacao.naTela == null) { animacao.naTela = inicioDoGiro(giro); pintarGiro(el, animacao.naTela); }
   if (animacao.quadro) return;
@@ -245,6 +245,71 @@ export default function Mapa() {
     camadaLacos.current = L.layerGroup().addTo(m);
     camadaNomes.current = L.layerGroup().addTo(m);
     m.on('zoomend moveend', () => desenharNomes(m, camadaNomes.current!));
+    // O mapa girado é o elemento inteiro girado por CSS (aplicarGiro), e o Leaflet não sabe disso: o
+    // ponto do dedo e o arrasto chegam a ele desgirados. Sem isso o arrasto andava torto e o toque
+    // marcava a porta no lugar errado, e o arrasto ficava desligado com o mapa girado.
+    const daTela = m.mouseEventToContainerPoint.bind(m);
+    m.mouseEventToContainerPoint = (ev: MouseEvent) => {
+      const g = animacao.naTela;
+      if (!g) return daTela(ev);
+      const el = m.getContainer(), r = el.getBoundingClientRect();
+      const v = paraOMapa(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2), g);
+      return L.point(el.clientWidth / 2 + v.x, el.clientHeight / 2 + v.y);
+    };
+    const arrasto = (m.dragging as unknown as {_draggable: {_updatePosition: () => void}})._draggable;
+    const posicionar = arrasto._updatePosition;
+    arrasto._updatePosition = function (this: {_newPos: L.Point; _startPos: L.Point; _parentScale: L.Point}) {
+      const g = animacao.naTela;
+      if (g) {
+        // o Leaflet dividiu o deslocamento pela escala da caixa girada (maior): volta, e desgira
+        const o = this._newPos.subtract(this._startPos), v = paraOMapa(o.x * this._parentScale.x, o.y * this._parentScale.y, g);
+        this._newPos = this._startPos.add(L.point(v.x, v.y));
+      }
+      posicionar.call(this);
+    };
+    // Dois dedos girando giram o mapa, como no Google Maps (Luan, pelo dono, 30/11). Seguindo e andando,
+    // quem manda é o caminho; fora disso, o giro fica até a bússola voltar o norte.
+    const toques = new Map<number, {x: number; y: number}>();
+    let torcao: {antes: number; base: number; ativa: boolean} | null = null;
+    const anguloDosDedos = () => { const [p, q] = [...toques.values()]; return Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI; };
+    const elMapa = m.getContainer();
+    const tocou = (ev: PointerEvent) => {
+      if (ev.pointerType === 'mouse') return;
+      toques.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+      if (toques.size === 2) torcao = {antes: anguloDosDedos(), base: animacao.naTela ?? 0, ativa: false};
+    };
+    const moveu = (ev: PointerEvent) => {
+      if (!toques.has(ev.pointerId)) return;
+      toques.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+      if (!torcao || toques.size !== 2) return;
+      const ui = loja.ui, eu = ui.euAqui;
+      if (seguirAgora() && mapaGira() && eu?.rumo != null) return;
+      const d = quantoTorceu(torcao.antes, anguloDosDedos());
+      // uns graus de torção numa pinça não giram o mapa
+      if (!torcao.ativa) {
+        if (Math.abs(d) < TORCER_A_PARTIR) return;
+        torcao = {antes: anguloDosDedos(), base: animacao.naTela ?? 0, ativa: true};
+        return;
+      }
+      // o dedo girando no sentido do relógio gira o mapa junto: o giro (que o CSS aplica negativo) desce
+      const novo = torcao.base - d;
+      ui.giroManual = novo;
+      giro.current = novo;
+      animacao.naTela = novo;
+      aplicarGiro(m, novo);
+      pintarGiro(m.getContainer(), novo);
+    };
+    const soltou = (ev: PointerEvent) => {
+      if (!toques.delete(ev.pointerId)) return;
+      if (toques.size < 2) {
+        if (torcao?.ativa) loja.mudou(false);
+        torcao = null;
+      }
+    };
+    elMapa.addEventListener('pointerdown', tocou, true);
+    elMapa.addEventListener('pointermove', moveu, true);
+    window.addEventListener('pointerup', soltou, true);
+    window.addEventListener('pointercancel', soltou, true);
     // O + e o − e o crédito do mapa ficam fora do elemento que gira, no lugar de sempre.
     const fora = document.createElement('div');
     fora.className = 'controles-do-mapa leaflet-container' + (m.getContainer().classList.contains('leaflet-touch') ? ' leaflet-touch' : '');
@@ -302,6 +367,9 @@ export default function Mapa() {
       tamanho: () => { const s = m.getSize(); return {largura: s.x, altura: s.y}; },
       // onde um ponto cai no mapa, para o teste desenhar em volta dele com o mouse
       pixel: (lat: number, lng: number) => { const p = m.latLngToContainerPoint([lat, lng]); return {x: p.x, y: p.y}; },
+      // girar à mão sem os dois dedos, e quanto o mapa está girado na tela agora
+      girarAMao: (g: number) => { loja.ui.giroManual = g; loja.mudou(false); },
+      giroNaTela: () => animacao.naTela,
       // os traços da linha da rota que estão desenhados
       linhaDaRota: () => {
         const tracos: [number, number][][] = [];
@@ -324,6 +392,10 @@ export default function Mapa() {
     return () => {
       tamanho.disconnect();
       fora.remove();
+      elMapa.removeEventListener('pointerdown', tocou, true);
+      elMapa.removeEventListener('pointermove', moveu, true);
+      window.removeEventListener('pointerup', soltou, true);
+      window.removeEventListener('pointercancel', soltou, true);
       el.removeEventListener('pointerdown', desce, true);
       document.removeEventListener('pointerup', sobe, true);
       document.removeEventListener('pointercancel', sobe, true);
@@ -535,7 +607,9 @@ export default function Mapa() {
     // gira só navegando: seguindo, andando (o GPS dá o rumo) e com a chave ligada nos Ajustes
     const girar = seguir && mapaGira() && eu?.rumo != null && !ui.marcandoLugar;
     const giroAntes = giro.current;
-    giro.current = girar ? proximoGiro(giro.current, eu!.rumo) : null;
+    // seguindo e andando, o giro é o do caminho, e o que ele tinha girado à mão sai
+    if (girar) ui.giroManual = null;
+    giro.current = girar ? proximoGiro(giro.current, eu!.rumo) : ui.giroManual;
     if (giro.current !== giroAntes) aplicarGiro(m, giro.current);
     // Tocou num pino com o mapa girado (dono, 28/11: "ao clicar em outro pino buga"): o norte voltava
     // girando em volta do meio da tela, e o pino tocado ia parar fora dela. Volta já no pino.

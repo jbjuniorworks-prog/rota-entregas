@@ -115,7 +115,13 @@ export function SobreOMapa() {
   const {ui} = useLoja();
   // azul enquanto o mapa anda junto com ele; apagada, ele desligou ou algo aberto pausa o seguir,
   // e o toque traz o mapa até ele
-  return <button className="redondo" id="btnEu" aria-label="Seguir onde estou" aria-pressed={ui.seguindo && !A.pausaDoSeguir()} onClick={A.centralizarEmMim}><Icone nome="mira" /></button>;
+  // girado à mão, a bússola volta o norte para cima; a agulha aponta para o norte de agora
+  const giradoAMao = ui.giroManual != null && Math.abs(((ui.giroManual % 360) + 540) % 360 - 180) < 179;
+  return <>
+    <button className="redondo" id="btnEu" aria-label="Seguir onde estou" aria-pressed={ui.seguindo && !A.pausaDoSeguir()} onClick={A.centralizarEmMim}><Icone nome="mira" /></button>
+    {giradoAMao && <button className="redondo" id="btnNorte" aria-label="Voltar o norte para cima" onClick={A.norteParaCima}>
+      <span className="agulha" style={{transform: `rotate(${-ui.giroManual!}deg)`}}>N</span></button>}
+  </>;
 }
 
 // As entregas de um ponto, cada endereço com os seus botões. Na porta, "Entreguei aqui" entrega e
