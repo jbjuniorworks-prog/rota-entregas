@@ -154,6 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A varredura de telas (30/11, dono: "refez todas as situações que mandei print? o mapa está responsivo a todas as situações?"): na branch `varredura-faixa`
+
+- Varredura em 360×640, 390×844, 412×915 e deitado (915×412), com GPS de mentira andando, mapa girado, cartão
+  minimizado, cartão do pino, sem internet e com GPS de 80 m. Página mais larga que a tela, botão fora da tela, faixa
+  sobre a mira: nada. Sem internet e com GPS ruim, nada quebrou (com GPS ruim a linha não é cortada nem o mapa gira).
+- Achou três defeitos, consertados:
+  - Deitado (a partir de 900 px, cartão numa coluna e mapa na outra), a faixa ficava por cima do cartão, cobrindo o
+    Entreguei: agora fica sobre o mapa, e a mensagem do topo volta para a coluna do cartão.
+  - A 360 px, com o nome da rua em duas linhas, a faixa passava dos 110 px fixos e cobria o + do mapa: o + agora fica
+    abaixo de onde a faixa termina, medido (`--faixa-baixo`).
+  - "Depois, ●" quando a manobra seguinte é a chegada: agora "Depois, chegada".
+- Testado: 3 e2e (`faixa-telas.spec.ts`), cada um quebrando sem o seu conserto. O do + passava sem o conserto: a faixa
+  não recebe toque, e o elementFromPoint a atravessava; passou a medir pela posição. Tipos, 845 de unidade e 462 e2e.
+
 ## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
