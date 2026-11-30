@@ -178,6 +178,20 @@ Fora da lista:
   sempre o mesmo lugar.
 - Um aviso por esse critério apareceria numa parada a cada dez e acertaria uma vez a cada catorze: barulho. Não entra.
 
+## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); **falta o dono rodar a 035**
+
+- Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,
+  espera; e espera também a migração, se ainda não rodou (o relato fica no celular de quem mandou).
+- Vai junto, sem ele escrever: versão do app, a tela de onde abriu, tamanho da tela, se estava sem internet, a
+  margem do GPS e a idade dele (não a posição), e a contagem da rota. Nada de endereço nem coordenada; o teste
+  confere que não sai coordenada.
+- Telefone não sai do celular: a mesma regra do comentário (034), no app e no banco.
+- O dono lê no Admin, em "Relatos dos motoristas", com nome, hora, tela e versão, e marca como resolvido. A seção
+  abre sozinha quando há relato sem resolver. Sem a 035, ela diz que falta rodar.
+- `supabase/035_relatos.sql`: tabela `relatos` sem acesso direto; `relatar` (conta ativa; o id feito no celular
+  impede o repetido, porque a fila entrega pelo menos uma vez), `relatos_recentes` e `marcar_relato` (só admin).
+- Fica para depois: foto junto do relato (por ora, o print vai pelo WhatsApp) e aviso ao dono quando chega um.
+
 ## A varredura de telas (30/11, dono: "refez todas as situações que mandei print? o mapa está responsivo a todas as situações?"): publicado em 30/11 (#70)
 
 - Varredura em 360×640, 390×844, 412×915 e deitado (915×412), com GPS de mentira andando, mapa girado, cartão

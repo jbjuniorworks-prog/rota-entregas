@@ -8,7 +8,7 @@ import type {Estado, Parada} from './logica/tipos';
 import type {EntregaAntiga} from './servicos/historico';
 
 // Uma tela por vez, e o mapa só nas que trabalham nele: a Rota e o Admin.
-export type Tela = 'inicio' | 'rota' | 'conferir' | 'saida' | 'areas' | 'admin' | 'verificadas' | 'romaneio' | 'caminho' | 'antiga' | 'celular';
+export type Tela = 'inicio' | 'rota' | 'conferir' | 'saida' | 'areas' | 'admin' | 'verificadas' | 'romaneio' | 'caminho' | 'antiga' | 'celular' | 'relato';
 
 export interface Marca {
   lat: number;
@@ -85,6 +85,8 @@ export interface Ui {
   desvio: {para: string; linha: [number, number][]} | null;
   // o giro do mapa feito à mão, com dois dedos (Mapa.tsx); nulo, o norte para cima
   giroManual: number | null;
+  // a tela de onde ele abriu o relato, que vai no contexto (acoes/relatos.ts)
+  telaAntesDoRelato: string | null;
   // as curvas desse caminho, e quantas ele já fez (a faixa da próxima curva)
   manobras: {para: string; lista: Manobra[]; passadas: number} | null;
   // o Chrome avisou que dá para instalar, e ele não pediu para deixar para depois
@@ -109,7 +111,7 @@ const ui: Ui = {
   tela: estado.paradas.length ? 'rota' : 'inicio', folha: 'proxima', escolhidas: [], grupos: [], pino: null, menu: false,
   // a Conferir que se abre pelo aviso do mapa é a das paradas que precisam dele
   posicionando: null, marcandoLugar: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
-  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, giroManual: null, manobras: null, podeInstalar: false,
+  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, giroManual: null, telaAntesDoRelato: null, manobras: null, podeInstalar: false,
   minimizado: lerMinimizado(), semEspaco: false,
 };
 

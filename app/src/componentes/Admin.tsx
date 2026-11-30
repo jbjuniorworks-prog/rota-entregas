@@ -5,6 +5,7 @@ import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
 import {outraPorta} from '../logica/outraPorta';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
+import type {RelatoDaNuvem} from '../logica/relatos';
 import {MOTIVOS, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
 import {faltaNaChave} from '../logica/texto';
 import * as A from '../acoes';
@@ -185,6 +186,7 @@ export function TelaAdmin() {
         <ProcurarLugar />
       </div>
     </div>
+    <RelatosDosMotoristas />
     {rotas && <Rotas lista={rotas} />}
     {t && t.outras.length > 0 && <Lugares titulo={`Marcações mais antigas (${t.outras.length})`} lista={t.outras} {...doLugar} vazio="" />}
     {motoristas && <Motoristas lista={motoristas} recarregar={carregar} />}
@@ -879,6 +881,33 @@ function explicacaoDaRota(r: ParaConferir): string[] {
 }
 
 const COR_PARA_CONFERIR = '#ea580c';
+
+// Os relatos que os motoristas mandaram pelo Mais (dono, 30/11).
+function RelatosDosMotoristas() {
+  const [lista, setLista] = useState<RelatoDaNuvem[] | null | 'erro' | 'lendo'>('lendo');
+  // abre sozinha quando chega relato sem resolver; depois fica como ele deixou (resolver o último não fecha)
+  const [aberta, setAberta] = useState(false);
+  const ler = () => {
+    Adm.relatosRecentes().then(l => { setLista(l); if (l?.some(r => !r.resolvido)) setAberta(true); }, () => setLista('erro'));
+  };
+  useEffect(ler, []);
+  const pendentes = Array.isArray(lista) ? lista.filter(r => !r.resolvido).length : 0;
+  return <details open={aberta} onToggle={ev => setAberta(ev.currentTarget.open)} data-relatos>
+    <summary>Relatos dos motoristas{pendentes ? ` (${pendentes} sem resolver)` : ''}</summary>
+    {lista === 'lendo' && <div className="info">Carregando…</div>}
+    {lista === 'erro' && <div className="aviso">Não consegui ler os relatos.</div>}
+    {lista === null && <div className="info">Falta rodar a migração 035_relatos.sql no Supabase. Os relatos mandados até lá esperam no celular de quem mandou.</div>}
+    {Array.isArray(lista) && !lista.length && <div className="info">Nenhum relato nos últimos 30 dias.</div>}
+    {Array.isArray(lista) && lista.length > 0 && <div className="relatos">
+      {lista.map(r => <div key={r.id} className={`item${r.resolvido ? ' resolvido' : ''}`} data-relato-item>
+        <div><b>{r.motorista}</b> · {new Date(r.quando).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</div>
+        <div style={{whiteSpace: 'pre-wrap'}}>{r.texto}</div>
+        <div className="info">{[r.contexto.tela && `tela ${String(r.contexto.tela)}`, r.contexto.versao && `versão ${String(r.contexto.versao)}`, r.contexto.online === false && 'sem internet'].filter(Boolean).join(' · ')}</div>
+        <button className="btn peq" onClick={() => { void Adm.marcarRelato(r.id, !r.resolvido).then(ler); }}>{r.resolvido ? 'Reabrir' : 'Resolvido'}</button>
+      </div>)}
+    </div>}
+  </details>;
+}
 
 function RotasParaConferir({lista, recarregar}: {lista: ParaConferir[]; recarregar: () => void}) {
   const {ocupado, correr, fazendo} = useTrabalho();

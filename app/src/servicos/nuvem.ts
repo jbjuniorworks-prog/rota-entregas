@@ -186,6 +186,10 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.rpc('comentar', {chave, texto_: texto});
       if (error) throw erro(error);
     },
+    async relatar(id, texto, contexto) {
+      const {error} = await s.rpc('relatar', {id_cliente_: id, texto_: texto, contexto_: contexto});
+      if (error) throw erro(error);
+    },
     async comentarios(chaves) {
       const saida = [];
       for (let i = 0; i < chaves.length; i += 400) {
