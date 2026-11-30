@@ -234,7 +234,12 @@ export default function Mapa() {
   };
 
   useEffect(() => {
-    const m = L.map(div.current!, {markerZoomAnimation: false}).setView([-15.8, -47.9], 4);
+    // Vídeo do Luan, 30/11 ("o zoom para onde quer e fica dando umas travadas"): o zoom ia de número em
+    // número, e a pinça que parava no 16,3 voltava para o 16 sozinha (a pequena voltava para onde estava); e os
+    // pinos sumiam a cada animação de zoom e voltavam no fim. Agora o zoom fica onde os dedos soltam (os botões
+    // continuam de 1 em 1) e os pinos acompanham a animação. O `zoomend` lá embaixo continua pondo cada um no
+    // seu ponto no fim (14/11).
+    const m = L.map(div.current!, {zoomSnap: 0, zoomDelta: 1}).setView([-15.8, -47.9], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
     // o trecho que o mapa não tem vai por baixo da linha da rota, como as ruas do mapa
     m.createPane('tracos').style.zIndex = '350';
