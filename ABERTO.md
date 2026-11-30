@@ -168,7 +168,39 @@ Fora da lista:
   impede o repetido, porque a fila entrega pelo menos uma vez), `relatos_recentes` e `marcar_relato` (só admin).
 - Fica para depois: foto junto do relato (por ora, o print vai pelo WhatsApp) e aviso ao dono quando chega um.
 
-## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
+## A varredura de telas (30/11, dono: "refez todas as situações que mandei print? o mapa está responsivo a todas as situações?"): publicado em 30/11 (#70)
+
+- Varredura em 360×640, 390×844, 412×915 e deitado (915×412), com GPS de mentira andando, mapa girado, cartão
+  minimizado, cartão do pino, sem internet e com GPS de 80 m. Página mais larga que a tela, botão fora da tela, faixa
+  sobre a mira: nada. Sem internet e com GPS ruim, nada quebrou (com GPS ruim a linha não é cortada nem o mapa gira).
+- Achou três defeitos, consertados:
+  - Deitado (a partir de 900 px, cartão numa coluna e mapa na outra), a faixa ficava por cima do cartão, cobrindo o
+    Entreguei: agora fica sobre o mapa, e a mensagem do topo volta para a coluna do cartão.
+  - A 360 px, com o nome da rua em duas linhas, a faixa passava dos 110 px fixos e cobria o + do mapa: o + agora fica
+    abaixo de onde a faixa termina, medido (`--faixa-baixo`).
+  - "Depois, ●" quando a manobra seguinte é a chegada: agora "Depois, chegada".
+- Testado: 3 e2e (`faixa-telas.spec.ts`), cada um quebrando sem o seu conserto. O do + passava sem o conserto: a faixa
+  não recebe toque, e o elementFromPoint a atravessava; passou a medir pela posição. Tipos, 845 de unidade e 462 e2e.
+
+
+## O P da Shopee no cartão do pino (30/11, dono, com a foto do cartão "Neste pino: 7 Rodovia Ecologista..." sem o P: "o P4, P5 sempre tem que estar à vista, porque é ele que vamos atrás no carro para entregar"): publicado em 30/11 (#69)
+
+- Cada entrega do cartão do pino mostra a etiqueta da parada ("P48 ×2", `etiquetaDaParada`) em destaque, acima do
+  endereço. O número do círculo continua sendo a ordem do app.
+- Testado: 1 e2e (a primeira entrega do cartão com a etiqueta); sem ela, quebra. Tipos, 845 de unidade e 454 e2e.
+  Print a 412×915.
+
+## O nome do arquivo que virava parada (30/11, dono, com print: "ao compartilhar o arquivo, fica assim"): publicado em 30/11 (#68)
+
+- A planilha compartilhada do WhatsApp chega com um texto junto ("Documento de Jb", o nome de quem mandou). O
+  texto que não tinha cara de endereço entrava linha a linha, e virava uma parada "Não encontrado".
+- Agora, com arquivo junto, só entra do texto o que tem cara de endereço (`extrairEnderecos`). Sem arquivo, o
+  texto continua entrando linha a linha, como antes.
+- Testado: 2 e2e (a planilha com "Documento de Jb" entra sem a parada a mais; um endereço escrito junto com o
+  arquivo continua entrando). O primeiro quebra sem o conserto, com a parada "Documento de Jb". Tipos, 845 de
+  unidade e 455 e2e.
+
+## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): publicado em 30/11 (#67)
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de
   todos). Agora também no topo do Admin: endereço, código do pacote ou bairro, com dia, motorista e de onde vem o

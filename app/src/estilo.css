@@ -54,6 +54,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .metros{font-size:22px;font-weight:800;line-height:1.1}
 .faixa .rua{font-size:18px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .faixa .frase{font-size:14px;opacity:.85}
+.entrega .txt>.etiqueta-parada{display:inline-block;margin-bottom:2px}
 .dados-antiga{display:grid;gap:4px}
 .dados-antiga .linha-dados{display:flex;align-items:center;gap:8px;font-weight:700}
 .relato{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--bd);border-radius:10px;resize:vertical}
@@ -64,8 +65,9 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .procurar-entrega input{flex:1;min-width:0}
 .etiqueta-parada{flex:none;font-weight:800;font-size:15px;background:#111827;color:#fff;border-radius:6px;padding:1px 6px}
 .faixa .depois{grid-column:1/-1;font-size:15px;font-weight:600;opacity:.9}
-#app:has(.faixa) .leaflet-top.leaflet-left{top:110px}
-#app:has(#status.on):has(.faixa) .leaflet-top.leaflet-left{top:190px}
+/* abaixo de onde a faixa termina, medido (FaixaDaCurva): com o nome da rua em duas linhas, a 360 px, a faixa
+   passava dos 110 px fixos e cobria o + (varredura de 30/11) */
+#app:has(.faixa) .leaflet-top.leaflet-left{top:var(--faixa-baixo,110px)}
 #btnEu{position:absolute;right:12px;top:12px;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--tx);display:grid;place-items:center;box-shadow:0 2px 8px rgba(17,24,39,.2);cursor:pointer;padding:0}
 
 /* o cartão de baixo */
@@ -312,6 +314,10 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
   #app.tela-rota,#app.tela-admin{display:grid;grid-template-columns:440px 1fr;grid-template-rows:auto 1fr}
   #app.tela-rota>.cima,#app.tela-admin>.cima{grid-column:1;grid-row:1}
   #app.tela-rota .cima>#status{position:static}
+  /* deitado, a mensagem fica na coluna do cartão, e a faixa vai para cima do mapa: ficava por cima do cartão,
+     cobrindo o Entreguei (varredura de 30/11) */
+  #app.tela-rota .sob-o-topo{position:static}
+  #app.tela-rota .sob-o-topo>.faixa,#app.tela-rota .sob-o-topo>#status:not(.on)+.faixa{position:fixed;left:452px;right:72px;top:12px;z-index:1200;margin:0}
   #app.tela-rota>.mapwrap,#app.tela-admin>.mapwrap,#app.tela-rota.folha-lista>.mapwrap{grid-column:2;grid-row:1/-1;height:auto}
   #app.tela-rota>#painel,#app.tela-rota.folha-proxima>#painel,#app.tela-rota.folha-escolher>#painel,#app.tela-rota.folha-circular>#painel,#app.tela-admin>#painel{grid-column:1;grid-row:2;max-height:none;height:auto;border-radius:0;margin:0;box-shadow:none;border-right:1px solid var(--bd)}
   #app:not(.tela-rota):not(.tela-admin){max-width:640px;margin:0 auto;border-left:1px solid var(--bd);border-right:1px solid var(--bd)}
