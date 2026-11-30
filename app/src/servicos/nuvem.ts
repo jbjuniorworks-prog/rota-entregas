@@ -186,6 +186,10 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.rpc('comentar', {chave, texto_: texto});
       if (error) throw erro(error);
     },
+    async registrarDesvio(id, quando, evitado, feito) {
+      const {error} = await s.rpc('registrar_desvio', {id_cliente_: id, quando_: new Date(quando).toISOString(), evitado_: evitado, feito_: feito});
+      if (error) throw erro(error);
+    },
     async relatar(id, texto, contexto) {
       const {error} = await s.rpc('relatar', {id_cliente_: id, texto_: texto, contexto_: contexto});
       if (error) throw erro(error);

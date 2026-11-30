@@ -1,11 +1,12 @@
 import {devoRefazer, ENTRE_PEDIDOS_MS, GPS_BOM_M, vigiaNova} from '../logica/desvio';
+import {caminhoFeito, DEPOIS_MS, guardarNoRastro, ondeSaiu, trechoEvitado, type PontoDoRastro} from '../logica/desviosDaLinha';
 import {haversine} from '../logica/geo';
 import {destinoDaVez} from '../logica/linhaQueFalta';
 import {manobraDaVez} from '../logica/manobras';
 import {CHAVES} from '../logica/guarda';
 import {guarda, loja, ouvirMudancas, status} from '../loja';
 import {caminhoComManobras} from '../servicos/ruas';
-import {contar, e, ui} from './base';
+import {contar, e, enviarFila, fila, ui} from './base';
 import {irPara} from './navegacao';
 
 // O caminho até a próxima, de onde ele está, com as curvas (logica/desvio.ts, logica/manobras.ts).
@@ -41,6 +42,29 @@ export function norteParaCima() {
   ui.giroManual = null;
   contar('norte-para-cima');
   loja.mudou(false);
+}
+
+// O que ele rodou no último minuto e meio, e o desvio esperando o caminho feito (logica/desviosDaLinha.ts).
+let rastro: PontoDoRastro[] = [];
+let anotando: {id: string; quando: number; saida: PontoDoRastro; evitado: [number, number][]} | null = null;
+
+function anotarDesvio(linha: [number, number][] | null, eu: PontoDoRastro) {
+  if (anotando || !linha || linha.length < 2) return;
+  const saida = ondeSaiu(rastro, linha);
+  const evitado = saida ? trechoEvitado(linha, saida) : [];
+  if (!saida || evitado.length < 2) return;
+  anotando = {id: `${eu.quando.toString(36)}-${Math.random().toString(36).slice(2, 10)}`, quando: eu.quando, saida, evitado};
+}
+
+function fecharDesvio(agora: number) {
+  if (!anotando || agora - anotando.quando < DEPOIS_MS) return;
+  const feito = caminhoFeito(rastro, anotando.saida);
+  if (feito.length) {
+    fila.enfileirar({tipo: 'desvio', id: anotando.id, quando: anotando.quando, evitado: anotando.evitado, feito});
+    contar('desvio-anotado');
+    void enviarFila();
+  }
+  anotando = null;
 }
 
 let vigia = vigiaNova();
@@ -123,6 +147,8 @@ export function voltarParaAOrdem() {
 export function vigiarCaminho() {
   const eu = ui.euAqui, R = e().rota;
   if (!eu || !R || ui.tela !== 'rota' || document.visibilityState !== 'visible') return;
+  if (eu.precisao <= GPS_BOM_M && eu.quando !== rastro.at(-1)?.quando) rastro = guardarNoRastro(rastro, {lat: eu.lat, lng: eu.lng, quando: eu.quando});
+  fecharDesvio(eu.quando);
   // entregue o escolhido, volta para a ordem da rota
   if (ui.irAte && loja.parada(ui.irAte)?.entregue !== false) ui.irAte = null;
   const c = destinoDaVez(R, loja.parada, ui.irAte);
@@ -141,7 +167,12 @@ export function vigiarCaminho() {
     pedir(c.id, eu, ate, false);
     return;
   }
-  const r = devoRefazer(ui.desvio ? ui.desvio.linha : c.trecho, eu, ate, vigia);
+  const linha = ui.desvio ? ui.desvio.linha : c.trecho;
+  const r = devoRefazer(linha, eu, ate, vigia);
   vigia = r.vigia;
-  if (r.pedir) pedir(c.id, eu, ate, true);
+  if (r.pedir) {
+    // ele largou a linha do app: o trecho evitado e, daqui a pouco, o caminho que fez no lugar
+    anotarDesvio(linha, {lat: eu.lat, lng: eu.lng, quando: eu.quando});
+    pedir(c.id, eu, ate, true);
+  }
 }
