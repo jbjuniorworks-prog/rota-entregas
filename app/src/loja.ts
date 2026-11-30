@@ -84,6 +84,8 @@ export interface Ui {
   nomesNoMapa: NomeNoMapa[];
   // o caminho até a próxima refeito de onde ele está, porque saiu da linha (acoes/desvio.ts)
   desvio: {para: string; linha: [number, number][]} | null;
+  // o pino que ele escolheu com "Ir até aqui" (acoes/desvio.ts): a navegação vai até ele, a ordem da rota não muda
+  irAte: string | null;
   // o giro do mapa feito à mão, com dois dedos (Mapa.tsx); nulo, o norte para cima
   giroManual: number | null;
   // a tela de onde ele abriu o relato, que vai no contexto (acoes/relatos.ts)
@@ -112,7 +114,7 @@ const ui: Ui = {
   tela: estado.paradas.length ? 'rota' : 'inicio', folha: 'proxima', escolhidas: [], grupos: [], pino: null, menu: false,
   // a Conferir que se abre pelo aviso do mapa é a das paradas que precisam dele
   posicionando: null, marcandoLugar: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
-  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, giroManual: null, telaAntesDoRelato: null, manobras: null, podeInstalar: false,
+  euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, irAte: null, giroManual: null, telaAntesDoRelato: null, manobras: null, podeInstalar: false,
   minimizado: lerMinimizado(), semEspaco: false,
 };
 

@@ -113,3 +113,16 @@ export function distanciaDaLinha(t: [number, number][], p: Ponto): number {
   for (let i = 0; i < t.length - 1; i++) menor = Math.min(menor, noSegmento(t[i], t[i + 1], p).d);
   return menor;
 }
+
+// Para onde a navegação leva agora: o pino que ele escolheu com "Ir até aqui", enquanto falta entregar,
+// ou a próxima da rota (dono, 30/11: "dentro do aplicativo mesmo, ter um 'ir até esse pino'"; nos 7 dias
+// antes, 1.062 entregas pelo cartão do pino e 10 pelo da próxima: quem escolhe o pino são eles). O caminho
+// até o escolhido não vem da linha da rota: é pedido de onde ele está.
+export function destinoDaVez(rota: Rota, parada: (id: string) => Parada | undefined, irAte: string | null): CaminhoDaProxima | null {
+  const p = irAte ? parada(irAte) : undefined;
+  if (p && p.lat != null && p.lng != null && !p.entregue) {
+    const area = rota.areas.find(ra => ra.ordem.includes(p.id))?.id ?? rota.areas[0]?.id ?? p.area;
+    return {id: p.id, area, trecho: null};
+  }
+  return caminhoDaProxima(rota, parada);
+}

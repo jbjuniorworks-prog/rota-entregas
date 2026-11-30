@@ -1,11 +1,12 @@
 import {devoRefazer, ENTRE_PEDIDOS_MS, GPS_BOM_M, vigiaNova} from '../logica/desvio';
 import {haversine} from '../logica/geo';
-import {caminhoDaProxima, proximaDaRota} from '../logica/linhaQueFalta';
+import {destinoDaVez} from '../logica/linhaQueFalta';
 import {manobraDaVez} from '../logica/manobras';
 import {CHAVES} from '../logica/guarda';
 import {guarda, loja, ouvirMudancas, status} from '../loja';
 import {caminhoComManobras} from '../servicos/ruas';
 import {contar, e, ui} from './base';
+import {irPara} from './navegacao';
 
 // O caminho até a próxima, de onde ele está, com as curvas (logica/desvio.ts, logica/manobras.ts).
 // Pedido uma vez por parada, quando ela vira a próxima, e de novo quando ele sai da linha. Vale até a
@@ -53,7 +54,7 @@ function pedir(para: string, de: {lat: number; lng: number}, ate: {lat: number; 
     // sem resposta: pede de novo daqui a 20 s
     if (!r || r.linha.length < 2) return;
     // entregou enquanto esperava: o caminho é para uma que já não é a próxima
-    if (caminhoDaProxima(e().rota!, loja.parada)?.id !== para) return;
+    if (destinoDaVez(e().rota!, loja.parada, ui.irAte)?.id !== para) return;
     ui.desvio = {para, linha: r.linha};
     ui.manobras = {para, lista: r.manobras, passadas: 0};
     vigia = {...vigia, foraDesde: null};
@@ -63,7 +64,7 @@ function pedir(para: string, de: {lat: number; lng: number}, ate: {lat: number; 
     pedindo = false;
     // a próxima mudou enquanto esperava: o pedido dela não saiu, porque este estava no meio
     const R = e().rota;
-    if (R && proximaDaRota(R, loja.parada) !== para) queueMicrotask(vigiarCaminho);
+    if (R && destinoDaVez(R, loja.parada, ui.irAte)?.id !== para) queueMicrotask(vigiarCaminho);
   });
 }
 
@@ -73,7 +74,7 @@ function pedir(para: string, de: {lat: number; lng: number}, ate: {lat: number; 
 let proximaVista: string | null = null;
 export function vigiarAProxima() {
   return ouvirMudancas(() => {
-    const id = e().rota ? proximaDaRota(e().rota!, loja.parada) : null;
+    const id = e().rota ? destinoDaVez(e().rota!, loja.parada, ui.irAte)?.id ?? null : null;
     if (id === proximaVista) return;
     proximaVista = id;
     queueMicrotask(vigiarCaminho);
@@ -90,9 +91,31 @@ function abrirAoChegar(eu: {lat: number; lng: number; precisao: number}, id: str
   const p = loja.parada(id);
   if (!p || p.lat == null || p.lng == null || haversine(eu, {lat: p.lat, lng: p.lng}) > CHEGANDO_M) return;
   abriuPara = id;
-  ui.abertoAoChegar = id;
   contar('abriu-ao-chegar');
+  ui.abertoAoChegar = id;
   loja.mudou(false);
+}
+
+// "Ir até aqui", no cartão de um pino: a linha, as curvas e o seguir vão até ele; a ordem da rota fica.
+export function irAte(id: string) {
+  ui.irAte = id;
+  ui.desvio = null;
+  ui.manobras = null;
+  ui.seguindo = true;
+  contar('ir-ate-aqui');
+  // fecha o cartão do pino: o mapa volta a segui-lo, a caminho do escolhido; o cartão de baixo, do começo
+  irPara('rota');
+  requestAnimationFrame(() => document.getElementById('painel')?.scrollTo(0, 0));
+  queueMicrotask(vigiarCaminho);
+}
+
+export function voltarParaAOrdem() {
+  ui.irAte = null;
+  ui.desvio = null;
+  ui.manobras = null;
+  contar('voltar-para-ordem');
+  loja.mudou(false);
+  queueMicrotask(vigiarCaminho);
 }
 
 // Cada leitura do GPS passa por aqui. Só com a Rota na frente: o Admin aberto no computador, longe de
@@ -100,7 +123,9 @@ function abrirAoChegar(eu: {lat: number; lng: number; precisao: number}, id: str
 export function vigiarCaminho() {
   const eu = ui.euAqui, R = e().rota;
   if (!eu || !R || ui.tela !== 'rota' || document.visibilityState !== 'visible') return;
-  const c = caminhoDaProxima(R, loja.parada);
+  // entregue o escolhido, volta para a ordem da rota
+  if (ui.irAte && loja.parada(ui.irAte)?.entregue !== false) ui.irAte = null;
+  const c = destinoDaVez(R, loja.parada, ui.irAte);
   if (ui.desvio && ui.desvio.para !== c?.id) ui.desvio = null;
   if (ui.manobras && ui.manobras.para !== c?.id) ui.manobras = null;
   if (!c) return;

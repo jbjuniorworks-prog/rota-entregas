@@ -1,4 +1,5 @@
-import {aPartirDeMim, linhaAteAProxima, type ParadaDaLinha} from './linhaQueFalta';
+import {aPartirDeMim, linhaAteAProxima, type ParadaDaLinha, destinoDaVez} from './linhaQueFalta';
+import type {Parada, Rota} from './tipos';
 
 // Uma rua reta, de oeste para leste, com um ponto a cada ~55 m (0,0005 grau).
 const rua = (de: number, ate: number, lat = -10.95): [number, number][] => {
@@ -86,5 +87,21 @@ describe('a linha começa onde o entregador está', () => {
     const [r] = aPartirDeMim(t as [number, number][][], eu(-37.0588));
     expect(r[r.length - 1][1]).toBe(-37.06);
     expect(Math.max(...r.map(([, lng]) => lng))).toBe(-37.05);
+  });
+});
+
+describe('para onde a navegação leva (Ir até aqui)', () => {
+  const ps: Record<string, Parada> = {
+    a: {id: 'a', area: 'x', lat: -10.9, lng: -37.0, entregue: false} as Parada,
+    b: {id: 'b', area: 'x', lat: -10.91, lng: -37.0, entregue: false} as Parada,
+    c: {id: 'c', area: 'x', lat: -10.92, lng: -37.0, entregue: false} as Parada,
+  };
+  const rota = {areas: [{id: 'x', ordem: ['a', 'b', 'c'], linha: null}]} as unknown as Rota;
+  const parada = (id: string) => ps[id];
+  it('sem escolha, a próxima da rota', () => expect(destinoDaVez(rota, parada, null)?.id).toBe('a'));
+  it('escolhido o c, vai até o c, sem a linha da rota', () => expect(destinoDaVez(rota, parada, 'c')).toEqual({id: 'c', area: 'x', trecho: null}));
+  it('o escolhido entregue volta para a próxima da rota', () => {
+    const feito = (id: string) => (id === 'c' ? {...ps.c, entregue: true} : ps[id]);
+    expect(destinoDaVez(rota, feito, 'c')?.id).toBe('a');
   });
 });

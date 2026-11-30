@@ -154,7 +154,25 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Pedir a localização ao cliente pelo WhatsApp (30/11, dono: "nos endereços que não estão verificados, mandar msg no zap deles"; Luan, no grupo: "tem uns números com 55 79 e 55 55 79 que o WhatsApp não identifica"): na branch `pedir-localizacao`
+## Como cada um vai de pino em pino, e o "Ir até aqui" (30/11, dono: "o que podemos fazer para o app pensar melhor na hora de fazer a rota, ou de como estamos dirigindo e se adaptar"; "dentro do app ter um 'ir até esse pino'"; "analisar como cada motorista vai para os pinos"): na branch `ir-ate-aqui`
+
+- Medido, 14 dias, em linha reta entre os pontos das entregas na ordem em que foram marcadas, contra o melhor caminho
+  pelos mesmos pontos (vizinho mais perto + 2-opt) e contra a ordem da Shopee:
+  - Luan: feito 99 km, melhor 69 (+43%), Shopee 116; voltou a uma casa deixada para trás 8 vezes em 265 visitas.
+  - Pedro: 152 km, melhor 105 (+44%), Shopee 171; 75 casas deixadas para trás em 683 visitas.
+  - dono: 193 km, melhor 141 (+36%), Shopee 232; 36 em 449.
+  - João: 64 km, melhor 44 (+46%), Shopee 63; 11 em 148.
+  - As voltas são quase todas casa que ficou para trás (130, uns 40 km de ida e volta), não cliente ausente (16).
+  - 7 dias de botões: 1.062 entregas pelo cartão do pino, 10 pelo da próxima; caminho refeito 252 vezes; Waze 46.
+- Recusado por agora: tornar próxima, sozinho, a entrega que ficou a menos de 120 m. O dono: "tem muita coisa,
+  obras nas ruas, ficam inacessíveis, temos que pegar caminhos absurdos"; deixar para trás muitas vezes é o caminho.
+- Feito: "Ir até aqui" no cartão de qualquer pino. A linha, as curvas, o caminho refeito, o seguir e o pino destacado
+  vão até ele (`destinoDaVez`); o cartão de baixo passa a ser o dele ("Indo até"), com uma faixa "Voltar para a ordem
+  da rota". Entregue, volta sozinho para a ordem. A ordem da rota não muda. Contas `ir-ate-aqui`, `voltar-para-ordem`.
+- Próximo, para o app pensar melhor: contar a cada entrega se era a próxima do app (só a posição), e onde o caminho é
+  refeito (rua com obra que todo mundo evita); isso precisa de tabela nova, então depois das contagens.
+
+## Pedir a localização ao cliente pelo WhatsApp (30/11, dono: "nos endereços que não estão verificados, mandar msg no zap deles"; Luan, no grupo: "tem uns números com 55 79 e 55 55 79 que o WhatsApp não identifica"): publicado em 30/11 (#78)
 
 - A planilha não traz telefone, e mandar sozinho exigiria o número e a API paga do WhatsApp Business. Na rota do
   dono de 30/11, 4 dos 40 endereços que faltavam não tinham porta verificada.
