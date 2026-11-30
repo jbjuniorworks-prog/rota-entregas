@@ -48,6 +48,8 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 
 /* por cima do mapa */
 #btnEu[aria-pressed="true"]{background:var(--pri);color:#fff}
+#btnNorte{position:absolute;right:12px;top:70px;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px rgba(17,24,39,.2);display:grid;place-items:center;padding:0;cursor:pointer}
+#btnNorte .agulha{display:block;font-weight:800;font-size:16px;color:var(--bad);line-height:1}
 /* a faixa da próxima curva: escura como a do Google Maps, para ler no sol; o +/- desce para baixo dela */
 .faixa{margin:0 72px 0 12px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;padding:10px 14px;border-radius:14px;background:#0f3b2c;color:#fff;box-shadow:0 2px 8px rgba(17,24,39,.3);pointer-events:none}
 .faixa .seta{font-size:40px;line-height:1;font-weight:700}

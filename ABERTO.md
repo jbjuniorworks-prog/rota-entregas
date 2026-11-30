@@ -154,6 +154,19 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Girar o mapa à mão (30/11, Luan, pelo dono: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle sobre"): na branch `girar-a-mao`
+
+- Dois dedos girando giram o mapa, como no Google Maps, a partir de 12° de torção (uma pinça com uns graus de torção
+  não gira). Fora do seguir, ou parado; seguindo e andando, o giro é o do caminho, e o feito à mão sai.
+- A bússola (botão com o N, abaixo da mira) aparece com o mapa girado à mão e volta o norte para cima.
+- O toque e o arrasto agora funcionam com o mapa girado: o ponto do dedo e o deslocamento chegam ao Leaflet
+  desgirados (`paraOMapa`, em `logica/giro.ts`; o arrasto também desfaz a escala da caixa girada). O arrasto, que
+  ficava desligado com o mapa girado (#63), voltou a valer, também seguindo.
+- Testado: 5 de unidade da conta e da torção; 4 e2e (a bússola; arrastar com o mapa a 90° leva o mapa junto do dedo;
+  o "Arrumar o pino" marca o ponto tocado com o mapa girado; dois dedos de verdade, pelo navegador, giram o mapa).
+  Sem desgirar o toque, sem desgirar o arrasto e sem os dois dedos, cada um quebra. Tipos, 849 de unidade e 463 e2e.
+  No celular, falta ver a torção junto com a pinça.
+
 ## Procurar uma entrega no Admin, e ir até ela (29/11, dono: "tentei achar uma entrega específica, olhar no mapa, pegar a localização de uma planilha que já foi feita e não dá; tá muita burocracia"; "às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá"): na branch `admin-procurar`
 
 - A busca das entregas de outros dias já existia, mas em Mais > Conferir (quem administra já via as rotas de

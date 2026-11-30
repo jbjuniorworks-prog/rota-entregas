@@ -222,3 +222,90 @@ test('com o mapa girado, a página não fica mais larga que a tela nem rola para
   });
   expect(await medida()).toEqual({largura: 0, altura: 0, x: 0, y: 0, appEsquerda: 0, appTopo: 0});
 });
+
+// Luan, pelo dono, 30/11: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle sobre".
+test.describe('girar o mapa à mão', () => {
+  // sem seguir: o mapa é dele, e o giro também
+  async function semSeguir(page: Page) {
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await gps(page, P.lat, P.lng, null, null);
+    await montar(page);
+    await paraABase(page);
+    await expect(page.locator('#btnEu')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btnEu').click();
+    await expect(page.locator('#btnEu')).toHaveAttribute('aria-pressed', 'false');
+  }
+  const pinoNaTela = (page: Page) => page.locator('#map .em-pe').first().evaluate(el => { const r = el.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+
+  test('girado à mão, a bússola aparece e volta o norte para cima', async ({page}) => {
+    await semSeguir(page);
+    await page.evaluate(() => (window as any).rotaTeste.girarAMao(90));
+    await expect.poll(() => giroDoMapa(page)).toBe(-90);
+    await expect(page.locator('#btnNorte')).toBeVisible();
+    await page.locator('#btnNorte').click();
+    await expect.poll(() => giroDoMapa(page)).toBe(0);
+    await expect(page.locator('#btnNorte')).toHaveCount(0);
+  });
+
+  test('com o mapa girado, arrastar para a direita leva o mapa para a direita, como sem giro', async ({page}) => {
+    await semSeguir(page);
+    await page.evaluate(() => (window as any).rotaTeste.girarAMao(90));
+    await expect.poll(() => giroDoMapa(page)).toBe(-90);
+    await page.waitForTimeout(400);
+    const antes = await pinoNaTela(page);
+    const area = (await page.locator('.mapwrap').boundingBox())!;
+    const x = area.x + area.width / 2, y = area.y + area.height * 0.7;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, {steps: 5});
+    await page.mouse.move(x + 120, y, {steps: 5});
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const depois = await pinoNaTela(page);
+    expect(depois.x - antes.x, 'andou para a direita, junto com o dedo').toBeGreaterThan(100);
+    expect(depois.x - antes.x).toBeLessThan(140);
+    expect(Math.abs(depois.y - antes.y), 'e não desceu nem subiu').toBeLessThan(20);
+  });
+
+  test('com o mapa girado, o toque do "Arrumar o pino" marca o ponto tocado, não um ponto torto', async ({page}) => {
+    await semSeguir(page);
+    await page.evaluate(() => (window as any).rotaTeste.girarAMao(90));
+    await expect.poll(() => giroDoMapa(page)).toBe(-90);
+    await lista(page);
+    await page.locator('[data-folha="lista"] .parada .txt').first().click();
+    const pino = page.locator('[data-folha="pino"]');
+    await expect(pino).toBeVisible();
+    const id = await pino.locator('[data-item]').first().getAttribute('data-item');
+    await pino.getByRole('button', {name: 'Arrumar o pino'}).click();
+    await page.waitForTimeout(500);
+    // um ponto perto do meio do mapa, e onde ele aparece na tela com o mapa girado
+    const alvo = await page.evaluate(() => { const c = (window as any).rotaTeste.centro(); return {lat: c.lat + 0.0003, lng: c.lng + 0.0004}; });
+    const naTela = await page.evaluate(([la, ln]) => {
+      const t = (window as any).rotaTeste, el = document.querySelector('#map') as HTMLElement, r = el.getBoundingClientRect();
+      const p = t.pixel(la, ln), g = -t.giroNaTela() * Math.PI / 180;
+      const dx = p.x - el.clientWidth / 2, dy = p.y - el.clientHeight / 2;
+      return {x: r.left + r.width / 2 + dx * Math.cos(g) - dy * Math.sin(g), y: r.top + r.height / 2 + dx * Math.sin(g) + dy * Math.cos(g)};
+    }, [alvo.lat, alvo.lng] as const);
+    await page.mouse.click(naTela.x, naTela.y);
+    const marcada = () => page.evaluate(i => { const p = JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.id === i); return {lat: p.lat, lng: p.lng}; }, id);
+    await expect.poll(async () => { const m = await marcada(); return 111320 * Math.hypot(m.lat - alvo.lat, m.lng - alvo.lng); }, 'marcou onde tocou').toBeLessThan(5);
+  });
+
+  test('dois dedos girando no sentido do relógio giram o mapa junto', async ({page, context}) => {
+    await semSeguir(page);
+    const area = (await page.locator('.mapwrap').boundingBox())!;
+    const cx = area.x + area.width / 2, cy = area.y + area.height / 2, r = 80;
+    const cdp = await context.newCDPSession(page);
+    const dedos = (graus: number) => {
+      const a = graus * Math.PI / 180;
+      return [{x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 0}, {x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1}];
+    };
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: dedos(0)});
+    for (let g = 5; g <= 60; g += 5) await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: dedos(g)});
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    // 60° de torção, menos os 12° que só começam o giro: o mapa gira uns 48° no sentido do relógio
+    await expect.poll(() => giroDoMapa(page)).toBeGreaterThan(30);
+    await expect(page.locator('#btnNorte')).toBeVisible();
+  });
+});
