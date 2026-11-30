@@ -56,6 +56,9 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .frase{font-size:14px;opacity:.85}
 .dados-antiga{display:grid;gap:4px}
 .dados-antiga .linha-dados{display:flex;align-items:center;gap:8px;font-weight:700}
+.relato{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--bd);border-radius:10px;resize:vertical}
+.relatos .item{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.relatos .item.resolvido{opacity:.55}
 .procurar-entrega{display:grid;gap:8px;margin:6px 0 10px}
 .procurar-entrega form{display:flex;gap:8px;margin:0}
 .procurar-entrega input{flex:1;min-width:0}

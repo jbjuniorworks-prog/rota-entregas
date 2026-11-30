@@ -35,7 +35,9 @@ export type Operacao =
   | {tipo: 'reclamacao'; chave: string; motivo: MotivoReclamacao}
   | {tipo: 'tirarReclamacao'; chave: string; motivo: MotivoReclamacao}
   // o texto inteiro, nunca a mudança: reenviado, dá no mesmo; vazio apaga (034)
-  | {tipo: 'comentario'; chave: string; texto: string};
+  | {tipo: 'comentario'; chave: string; texto: string}
+  // o id feito no celular: reenviado, o banco não põe de novo (035)
+  | {tipo: 'relato'; id: string; texto: string; contexto: Record<string, unknown>};
 
 export interface ItemRegistro {
   tn: string;
@@ -82,6 +84,7 @@ export interface ClienteNuvem {
   reclamacoes(chaves: string[]): Promise<ReclamacaoDaNuvem[]>;
   comentar(chave: string, texto: string): Promise<void>;
   comentarios(chaves: string[]): Promise<ComentarioDaNuvem[]>;
+  relatar(id: string, texto: string, contexto: Record<string, unknown>): Promise<void>;
   marcarComercial(chave: string): Promise<void>;
   // `todas`: o admin tirando a marca de todos; senão, só a de quem manda
   tirarComercial(chave: string, todas: boolean): Promise<void>;
@@ -159,6 +162,8 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         await c.tirarReclamacao(op.chave, op.motivo);
       } else if (op.tipo === 'comentario') {
         await c.comentar(op.chave, op.texto);
+      } else if (op.tipo === 'relato') {
+        await c.relatar(op.id, op.texto, op.contexto);
       } else {
         await c.apagarCorrecao(op.chave, op.lat, op.lng);
       }
