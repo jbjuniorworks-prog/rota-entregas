@@ -162,6 +162,13 @@ Fora da lista:
 - Cada entrega achada, e a entrega aberta no mapa do app, tem "Maps", "Waze" e "Copiar localização" (o link do
   Google Maps do ponto; sem área de transferência, o link fica na mensagem para copiar à mão).
 - A lista dos achados saiu do Conferir para `componentes/EntregasAntigas.tsx`, usada pelos dois.
+- Depois, o dono: "quando é pino antigo não dá para ver nada, testei ontem, só vi a posição no pino lá". Ele pediu os
+  dados, os dois pontos, a rota daquele dia e os botões. A entrega antiga aberta no mapa agora mostra a parada da
+  Shopee (P4), a hora, o motorista, bairro, CEP, pacote e a posição na rota; o ✓ onde a entrega foi marcada e o "PL"
+  onde a planilha punha o pino (quando a mais de 15 m), com a distância; e, em cinza, as outras entregas da mesma rota
+  com a ordem (`entregasDaRota`). O mapa enquadra a entrega e a planilha, não a rota inteira.
+- Testado depois: 1 e2e (os dados, a distância, o PL e a outra entrega no mapa); sem buscar a rota e sem o ponto da
+  planilha, quebra. O primeiro texto dizia "as outras 0 entregas"; o teste pegou. Tipos, 845 de unidade e 458 e2e.
 - Testado: 4 e2e (a busca no Admin com o motorista e o Ver no mapa; o Maps e o Waze no ponto da entrega; o copiar
   na área de transferência; os botões no cartão da entrega aberta). Sem a busca no Admin e sem os botões, quebram.
   Tipos, 845 de unidade e 457 e2e; uma vez o "salto do GPS" estourou o tempo abrindo o navegador (máquina

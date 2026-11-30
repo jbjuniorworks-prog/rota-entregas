@@ -18,6 +18,35 @@ export interface EntregaAntiga {
   motorista: string | null;
   // onde ele marcou a entrega (o GPS da porta), ou, sem isso, a posição que a planilha deu
   ponto: {lat: number; lng: number; daEntrega: boolean} | null;
+  // Os dois pontos separados, o CEP, a parada da Shopee, a posição na sequência e a rota (dono, 29/11,
+  // da entrega antiga aberta no mapa: "só vi a posição no pino lá").
+  entrega?: {lat: number; lng: number} | null;
+  planilha?: {lat: number; lng: number} | null;
+  cep?: string | null;
+  parada?: string | null;
+  sequencia?: number | null;
+  rotaId?: string | null;
+}
+
+// As entregas da mesma rota, para o mapa da entrega antiga mostrar o caminho daquele dia.
+export interface DaMesmaRota {
+  codigo: string | null;
+  endereco: string;
+  lat: number;
+  lng: number;
+  sequencia: number | null;
+  parada: string | null;
+  entregueEm: string | null;
+}
+export async function entregasDaRota(rotaId: string): Promise<DaMesmaRota[]> {
+  const s = nuvem.cliente;
+  if (!s || !nuvem.sessao) return [];
+  const {data, error} = await s.from('pacotes').select('spx_tn, endereco, lat, lng, sequencia, parada, entregue_em')
+    .eq('rota_id', rotaId).order('sequencia').range(0, 999);
+  if (error) throw new Error(error.message);
+  return ((data || []) as any[]).filter(p => p.lat != null && p.lng != null).map(p => ({
+    codigo: p.spx_tn, endereco: p.endereco, lat: p.lat, lng: p.lng, sequencia: p.sequencia ?? null, parada: p.parada != null ? String(p.parada) : null, entregueEm: p.entregue_em,
+  }));
 }
 
 // a peneira da nuvem é larga; destes, o celular escolhe com a regra de verdade
@@ -31,7 +60,7 @@ export async function buscarNosDiasAnteriores(busca: string, deHoje: Set<string>
   if (!s || !nuvem.sessao) throw new Error('entre na conta para procurar nos dias anteriores');
   if (!peneira) return [];
   const {data, error} = await s.from('pacotes')
-    .select('spx_tn, endereco, bairro, cep, lat, lng, chave_lugar, entregue_em, criado_em, rotas!inner(dia, motorista_id, perfis(nome))')
+    .select('spx_tn, endereco, bairro, cep, lat, lng, chave_lugar, entregue_em, criado_em, parada, sequencia, rota_id, rotas!inner(dia, motorista_id, perfis(nome))')
     .or(peneira).order('criado_em', {ascending: false}).limit(PENEIRA);
   if (error) throw new Error(error.message);
   const achadas = ((data || []) as any[]).filter(p => {
@@ -53,6 +82,9 @@ export async function buscarNosDiasAnteriores(busca: string, deHoje: Set<string>
       codigo: p.spx_tn, chave: p.chave_lugar || null, endereco: p.endereco, bairro: p.bairro, dia: p.rotas.dia, entregueEm: p.entregue_em,
       motorista: p.rotas.perfis?.nome || null,
       ponto: porta ? {...porta, daEntrega: true} : p.lat != null ? {lat: p.lat, lng: p.lng, daEntrega: false} : null,
+      entrega: porta || null,
+      planilha: p.lat != null && p.lng != null ? {lat: p.lat, lng: p.lng} : null,
+      cep: p.cep || null, parada: p.parada != null ? String(p.parada) : null, sequencia: p.sequencia ?? null, rotaId: p.rota_id || null,
     };
   });
 }

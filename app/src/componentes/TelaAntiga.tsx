@@ -1,5 +1,6 @@
 import * as A from '../acoes';
 import {diaCurto} from '../logica/diaNovo';
+import {haversine} from '../logica/geo';
 import {useLoja} from '../loja';
 import {AvisoXarope, Cabecalho, ComentariosDoLugar, MarcarXarope} from './comuns';
 import {IrAoLugar} from './EntregasAntigas';
@@ -20,11 +21,23 @@ export function CartaoAntiga() {
   const {ui} = useLoja();
   const x = ui.antiga, p = ui.paradaAntiga;
   if (!x || !p) return <div className="folha proxima"><div className="info">Nada aberto. Volte e procure a entrega de novo.</div></div>;
+  const distancia = x.entrega && x.planilha ? Math.round(haversine(x.entrega, x.planilha)) : null;
   return <div className="folha proxima" data-folha="antiga">
-    <div className="info">
-      {x.entregueEm ? `Entregue em ${hora(x.entregueEm)}` : 'Não marcada como entregue'}
-      {x.codigo ? ` · pacote ${x.codigo}` : ''}
-      {' · '}{x.ponto?.daEntrega ? 'no mapa, onde a entrega foi marcada' : 'no mapa, a posição da planilha'}
+    {/* os dados da entrega (dono, 29/11: "só vi a posição no pino lá") */}
+    <div className="dados-antiga" data-dados-antiga>
+      <div className="linha-dados">
+        {x.parada && <span className="etiqueta-parada" data-parada>P{x.parada}</span>}
+        <span>{x.entregueEm ? `Entregue em ${hora(x.entregueEm)}` : 'Não marcada como entregue'}{x.motorista ? ` · ${x.motorista}` : ''}</span>
+      </div>
+      <div className="info">{[x.bairro, x.cep ? `CEP ${x.cep}` : '', x.codigo ? `pacote ${x.codigo}` : '', x.sequencia != null ? `${x.sequencia}ª da rota de ${diaCurto(x.dia)}` : ''].filter(Boolean).join(' · ')}</div>
+      <div className="info" data-pontos>
+        {x.entrega
+          ? distancia != null
+            ? `No mapa: ✓ onde a entrega foi marcada, a ${distancia} m de onde a planilha punha o pino${distancia > 15 ? ' (PL)' : ''}.`
+            : 'No mapa: ✓ onde a entrega foi marcada.'
+          : 'No mapa: a posição da planilha (a entrega não tem o ponto de onde foi marcada).'}
+        {ui.rotaDaAntiga ? ` Em cinza, ${ui.rotaDaAntiga === 1 ? 'a outra entrega' : `as outras ${ui.rotaDaAntiga} entregas`} da rota, com a ordem.` : ''}
+      </div>
     </div>
     {x.ponto && <IrAoLugar ponto={x.ponto} />}
     {!x.chave
