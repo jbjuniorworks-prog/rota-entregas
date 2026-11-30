@@ -13,7 +13,9 @@ test('na entrega sem porta verificada: o número copiado vai para a caixa e o Wh
     (window as any).__aberto = [];
     window.open = ((url: string) => { (window as any).__aberto.push(url); return null; }) as typeof window.open;
   });
-  await page.evaluate(() => navigator.clipboard.writeText('+55 5579999991234'));
+  // a área de transferência do sistema é uma só para os testes em paralelo (o "Copiar localização" da busca
+  // também escreve nela): aqui, uma só desta página
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {readText: async () => '+55 5579999991234', writeText: async () => {}}}));
   let sugerido = '';
   page.once('dialog', d => { sugerido = d.defaultValue(); d.accept(d.defaultValue()); });
   await page.locator('[data-folha="proxima"] [data-acao="pedir-localizacao"]').click();
