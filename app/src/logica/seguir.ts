@@ -12,6 +12,35 @@ export const SEGUIR_ATE_M = 50;
 // 180 km/h: mais rápido que isso, desde a leitura anterior, é salto do GPS
 export const VELOCIDADE_MAX = 50;
 
+// Andando, entre uma leitura do GPS e a seguinte (dono, 30/11: "tudo fluido, reagindo bem à movimentação
+// do carro na rua"). O mapa deslizava 0,9 s até a leitura e ficava parado até a próxima, que vem a cada 1
+// a 1,6 s: medido no navegador, parado em 24% dos quadros, aos trancos. Agora a bolinha e o mapa vão até
+// onde ele estará na próxima leitura, pela velocidade e o rumo que o GPS dá, no tempo que as leituras
+// costumam levar; a leitura nova corrige o caminho dali. Devagar ou sem rumo, vai até a leitura, como antes.
+export const RITMO_INICIAL_MS = 1000;
+const RITMO_MIN_MS = 600;
+const RITMO_MAX_MS = 2000;
+// a pé ou parando: prever aí só faz a bolinha passar do ponto
+export const PREVER_A_PARTIR = 2;
+
+// o tempo entre leituras, médio: a nova pesa um terço, para uma atrasada não mudar o passo de uma vez
+export function ritmoDoGps(antes: number, intervalo: number): number {
+  if (!(intervalo > 0)) return antes;
+  const r = antes * 2 / 3 + Math.min(RITMO_MAX_MS, intervalo) / 3;
+  return Math.round(Math.min(RITMO_MAX_MS, Math.max(RITMO_MIN_MS, r)));
+}
+
+// onde ele estará daqui a `ms`, seguindo no rumo e na velocidade da leitura
+export function adiante(eu: Ponto & {rumo: number | null; velocidade?: number | null}, ms: number): Ponto {
+  const v = eu.velocidade;
+  if (eu.rumo == null || v == null || v < PREVER_A_PARTIR) return {lat: eu.lat, lng: eu.lng};
+  const m = v * ms / 1000, a = eu.rumo * Math.PI / 180;
+  return {
+    lat: eu.lat + m * Math.cos(a) / 111320,
+    lng: eu.lng + m * Math.sin(a) / (111320 * Math.cos(eu.lat * Math.PI / 180)),
+  };
+}
+
 export interface Leitura extends Ponto {
   quando: number;
 }
