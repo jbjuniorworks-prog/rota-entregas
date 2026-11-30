@@ -15,7 +15,8 @@ test('o Mais em grupos, com o reset por último, e os ajustes do celular à part
   await expect(menuMais.locator('.item-menu').last()).toHaveText('Resetar a rota');
   // som, guia e teste do caminho não ficam mais soltos no Mais
   await expect(menuMais.getByRole('button', {name: /som perto do pino|guia das curvas|^Teste do caminho/})).toHaveCount(0);
-  await expect(menuMais.locator('.item-menu')).toHaveCount(12);
+  // 13 desde o "Mandar dúvida ou problema" (30/11)
+  await expect(menuMais.locator('.item-menu')).toHaveCount(13);
 });
 
 test('nos ajustes do celular, cada chave mostra se está ligada e troca no toque', async ({page}) => {

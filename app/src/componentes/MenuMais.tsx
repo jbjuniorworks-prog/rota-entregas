@@ -39,6 +39,8 @@ export function MenuMais() {
       <div className="grupo-menu">Meu</div>
       {/* a lista do Admin, só com as rotas dele (Luan, pelo dono, 15/11) */}
       {nuvem.sessao && item('Minhas portas verificadas', () => { A.contar('minhas-portas'); A.abrir({tela: 'verificadas'}); })}
+      {/* dúvida ou problema, para o dono ver no Admin (30/11) */}
+      {nuvem.sessao && item('Mandar dúvida ou problema', () => { ui.telaAntesDoRelato = ui.tela; A.abrir({tela: 'relato'}); })}
       {/* som, guia das curvas e teste do caminho; gravando, o nome diz, para ninguém esquecer ligado (24/11) */}
       {item(A.gravandoCaminho() ? 'Ajustes deste celular (gravando o caminho)' : 'Ajustes deste celular', () => A.abrir({tela: 'celular'}))}
       {admin && <button className="item-menu" onClick={() => A.fecharMenuE(() => A.abrir({tela: 'admin'}))}>Admin
