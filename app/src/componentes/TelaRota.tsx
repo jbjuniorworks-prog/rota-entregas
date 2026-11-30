@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import * as A from '../acoes';
 import {haversine, RAIO_BLOCO} from '../logica/geo';
 import {escolhidasValidas, LETRAS} from '../logica/escolha';
@@ -81,6 +81,14 @@ export function TopoRota() {
 // vez até a próxima parada, e a seguinte quando vem logo depois.
 export function FaixaDaCurva() {
   const {e, ui} = useLoja();
+  const caixa = useRef<HTMLDivElement>(null);
+  // onde a faixa termina, para o + e o − do mapa ficarem logo abaixo (estilo.css, --faixa-baixo)
+  useLayoutEffect(() => {
+    const raiz = document.documentElement.style;
+    const f = caixa.current, area = document.querySelector('.mapwrap');
+    if (!f || !area) { raiz.removeProperty('--faixa-baixo'); return; }
+    raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(f.getBoundingClientRect().bottom - area.getBoundingClientRect().top) + 10) + 'px');
+  });
   const m = ui.manobras, eu = ui.euAqui;
   if (!A.guiaLigado() || !m || !eu || !e.rota || caminhoDaProxima(e.rota, loja.parada)?.id !== m.para) return null;
   const v = manobraDaVez(m.lista, m.passadas, eu);
@@ -90,7 +98,7 @@ export function FaixaDaCurva() {
   const ra = e.rota.areas.find(a => a.ordem.includes(m.para));
   const bloco = ra ? blocos(ra.ordem, loja.parada).find(b => b.includes(m.para)) || [m.para] : [m.para];
   const etiqueta = etiquetaDaParada(bloco.map(loja.parada).filter((p): p is Parada => !!p && !p.entregue));
-  return <div className="faixa" data-faixa role="status">
+  return <div className="faixa" data-faixa role="status" ref={caixa}>
     <div className="seta" aria-hidden>{t.seta}</div>
     <div className="txt">
       <div className="metros" data-metros>{metrosLegiveis(v.metros)}</div>
@@ -99,7 +107,7 @@ export function FaixaDaCurva() {
       {/* chegando: de qual parada pegar os pacotes (dono, 28/11) */}
       {v.agora.tipo === 'arrive' && etiqueta && <div className="metros" data-etiqueta>{etiqueta}</div>}
     </div>
-    {v.depois && <div className="depois" data-depois>Depois, <span aria-hidden>{textoDaManobra(v.depois).seta}</span></div>}
+    {v.depois && <div className="depois" data-depois>Depois, {v.depois.tipo === 'arrive' ? 'chegada' : <span aria-hidden>{textoDaManobra(v.depois).seta}</span>}</div>}
   </div>;
 }
 
@@ -135,6 +143,9 @@ function EntregasDoPonto({ps}: {ps: Parada[]}) {
             quebravam linha e espremiam o endereço para fora da tela (12/10) */}
         <div className="badge" style={{background: loja.area(g.ps[0].area).cor}}>{rotuloDe(g.ps[0])}{varias ? `+${g.ps.length - 1}` : ''}</div>
         <div className="txt">
+          {/* a parada da Shopee, à vista: é por ela que se acha o pacote no carro (dono, 30/11: "o P4, P5 sempre tem
+              que estar à vista"); o número do círculo é a ordem do app */}
+          {etiquetaDaParada(abertas.length ? abertas : g.ps) && <span className="etiqueta-parada" data-etiqueta>{etiquetaDaParada(abertas.length ? abertas : g.ps)}</span>}
           <div className="end">{varias ? partesDoEndereco(g.ps).comum : g.ps[0].texto}</div>
           {varias ? <div className="achado">{g.ps.length} entregas · {g.pacotes} pacotes</div> : <Meta p={g.ps[0]} />}
           {(DUVIDA.has(g.ps[0].precisao) || QUASE.has(g.ps[0].precisao)) && <Tag p={g.ps[0]} />}

@@ -391,7 +391,10 @@ async function lerCompartilhado() {
     const daComanda = lidos ? lidos.daComanda.join('\n') : '';
     if (texto.trim()) {
       const doTexto = extrairEnderecos(texto);
-      linhas.push(...(doTexto.length ? doTexto : texto.split('\n').map(l => l.trim()).filter(Boolean)));
+      // Com arquivo junto, o texto que vem é o que o app que compartilhou pôs (o WhatsApp manda
+      // "Documento de Jb", o nome de quem mandou): só entra o que tem cara de endereço. Sem arquivo, o
+      // texto é o que ele quis mandar, e entra linha a linha (dono, 30/11, com print).
+      linhas.push(...(doTexto.length || files.length ? doTexto : texto.split('\n').map(l => l.trim()).filter(Boolean)));
     }
     if (!linhas.length && !(daPlanilha && daPlanilha.novas + daPlanilha.juntas)) {
       irPara('inicio');

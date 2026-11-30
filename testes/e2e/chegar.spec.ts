@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, carregar, expect, montar, paraABase, test, ROTA_A} from './apoio';
+import {abrir, carregar, expect, lista, montar, paraABase, test, ROTA_A} from './apoio';
 
 // Dono, 28/11: "precisamos ver qual parada é para pegar os pacotes, igual P4×5, e ao chegar poderia abrir
 // a aba onde tem Entreguei, para adiantar".
@@ -52,4 +52,17 @@ test('aberto ao chegar, depois de entregar a próxima já vem minimizada', async
   await cartao(page).locator('[data-acao="entregue"]').first().click();
   await expect(page.locator('.resumo')).not.toHaveText(resumo);
   await expect(cartao(page).locator('.linha-minimizada')).toBeVisible();
+});
+
+// Dono, 30/11, com a foto do cartão "Neste pino: 7 Rodovia Ecologista..." sem o P: "o P4, P5 sempre tem que
+// estar à vista, porque é ele que vamos atrás no carro para entregar".
+test('o cartão do pino mostra a parada da Shopee em cada entrega', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await montar(page);
+  await lista(page);
+  await page.locator('[data-folha="lista"] .parada .txt').first().click();
+  const pino = page.locator('[data-folha="pino"]');
+  await expect(pino).toBeVisible();
+  await expect(pino.locator('.entrega').first().locator('[data-etiqueta]')).toHaveText(/^(P\d+|ADS)/);
 });
