@@ -14,7 +14,7 @@ import {longeDoProprioCep} from '../logica/longeDoCep';
 import {etiquetaDaParada} from '../logica/paradasDaShopee';
 import {haversine} from '../logica/geo';
 import {anguloLegivel, inicioDoGiro, paraOMapa, proximoGiro, quantoTorceu, suavizarGiro} from '../logica/giro';
-import {A_FRENTE_ALTURA, olharAFrente, passoDoSeguir, SEGUIR_ATE_M, type Leitura} from '../logica/seguir';
+import {A_FRENTE_ALTURA, adiante, olharAFrente, passoDoSeguir, PREVER_A_PARTIR, RITMO_INICIAL_MS, ritmoDoGps, SEGUIR_ATE_M, type Leitura} from '../logica/seguir';
 import {loja, useLoja} from '../loja';
 
 // acima disso o GPS pode estar na rua do lado: a linha não é cortada por ele
@@ -134,6 +134,10 @@ function meioDoSeguir(m: L.Map, eu: {lat: number; lng: number; rumo: number | nu
 // O giro na tela anda atrás do destino quadro a quadro (suavizarGiro); `naTela` é o desenhado agora.
 const animacao = {naTela: null as number | null, alvo: null as number | null, quadro: 0, antes: 0};
 
+// O giro assentado redesenha os nomes das ruas. Era um `moveend` falso, e o "voltar para ele" do seguir, que
+// escuta o `moveend`, recentrava sem animação no meio do deslize: um salto de 20 px a cada curva (30/11).
+const GIRO_ASSENTOU = 'giroassentou';
+
 function pintarGiro(el: HTMLElement, angulo: number) {
   el.style.transform = `rotate(${-angulo}deg)`;
   el.style.setProperty('--desgiro', angulo + 'deg');
@@ -148,7 +152,7 @@ function aplicarGiro(m: L.Map, giro: number | null) {
     if (!el.classList.contains('girando')) return;
     el.classList.remove('girando');
     for (const k of ['width', 'height', 'left', 'top', 'right', 'bottom', 'transform', '--desgiro']) el.style.removeProperty(k);
-    if (giroDosNomes !== 0) { giroDosNomes = 0; m.fire('moveend'); }
+    if (giroDosNomes !== 0) { giroDosNomes = 0; m.fire(GIRO_ASSENTOU); }
     return;
   }
   const w = pai.clientWidth, h = pai.clientHeight, d = Math.ceil(Math.hypot(w, h));
@@ -166,7 +170,7 @@ function aplicarGiro(m: L.Map, giro: number | null) {
     if (animacao.naTela !== animacao.alvo) { animacao.quadro = requestAnimationFrame(passo); return; }
     animacao.quadro = 0;
     // os nomes das ruas, que custam para desenhar, só quando o giro assentou
-    if (giroDosNomes !== animacao.naTela) { giroDosNomes = animacao.naTela; m.fire('moveend'); }
+    if (giroDosNomes !== animacao.naTela) { giroDosNomes = animacao.naTela; m.fire(GIRO_ASSENTOU); }
   };
   animacao.quadro = requestAnimationFrame(passo);
 }
@@ -211,6 +215,26 @@ export default function Mapa() {
   const rumoDoMarcador = useRef<number | null | undefined>(undefined);
   const euNaTela = useRef<{lat: number; lng: number} | null>(null);
   const deslize = useRef(0);
+  // o tempo médio entre leituras do GPS, e a última contada (logica/seguir.ts)
+  const ritmo = useRef({ms: RITMO_INICIAL_MS, ultima: 0});
+  // o ponto previsto da leitura de agora: o "voltar para ele" do fim de cada mexida centra nele, e não na
+  // leitura, senão puxava o mapa uns 10 m para trás num quadro só, no fim de cada deslize
+  const previsto = useRef<{quando: number; para: {lat: number; lng: number}} | null>(null);
+  // Trocando um deslize pelo da leitura nova: o Leaflet encerra o de antes e avisa o fim da mexida ali
+  // mesmo, dentro do panTo, e o "voltar para ele" recentrava sem animação, um salto de 10 px por leitura.
+  const trocandoDeslize = useRef(false);
+  // Para onde a bolinha e o mapa deslizam a partir desta leitura, e em quanto tempo: andando, até onde ele
+  // estará na próxima leitura; devagar, até a leitura. Os dois usam a mesma conta, para ele ficar no meio.
+  const deslizeDe = (eu: NonNullable<typeof ui.euAqui>) => {
+    const r = ritmo.current;
+    if (eu.quando !== r.ultima) {
+      if (r.ultima) r.ms = ritmoDoGps(r.ms, eu.quando - r.ultima);
+      r.ultima = eu.quando;
+    }
+    const andando = eu.rumo != null && (eu.velocidade ?? 0) >= PREVER_A_PARTIR;
+    previsto.current = {quando: eu.quando, para: adiante(eu, r.ms)};
+    return {para: previsto.current.para, ms: andando ? r.ms : DESLIZAR_MS};
+  };
   // o trecho até a próxima, inteiro, e o traço desenhado dele, cortado onde a bolinha está
   const linhaBase = useRef<{trecho: [number, number][]; traco: L.Polyline} | null>(null);
   const linhaComGps = useRef(false);
@@ -250,7 +274,7 @@ export default function Mapa() {
     camadaPinos.current = L.layerGroup().addTo(m);
     camadaLacos.current = L.layerGroup().addTo(m);
     camadaNomes.current = L.layerGroup().addTo(m);
-    m.on('zoomend moveend', () => desenharNomes(m, camadaNomes.current!));
+    m.on(`zoomend moveend ${GIRO_ASSENTOU}`, () => desenharNomes(m, camadaNomes.current!));
     // O mapa girado é o elemento inteiro girado por CSS (aplicarGiro), e o Leaflet não sabe disso: o
     // ponto do dedo e o arrasto chegam a ele desgirados. Sem isso o arrasto andava torto e o toque
     // marcava a porta no lugar errado, e o arrasto ficava desligado com o mapa girado.
@@ -344,8 +368,11 @@ export default function Mapa() {
     const voltarParaEle = () => {
       const eu = loja.ui.euAqui;
       // no meio da animação de zoom do fim da pinça, o `moveend` dela é que volta
+      // no meio de um deslize do seguir, ele mesmo leva o mapa até ele
+      if (trocandoDeslize.current || (m as any)._panAnim?._inProgress) return;
       if (dedos.current.size || !eu || !seguirAgora() || (m as any)._animatingZoom) return;
-      const meio = meioDoSeguir(m, eu, m.getZoom(), giro.current);
+      const p = previsto.current?.quando === eu.quando ? {...eu, ...previsto.current.para} : eu;
+      const meio = meioDoSeguir(m, p, m.getZoom(), giro.current);
       if (m.latLngToContainerPoint(meio).distanceTo(m.getSize().divideBy(2)) < 2) return;
       seguido.current = {lat: eu.lat, lng: eu.lng, quando: eu.quando};
       m.setView(meio, m.getZoom(), {animate: false});
@@ -673,7 +700,15 @@ export default function Mapa() {
       else if (voltou) m.setView(meioDoSeguir(m, eu!, m.getZoom(), giro.current), m.getZoom());
       // O andar é animado, no tempo de uma leitura do GPS à seguinte, junto com a bolinha (DESLIZAR_MS):
       // o pulo a cada leitura era um tranco, e no mapa girado mais ainda (28/11).
-      else m.panTo(meioDoSeguir(m, eu!, m.getZoom(), giro.current), {animate: true, duration: DESLIZAR_MS / 1000, easeLinearity: 1});
+      else {
+        const d = deslizeDe(eu!);
+        trocandoDeslize.current = true;
+        try {
+          m.panTo(meioDoSeguir(m, {...eu!, ...d.para}, m.getZoom(), giro.current), {animate: true, duration: d.ms / 1000, easeLinearity: 1});
+        } finally {
+          trocandoDeslize.current = false;
+        }
+      }
     } else if (pediuEu && eu) m.setView([eu.lat, eu.lng], Math.max(m.getZoom(), ZOOM_DE_MIM));
   });
 
@@ -757,12 +792,12 @@ export default function Mapa() {
       marcadorEu.current.setIcon(iconeDeMim(eu.rumo));
       rumoDoMarcador.current = eu.rumo;
     }
-    const de = euNaTela.current, para = {lat: eu.lat, lng: eu.lng};
+    const de = euNaTela.current, {para, ms} = deslizeDe(eu);
     const pousar = (p: {lat: number; lng: number}) => { euNaTela.current = p; marcadorEu.current!.setLatLng([p.lat, p.lng]); cortarLinha(); };
     if (!de || haversine(de, para) > DESLIZAR_ATE_M) { pousar(para); return; }
     const inicio = performance.now();
     const quadro = (t: number) => {
-      const f = Math.min(1, (t - inicio) / DESLIZAR_MS);
+      const f = Math.min(1, (t - inicio) / ms);
       pousar({lat: de.lat + (para.lat - de.lat) * f, lng: de.lng + (para.lng - de.lng) * f});
       if (f < 1) deslize.current = requestAnimationFrame(quadro);
     };

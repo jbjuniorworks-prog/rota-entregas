@@ -759,6 +759,7 @@ export function seguirMinhaPosicao(): () => void {
     ui.euAqui = {
       lat: latitude, lng: longitude, precisao: accuracy, quando: Date.now(),
       rumo: heading != null && Number.isFinite(heading) && (speed || 0) > ANDANDO ? heading : (ui.euAqui?.rumo ?? null),
+      velocidade: speed != null && Number.isFinite(speed) && speed > ANDANDO ? speed : null,
     };
     avisarPerto(ui.euAqui, avisadas);
     anotarNoCaminho(ui.euAqui);

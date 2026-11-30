@@ -51,7 +51,8 @@ export interface Ui {
   marcas: {pontos: Marca[]; vez: number; foco?: Marca[]} | null;
   // Onde o motorista está, e para onde está apontado. O mapa mostrava os pinos e não mostrava
   // ele: sem se ver no meio deles não dá para saber para que lado sair da esquina.
-  euAqui: {lat: number; lng: number; precisao: number; rumo: number | null; quando: number} | null;
+  // velocidade em m/s, só andando (acoes/posicoes.ts): o mapa prevê com ela entre uma leitura e outra
+  euAqui: {lat: number; lng: number; precisao: number; rumo: number | null; quando: number; velocidade?: number | null} | null;
   irParaMim: number;
   // o mapa da Rota anda junto com ele, com ele no meio (pedidos de 02/10 e 03/10: "todas as
   // respostas são onde você está"). Arrastar o mapa desliga; a mira liga de novo.
