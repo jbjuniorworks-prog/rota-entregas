@@ -190,7 +190,7 @@ Fora da lista:
   sempre o mesmo lugar.
 - Um aviso por esse critério apareceria numa parada a cada dez e acertaria uma vez a cada catorze: barulho. Não entra.
 
-## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); **falta o dono rodar a 035**
+## Dúvida ou problema mandado pelo motorista (30/11, dono: "pensar em uma forma dos entregadores te mandarem dúvidas também ou bugs"): publicado em 30/11 (#71); 035 rodada pelo dono em 30/11 (conferido: tabela e as três funções respondem)
 
 - Mais > Meu > "Mandar dúvida ou problema": um texto de até 1000 letras. Vai pela fila, como a entrega: sem sinal,
   espera; e espera também a migração, se ainda não rodou (o relato fica no celular de quem mandou).
