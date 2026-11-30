@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O app aprendendo com os desvios (30/11, dono: "temos que ensinar com o que estamos rodando, já que estou fazendo tudo para evitar que abram outros mapas"): na branch `aprender-desvios`; **falta o dono rodar a 036**
+## O app aprendendo com os desvios (30/11, dono: "temos que ensinar com o que estamos rodando, já que estou fazendo tudo para evitar que abram outros mapas"): publicado em 30/11 (#80); 036 rodada pelo dono em 30/11 (conferido: tabela e as duas funções respondem)
 
 - O "Teste do caminho" (24/11) grava só no celular e não ensina nada: era para medir bateria e cobertura.
 - Feito, a coleta: cada vez que o caminho é refeito porque ele largou a linha (252 vezes na semana de 23 a 30/11),
