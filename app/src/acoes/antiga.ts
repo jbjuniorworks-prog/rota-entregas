@@ -21,14 +21,15 @@ const marcaDa = (x: EntregaAntiga, lat: number, lng: number): Marca =>
 // O mapa da entrega antiga: onde ela foi marcada, onde a planilha punha o pino (quando são lugares
 // diferentes) e, em cinza, as outras entregas da mesma rota (dono, 29/11: "só vi a posição no pino").
 const PLANILHA_A_PARTE_M = 15;
-// Só para quem administra: na rua, o mapa da entrega antiga fica só com ela (dono, 30/11: "muito poluída").
+// A rota do dia só para quem administra: na rua, o mapa fica com a entrega e o ponto da planilha (dono, 30/11:
+// "muito poluída"; e "o motorista que marcou errado precisa da marcação antiga para ver qual é a certa").
 const doAdmin = () => nuvem.perfil?.papel === 'admin';
 function marcasDaAntiga(x: EntregaAntiga, ponto: {lat: number; lng: number}, daRota: DaMesmaRota[] = []) {
   const foco: Marca[] = [marcaDa(x, ponto.lat, ponto.lng)];
-  if (!doAdmin()) return {pontos: foco, foco, vez: (ui.marcas?.vez || 0) + 1};
   if (x.planilha && haversine(x.planilha, ponto) > PLANILHA_A_PARTE_M) {
     foco.push({lat: x.planilha.lat, lng: x.planilha.lng, rotulo: 'PL', texto: 'Onde a planilha punha o pino', cor: '#6b7280'});
   }
+  if (!doAdmin()) return {pontos: foco, foco, vez: (ui.marcas?.vez || 0) + 1};
   const outras: Marca[] = daRota.filter(o => !(x.codigo && o.codigo === x.codigo)).map(o => ({
     lat: o.lat, lng: o.lng, rotulo: o.sequencia != null ? String(o.sequencia) : '·',
     texto: `${o.parada ? `P${o.parada} · ` : ''}${o.endereco}${o.entregueEm ? ` · entregue às ${new Date(o.entregueEm).toLocaleTimeString('pt-BR', {timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit'})}` : ' · não entregue'}`,

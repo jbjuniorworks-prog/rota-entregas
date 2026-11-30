@@ -174,6 +174,9 @@ Fora da lista:
   antiga e na lista dos achados. O motorista vê a entrega antiga como antes, só com ela no mapa.
 - Testado: 1 e2e do motorista (como antes, sem o detalhe, só o ✓ no mapa); mostrando o detalhe a todos, quebra. Os de
   detalhe e dos botões rodam como Admin. Tipos, 845 de unidade e 459 e2e.
+- E, em seguida: "o motorista que marcou errado e entregou errado precisa da marcação antiga também, para ver qual é a
+  certa". O ponto da planilha (PL) volta para o motorista, no mapa e numa linha ("✓ onde foi marcada, a 25 m da planilha
+  (PL)"). A rota do dia, os dados e os botões seguem só no Admin. Sem o PL para o motorista, o teste dele quebra.
 - Testado: 4 e2e (a busca no Admin com o motorista e o Ver no mapa; o Maps e o Waze no ponto da entrega; o copiar
   na área de transferência; os botões no cartão da entrega aberta). Sem a busca no Admin e sem os botões, quebram.
   Tipos, 845 de unidade e 457 e2e; uma vez o "salto do GPS" estourou o tempo abrindo o navegador (máquina

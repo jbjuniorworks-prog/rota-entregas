@@ -112,14 +112,16 @@ test.describe('a entrega de outro dia, no mapa do app', () => {
   });
 
   // Dono, 30/11: "muito poluída; na rua é só o que já estava, aí faz sentido para o Admin".
-  test('na rua, a entrega antiga fica como era: sem os dados a mais, sem os botões e só com ela no mapa', async ({page, nuvem}) => {
+  // e: "o motorista que marcou errado e entregou errado precisa da marcação antiga também, para ver qual é a certa"
+  test('na rua, a entrega antiga fica como era, mais o ponto da planilha para comparar: sem a rota do dia nem os botões', async ({page, nuvem}) => {
     await abrirNoMapa(page, nuvem);
     const cartao = page.locator('[data-folha="antiga"]');
     await expect(cartao).toContainText('Entregue em 28/09 às 14:32 · pacote BRTESTH0077 · no mapa, onde a entrega foi marcada');
+    await expect(cartao.locator('[data-pontos]')).toHaveText(/^✓ onde foi marcada, a 2\d m da planilha \(PL\)\.$/);
     await expect(cartao.locator('[data-dados-antiga]')).toHaveCount(0);
     await expect(cartao.getByRole('link', {name: 'Maps'})).toHaveCount(0);
     await page.waitForTimeout(1000);
-    expect(await page.locator('#map .pino').allInnerTexts()).toEqual(['✓']);
+    expect((await page.locator('#map .pino').allInnerTexts()).sort()).toEqual(['PL', '✓']);
   });
 
   test.describe('para quem administra', () => {

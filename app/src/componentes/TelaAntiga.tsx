@@ -32,6 +32,8 @@ export function CartaoAntiga() {
       {x.codigo ? ` · pacote ${x.codigo}` : ''}
       {' · '}{x.ponto?.daEntrega ? 'no mapa, onde a entrega foi marcada' : 'no mapa, a posição da planilha'}
     </div>}
+    {/* marcou errado? o ponto da planilha ao lado, para ver qual é o certo (dono, 30/11) */}
+    {!admin && distancia != null && distancia > 15 && <div className="info" data-pontos>✓ onde foi marcada, a {distancia} m da planilha (PL).</div>}
     {/* os dados da entrega (dono, 29/11: "só vi a posição no pino lá") */}
     {admin && <div className="dados-antiga" data-dados-antiga>
       <div className="linha-dados">
