@@ -54,6 +54,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .metros{font-size:22px;font-weight:800;line-height:1.1}
 .faixa .rua{font-size:18px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .faixa .frase{font-size:14px;opacity:.85}
+.entrega .txt>.etiqueta-parada{display:inline-block;margin-bottom:2px}
 .dados-antiga{display:grid;gap:4px}
 .dados-antiga .linha-dados{display:flex;align-items:center;gap:8px;font-weight:700}
 .procurar-entrega{display:grid;gap:8px;margin:6px 0 10px}
