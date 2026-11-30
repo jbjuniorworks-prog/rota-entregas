@@ -154,7 +154,21 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A próxima parada com o pino dela (30/11, dono, com a foto do "P8+13 ×2" chegando na P8: "tem que dividir logo os pinos, atrapalha, pensamos que é o mesmo lugar"): na branch `proxima-sozinha`
+## O zoom fluido (30/11, vídeo do Luan pelo dono: "o zoom para onde quer e fica dando umas travadas"): na branch `zoom-fluido`
+
+- Quadro a quadro (20 s, tela de montar): cada pinça acompanha os dedos e, ao soltar, o mapa ia para o zoom
+  inteiro mais perto; a pinça pequena voltava para a vista de antes (6,0 s e 8,0 s iguais ao começo). E os pinos
+  sumiam em cada animação de zoom e voltavam no fim.
+- Medido no navegador com dedos de verdade (CDP): os dedos pediam 16,26 e o mapa parava no 16; pediam 16,68 e
+  ia ao 17. Com o processador 6 vezes mais lento, sem quadros acima de 67 ms: a travada é o pulo e o sumiço,
+  não a máquina.
+- Feito: `zoomSnap: 0` (o zoom fica onde os dedos soltam; o + e o − continuam de 1 em 1) e os pinos
+  acompanham a animação (sem o `markerZoomAnimation: false` de 21/09). O `zoomend` de 14/11 continua pondo cada
+  pino no seu ponto.
+- O enquadramento da rota ficou mais justo (14,79 em vez de 14 na rota-d): o teste dos círculos desenhava por
+  cima da mira e perdia o canto; agora desenha abaixo dela.
+
+## A próxima parada com o pino dela (30/11, dono, com a foto do "P8+13 ×2" chegando na P8: "tem que dividir logo os pinos, atrapalha, pensamos que é o mesmo lugar"): publicado em 30/11 (#74)
 
 - A P8 (Mangabeiras 126) e a P13 (197) ficam a 16 m: abaixo do zoom máximo o desenho juntava as duas (38 px).
   Na foto anterior, a Rua C 14 e a Rosa Mística 40, a 103 m, também viravam um pino.
