@@ -169,6 +169,11 @@ Fora da lista:
   com a ordem (`entregasDaRota`). O mapa enquadra a entrega e a planilha, não a rota inteira.
 - Testado depois: 1 e2e (os dados, a distância, o PL e a outra entrega no mapa); sem buscar a rota e sem o ponto da
   planilha, quebra. O primeiro texto dizia "as outras 0 entregas"; o teste pegou. Tipos, 845 de unidade e 458 e2e.
+- Depois, o dono, vendo o print: "muito poluída; na rua é só o que já estava, aí faz sentido para o Admin". O detalhe
+  (os dados, o PL, a rota do dia) e os botões Maps, Waze e Copiar ficam só para quem administra, na tela da entrega
+  antiga e na lista dos achados. O motorista vê a entrega antiga como antes, só com ela no mapa.
+- Testado: 1 e2e do motorista (como antes, sem o detalhe, só o ✓ no mapa); mostrando o detalhe a todos, quebra. Os de
+  detalhe e dos botões rodam como Admin. Tipos, 845 de unidade e 459 e2e.
 - Testado: 4 e2e (a busca no Admin com o motorista e o Ver no mapa; o Maps e o Waze no ponto da entrega; o copiar
   na área de transferência; os botões no cartão da entrega aberta). Sem a busca no Admin e sem os botões, quebram.
   Tipos, 845 de unidade e 457 e2e; uma vez o "salto do GPS" estourou o tempo abrindo o navegador (máquina

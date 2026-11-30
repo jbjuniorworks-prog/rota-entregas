@@ -21,8 +21,11 @@ const marcaDa = (x: EntregaAntiga, lat: number, lng: number): Marca =>
 // O mapa da entrega antiga: onde ela foi marcada, onde a planilha punha o pino (quando são lugares
 // diferentes) e, em cinza, as outras entregas da mesma rota (dono, 29/11: "só vi a posição no pino").
 const PLANILHA_A_PARTE_M = 15;
+// Só para quem administra: na rua, o mapa da entrega antiga fica só com ela (dono, 30/11: "muito poluída").
+const doAdmin = () => nuvem.perfil?.papel === 'admin';
 function marcasDaAntiga(x: EntregaAntiga, ponto: {lat: number; lng: number}, daRota: DaMesmaRota[] = []) {
   const foco: Marca[] = [marcaDa(x, ponto.lat, ponto.lng)];
+  if (!doAdmin()) return {pontos: foco, foco, vez: (ui.marcas?.vez || 0) + 1};
   if (x.planilha && haversine(x.planilha, ponto) > PLANILHA_A_PARTE_M) {
     foco.push({lat: x.planilha.lat, lng: x.planilha.lng, rotulo: 'PL', texto: 'Onde a planilha punha o pino', cor: '#6b7280'});
   }
@@ -35,7 +38,7 @@ function marcasDaAntiga(x: EntregaAntiga, ponto: {lat: number; lng: number}, daR
 }
 
 async function rotaDoDia(x: EntregaAntiga) {
-  if (!x.rotaId) return;
+  if (!x.rotaId || !doAdmin()) return;
   try {
     const daRota = await entregasDaRota(x.rotaId);
     // fechou ou abriu outra enquanto chegava

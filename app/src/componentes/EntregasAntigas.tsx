@@ -31,11 +31,12 @@ export function ListaDeAntigas({lista}: {lista: EntregaAntiga[]}) {
         ? <span className="feita" data-entregue>Entregue em {quando(x.entregueEm)}</span>
         : <span className="achado">Rota de {diaCurto(x.dia)}, não marcada como entregue</span>}
       {admin && x.motorista && <span className="achado" data-motorista>Motorista: {x.motorista}</span>}
-      {x.ponto && <span className="achado" data-de-onde>{x.ponto.daEntrega ? 'Ponto: onde a entrega foi marcada' : 'Ponto: a posição da planilha'}</span>}
+      {admin && x.ponto && <span className="achado" data-de-onde>{x.ponto.daEntrega ? 'Ponto: onde a entrega foi marcada' : 'Ponto: a posição da planilha'}</span>}
       {/* dono, 26/11: "ver no mapa e editar, igual numa rota". No mapa do app, com a porta e o
           cliente xarope a um toque */}
       {x.ponto && <button className="btn peq" data-acao="ver-antiga" onClick={() => A.abrirAntiga(x)}>Ver no mapa</button>}
-      {x.ponto && <IrAoLugar ponto={x.ponto} />}
+      {/* ir até o lugar e levar o ponto para fora: do Admin (dono, 30/11) */}
+      {admin && x.ponto && <IrAoLugar ponto={x.ponto} />}
     </div>)}
   </div>;
 }

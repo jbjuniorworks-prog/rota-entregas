@@ -111,6 +111,20 @@ test.describe('a entrega de outro dia, no mapa do app', () => {
       .toBeLessThan(20);
   });
 
+  // Dono, 30/11: "muito poluída; na rua é só o que já estava, aí faz sentido para o Admin".
+  test('na rua, a entrega antiga fica como era: sem os dados a mais, sem os botões e só com ela no mapa', async ({page, nuvem}) => {
+    await abrirNoMapa(page, nuvem);
+    const cartao = page.locator('[data-folha="antiga"]');
+    await expect(cartao).toContainText('Entregue em 28/09 às 14:32 · pacote BRTESTH0077 · no mapa, onde a entrega foi marcada');
+    await expect(cartao.locator('[data-dados-antiga]')).toHaveCount(0);
+    await expect(cartao.getByRole('link', {name: 'Maps'})).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    expect(await page.locator('#map .pino').allInnerTexts()).toEqual(['✓']);
+  });
+
+  test.describe('para quem administra', () => {
+    test.use({papel: 'admin'});
+
   // Dono, 29/11, depois de testar: "quando é pino antigo não dá para ver nada, só vi a posição no pino lá".
   test('a entrega antiga mostra os dados, os dois pontos com a distância e as outras entregas da rota', async ({page, nuvem}) => {
     await abrirNoMapa(page, nuvem);
@@ -122,6 +136,7 @@ test.describe('a entrega de outro dia, no mapa do app', () => {
     await expect(cartao.locator('[data-pontos]')).toContainText('Em cinza, a outra entrega da rota, com a ordem.');
     // no mapa: a entrega, a planilha e a outra entrega da rota, com a ordem dela
     await expect.poll(() => page.locator('#map .pino').allInnerTexts()).toEqual(expect.arrayContaining(['✓', 'PL', '3']));
+  });
   });
 
   test('"Marcar no mapa": o toque no mapa vai para a nuvem como a marcação do motorista, pela chave', async ({page, nuvem}) => {
@@ -234,8 +249,8 @@ test.describe('quem administra', () => {
 });
 
 // "Às vezes quero ir na localização para resolver algum problema e não tenho acesso a nada lá" (dono, 29/11)
-test.describe('ir até o lugar de uma entrega de outro dia', () => {
-  test.use({permissions: ['clipboard-read', 'clipboard-write']});
+test.describe('ir até o lugar de uma entrega de outro dia, pelo Admin', () => {
+  test.use({permissions: ['clipboard-read', 'clipboard-write'], papel: 'admin'});
 
   async function achar(page, nuvem: NuvemFalsa) {
     entregasAntigas(nuvem);
