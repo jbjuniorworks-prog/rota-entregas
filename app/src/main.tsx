@@ -48,6 +48,7 @@ function Armado({alvo}: {alvo: string}) {
   const p = alvo === 'fim' ? null : loja.parada(alvo);
   return <div className="armado" data-armado>
     <span>{p ? `Toque no mapa, no local da entrega ${rotuloDe(p)} · ${p.texto.split(',').slice(0, 2).join(',')}.` : 'Toque no mapa, onde você quer terminar.'}</span>
+    {p && <button className="btn peq" data-acao="onde-estou" onClick={A.arrumarOndeEstou}>Onde estou</button>}
     {p && <button className="btn peq" data-acao="colar-link" onClick={A.colarLinkNoArrumar}>Colar link do mapa</button>}
     <button className="btn peq" onClick={A.pararDePosicionar}>Cancelar</button>
   </div>;

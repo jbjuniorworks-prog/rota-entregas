@@ -31,8 +31,8 @@ test.describe('"Entreguei aqui" longe do pino', () => {
     await page.waitForTimeout(5500);
     await page.locator('.proxima [data-acao="aqui"]').click();
     await expect(aviso(page)).toContainText(/a \d+,\d km do pino, longe demais para ser a porta/);
-    // e diz como arrumar de onde ele está: "Arrumar o pino" mora no cartão do pino
-    await expect(aviso(page)).toContainText('Para arrumar daqui, toque no pino e em "Arrumar o pino".');
+    // e oferece o conserto, num toque, para quem está na porta (João, 30/11)
+    await expect(aviso(page)).toContainText('Se você está na porta desta entrega, toque em "Pôr o pino aqui".');
     await expect(page.locator('.resumo')).toContainText('1 de 10 entregas');
     // nem depois do prazo de desfazer: nada de porta nem passagem na nuvem, nada lembrado no aparelho
     await page.clock.fastForward('11:00');
@@ -74,16 +74,15 @@ test.describe('"Entreguei aqui" longe do pino', () => {
     await context.setGeolocation(aNorte(alvo, 5000));
     await page.waitForTimeout(5500);
     await page.getByRole('button', {name: 'Pino errado? Estou aqui'}).click();
-    await expect(aviso(page)).toContainText(/a \d+,\d km do pino, longe demais para ser a porta\. O pino ficou onde estava\. Para arrumar daqui/);
+    await expect(aviso(page)).toContainText(/a \d+,\d km do pino, longe demais para ser a porta\. O pino ficou onde estava\. Se você está na porta/);
     await page.waitForTimeout(1500);
     expect(enviados(nuvem, 'correcoes')).toEqual([]);
     expect(await lembradas(page)).toBe(0);
     expect((await estado(page)).paradas.find(p => p.id === alvo.id)).toMatchObject({entregue: false, lat: alvo.lat, lng: alvo.lng, precisao: alvo.precisao});
   });
 
-  // Na porta verificada não há "Arrumar o pino" no cartão (28/09): o aviso mandava procurar um botão
-  // que ali não existe. O caminho de longe é o "Marcar no mapa", em Conferir endereços.
-  test('o "Porta errada? Estou aqui" a mais de 3 km diz o caminho que existe na porta verificada', async ({page, context, nuvem}) => {
+  // Na porta verificada também: o "Pôr o pino aqui" pergunta antes, como toda mudança de porta verificada.
+  test('o "Porta errada? Estou aqui" a mais de 3 km não mexe na porta verificada sozinho', async ({page, context, nuvem}) => {
     page.on('dialog', d => d.accept());
     await abrir(page);
     await carregar(page, ROTA_A);
@@ -99,7 +98,7 @@ test.describe('"Entreguei aqui" longe do pino', () => {
     await context.setGeolocation(aNorte(alvo, 5000));
     await page.waitForTimeout(5500);
     await page.getByRole('button', {name: 'Porta errada? Estou aqui'}).click();
-    await expect(aviso(page)).toContainText('O pino ficou onde estava. Para arrumar daqui, abra Conferir endereços e toque em "Marcar no mapa".');
+    await expect(aviso(page)).toContainText('O pino ficou onde estava. Se você está na porta desta entrega, toque em "Pôr o pino aqui".');
     await page.waitForTimeout(1500);
     expect(enviados(nuvem, 'correcoes')).toEqual([]);
     expect((await estado(page)).paradas.find(p => p.id === alvo.id)).toMatchObject({lat: alvo.lat, lng: alvo.lng, precisao: 'confirmado'});
@@ -141,5 +140,47 @@ test.describe('"Entreguei aqui" sem GPS', () => {
     expect(enviados(nuvem, 'correcoes')).toEqual([]);
     expect(enviados(nuvem, 'observacoes')).toEqual([]);
     expect((await estado(page)).paradas.find(p => p.id === alvo.id)).toMatchObject({entregue: true, lat: alvo.lat, lng: alvo.lng, precisao: alvo.precisao});
+  });
+});
+
+// João, 30/11 (vídeo): na porta, o pino da planilha a 6,5 km. O "Entreguei aqui" entregou e deixou o pino lá,
+// e ele levou 20 s arrastando o mapa. Agora o aviso tem o botão, e o "Arrumar o pino" tem o "Onde estou".
+test.describe('na porta, com o pino longe: pôr o pino onde ele está', () => {
+  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation'], geolocation: {latitude: -10.9605, longitude: -37.0455, accuracy: 4}});
+  const perto = (a: {lat: number; lng: number}, b: {latitude: number; longitude: number}) =>
+    Math.hypot(a.lat - b.latitude, a.lng - b.longitude) * 111320 < 2;
+
+  test('"Entreguei aqui" a 6,5 km: o "Pôr o pino aqui" do aviso leva o pino para o GPS', async ({page, context}) => {
+    const perguntas: string[] = [];
+    page.on('dialog', d => { perguntas.push(d.message()); d.accept(); });
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const alvo = await proxima(page);
+    const gps = aNorte(alvo, 6500);
+    await context.setGeolocation(gps);
+    await page.waitForTimeout(5500);
+    await page.locator('.proxima [data-acao="aqui"]').click();
+    await expect(aviso(page)).toContainText('O pino ficou onde estava.');
+    await page.locator('#status [data-extra]').filter({hasText: 'Pôr o pino aqui'}).click();
+    expect(perguntas.at(-1), 'pergunta com a distância').toMatch(/O pino está a 6,5 km daqui/);
+    await expect.poll(async () => perto((await estado(page)).paradas.find(p => p.id === alvo.id)!, gps)).toBe(true);
+  });
+
+  test('"Arrumar o pino" tem o "Onde estou": o pino vai para o GPS sem procurar no mapa', async ({page, context}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const alvo = await proxima(page);
+    const gps = aNorte(alvo, 6500);
+    await context.setGeolocation(gps);
+    await page.waitForTimeout(5500);
+    await page.locator('.pino.alvo').click();
+    await page.getByRole('button', {name: 'Arrumar o pino'}).first().click();
+    await page.locator('[data-armado] [data-acao="onde-estou"]').click();
+    await expect(aviso(page)).toContainText('Local definido');
+    await expect(page.locator('[data-armado]'), 'o modo de tocar no mapa acabou').toHaveCount(0);
+    await expect.poll(async () => perto((await estado(page)).paradas.find(p => p.id === alvo.id)!, gps)).toBe(true);
   });
 });

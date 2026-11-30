@@ -154,7 +154,17 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O mapa andando junto com o carro (30/11, dono: "tudo fluido, todas as ações no mapa, reagindo bem à nossa movimentação, na mão e no carro"): na branch `carro-fluido`
+## Pôr o pino onde ele está, de longe (30/11, vídeo do João pelo dono: "tentando arrumar um pino e não consegue"): na branch `pino-onde-estou`
+
+- No vídeo (28 s): a #34 (P18, Rodovia dos Náufragos, 88) com o pino a 6,5 km. O "Entreguei aqui" entregou e deixou
+  o pino lá (a régua dos 3 km, do Pedro na base, 26/10); ele arrastou e aproximou o mapa uns 10 s, entrou no
+  "Arrumar o pino" (só "Colar link do mapa" e "Cancelar"), tocou no mapa ainda cinza e conseguiu aos 24 s.
+- Feito: o aviso de "longe demais" (do "Entreguei aqui" e do "Estou aqui") tem o botão "Pôr o pino aqui", que
+  pergunta com a distância; e a faixa do "Arrumar o pino" tem o "Onde estou" (conta `arrumar-onde-estou`). A
+  régua dos 3 km fica: sem o toque dele, nada muda de lugar.
+- Na porta verificada, o "Pôr o pino aqui" pede a confirmação de sempre antes.
+
+## O mapa andando junto com o carro (30/11, dono: "tudo fluido, todas as ações no mapa, reagindo bem à nossa movimentação, na mão e no carro"): publicado em 30/11 (#76)
 
 - Medido no navegador, processador 6 vezes mais lento, seguindo a 36 km/h com o GPS de 1 a 1,6 s: o mapa ficava
   parado em 32 a 40% dos quadros (deslizava 0,9 s e esperava a próxima leitura) e saltava 10 a 20 px num quadro.

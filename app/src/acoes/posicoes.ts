@@ -658,13 +658,50 @@ const NA_PORTA = 10000;
 // No cartão da próxima não há "Arrumar o pino": ele mora no cartão do pino.
 export const longeDemais = (p: Ponto, gps: Ponto) =>
   `Você está a ${(haversine(p, gps) / 1000).toFixed(1).replace('.', ',')} km do pino, longe demais para ser a porta.`;
-export const ARRUMAR_DE_LONGE = 'Para arrumar daqui, toque no pino e em "Arrumar o pino".';
+// João, 30/11 (vídeo, "tentando arrumar um pino e não consegue"): na porta, com o pino da planilha a 6,5 km,
+// o "Entreguei aqui" entregou e deixou o pino lá, e ele levou 20 s arrastando o mapa até onde estava. A
+// régua dos 3 km continua (é o caso do Pedro na base, 26/10): o que muda é que ele pode dizer, num toque, que
+// está na porta. O botão pergunta, com a distância.
+export const PINO_AQUI = 'Pôr o pino aqui';
+export const ARRUMAR_DE_LONGE = `Se você está na porta desta entrega, toque em "${PINO_AQUI}".`;
+
+export function porOPinoAqui(p: Parada, lat: number, lng: number, precisao: number) {
+  if (!loja.parada(p.id) || !podeMexer(p)) return;
+  const curto = p.texto.split(',').slice(0, 2).join(',');
+  const longe = p.lat != null && p.lng != null ? ` O pino está a ${(haversine(p as Ponto, {lat, lng}) / 1000).toFixed(1).replace('.', ',')} km daqui.` : '';
+  if (!confirm(`Pôr o pino de ${curto} aqui onde você está?${longe}
+
+Use só se você está na porta desta entrega.`)) {
+    status('Pino não alterado.', 3000);
+    return;
+  }
+  corrigirPosicao(p, lat, lng, 'Local definido', `Sua localização na porta (±${Math.round(precisao)} m)`);
+}
+
+// "Onde estou", na faixa do "Arrumar o pino": o mesmo que tocar no mapa, no ponto do GPS.
+export function arrumarOndeEstou() {
+  const alvo = ui.posicionando;
+  const p = alvo && alvo !== 'fim' ? loja.parada(alvo) : null;
+  if (!p) return;
+  contar('arrumar-onde-estou');
+  comMinhaPosicao((lat, lng, precisao) => {
+    if (ui.posicionando !== alvo) return;
+    const margem = Math.round(precisao);
+    if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Pôr o pino aqui mesmo assim?`)) { status('Pino não alterado.', 3000); return; }
+    ui.posicionando = null;
+    corrigirPosicao(p, lat, lng, 'Local definido', `Sua localização na porta (±${margem} m)`);
+    terminouDePosicionar();
+  });
+}
 
 function marcarNaPorta(p: Parada, lat: number, lng: number, precisao: number) {
   // o "Estou aqui" também leva o pino para o GPS: da base, levava para a base. Na porta
   // verificada o cartão não tem "Arrumar o pino": o caminho de longe é o "Marcar no mapa".
-  const comoArrumar = p.precisao === 'confirmado' ? 'Para arrumar daqui, abra Conferir endereços e toque em "Marcar no mapa".' : ARRUMAR_DE_LONGE;
-  if (longeDaPorta(p, {lat, lng})) { status(`${longeDemais(p as Ponto, {lat, lng})} O pino ficou onde estava. ${comoArrumar}`, 8000); return; }
+  if (longeDaPorta(p, {lat, lng})) {
+    status(`${longeDemais(p as Ponto, {lat, lng})} O pino ficou onde estava. ${ARRUMAR_DE_LONGE}`, 10000, null,
+      {rotulo: PINO_AQUI, fazer: () => porOPinoAqui(p, lat, lng, precisao)});
+    return;
+  }
   const margem = Math.round(precisao);
   if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Usar mesmo assim como posição desta entrega?
 

@@ -9,13 +9,13 @@ import {hojeEmMaceio} from '../logica/painel';
 import {CORES} from '../logica/rotulos';
 import {faltaNaChave} from '../logica/texto';
 import type {Parada, Ponto} from '../logica/tipos';
-import {guarda, loja, status} from '../loja';
+import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {linhaDaRota, matriz} from '../servicos/ruas';
 import {contar, desatualizarRota, e, enviarFila, fila, memoria, ui} from './base';
 import {abrir, irPara, telaBase} from './navegacao';
 import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar';
-import {ARRUMAR_DE_LONGE, comMinhaPosicao, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
+import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
 
 // Quando vale a posição que o mapa já vem seguindo, em vez de pedir uma nova ao GPS.
@@ -196,9 +196,9 @@ ${alvo.length} entrega(s), ${pacotes} pacote(s).`)) return;
   const daqui = alvo.map(p => marcarEntregue(p, true, false, false)).some(Boolean) ? ' ' + SEGUE_DAQUI : '';
   const quantas = alvo.length > 1 ? ` as ${alvo.length}` : '';
   const desfazerEntrega = () => alvo.map(p => marcarEntregue(p, false, false, false)).some(Boolean);
-  const soEntregue = (motivo: string, depois = '') => status(`Entregue${quantas}. ${motivo} O pino ficou onde estava.${depois ? ' ' + depois : ''}${daqui}`, 8000, () => {
+  const soEntregue = (motivo: string, depois = '', extra: Ui['extra'] = null) => status(`Entregue${quantas}. ${motivo} O pino ficou onde estava.${depois ? ' ' + depois : ''}${daqui}`, extra ? 12000 : 8000, () => {
     status(desfeita('Entrega desfeita.', desfazerEntrega()), 3000);
-  });
+  }, extra);
   comMinhaPosicao((lat, lng, precisao) => {
     // desfeita ou resetada enquanto o GPS respondia: a porta já não é desta entrega
     const vivas = alvo.filter(p => p.entregue && loja.parada(p.id) === p);
@@ -209,7 +209,7 @@ ${alvo.length} entrega(s), ${pacotes} pacote(s).`)) return;
     if (precisao > GPS_PASSAGEM) { soEntregue(`O GPS está impreciso agora (±${margem} m).`); return; }
     if (foraDaRegiao({lat, lng})) { soEntregue('O GPS deu um ponto fora da região das entregas.'); return; }
     const longe = vivas.find(p => longeDaPorta(p, {lat, lng}));
-    if (longe) { soEntregue(longeDemais(longe as Ponto, {lat, lng}), ARRUMAR_DE_LONGE); return; }
+    if (longe) { soEntregue(longeDemais(longe as Ponto, {lat, lng}), ARRUMAR_DE_LONGE, {rotulo: PINO_AQUI, fazer: () => porOPinoAqui(longe, lat, lng, precisao)}); return; }
     const {guardou} = portaDaEntrega(vivas, lat, lng, precisao);
     status(`Entregue${quantas}, com a porta marcada aqui (±${margem} m).` + (guardou
       ? ' Vai para os outros motoristas como porta confirmada.'
