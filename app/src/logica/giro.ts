@@ -37,3 +37,16 @@ export function suavizarGiro(naTela: number, alvo: number, dtMs: number): number
 export function inicioDoGiro(alvo: number): number {
   return alvo - ((((alvo % 360) + 540) % 360) - 180);
 }
+
+// Um deslocamento na tela (dedo, clique) visto no mapa girado. O elemento do mapa gira -giro graus; o
+// Leaflet não sabe do giro, então o toque e o arrasto precisam ser desgirados antes de chegar nele
+// (Luan, pelo dono, 30/11: "mesmo sem estar seguindo, devemos conseguir girar o mapa, ter controle").
+export function paraOMapa(dx: number, dy: number, giro: number): {x: number; y: number} {
+  const a = giro * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return {x: dx * c - dy * s, y: dx * s + dy * c};
+}
+
+// Dois dedos girando: quanto o segmento entre eles virou, de -180 a 180 graus (sentido do relógio, positivo).
+export function quantoTorceu(antes: number, agora: number): number {
+  return ((agora - antes) % 360 + 540) % 360 - 180;
+}

@@ -35,6 +35,13 @@ export function trocarGiro() {
   loja.mudou(false);
 }
 
+// A bússola: o mapa girado à mão volta ao norte para cima.
+export function norteParaCima() {
+  ui.giroManual = null;
+  contar('norte-para-cima');
+  loja.mudou(false);
+}
+
 let vigia = vigiaNova();
 let pedindo = false;
 const tentouEm = new Map<string, number>();
