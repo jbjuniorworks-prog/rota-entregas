@@ -154,7 +154,17 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): na branch `balao-girando`
+## O nome do arquivo que virava parada (30/11, dono, com print: "ao compartilhar o arquivo, fica assim"): na branch `compartilhar-sem-titulo`
+
+- A planilha compartilhada do WhatsApp chega com um texto junto ("Documento de Jb", o nome de quem mandou). O
+  texto que não tinha cara de endereço entrava linha a linha, e virava uma parada "Não encontrado".
+- Agora, com arquivo junto, só entra do texto o que tem cara de endereço (`extrairEnderecos`). Sem arquivo, o
+  texto continua entrando linha a linha, como antes.
+- Testado: 2 e2e (a planilha com "Documento de Jb" entra sem a parada a mais; um endereço escrito junto com o
+  arquivo continua entrando). O primeiro quebra sem o conserto, com a parada "Documento de Jb". Tipos, 845 de
+  unidade e 455 e2e.
+
+## O número da parada no pino, com o mapa girado (28/11, dono, com a foto do mapa girado: "pra facilitar também, tem que deixar a parada mostrando no pino"): publicado em 30/11 (#66)
 
 - Com o mapa girando, o balão "P" do Leaflet ficava escondido (giraria torto em relação ao pino, #63). Agora o
   mesmo texto ("P30", "ADS", "×4", "!") é desenhado dentro do próprio pino, acima dele, e fica em pé com o pino
