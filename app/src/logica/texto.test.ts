@@ -140,6 +140,19 @@ describe('chaveEndereco', () => {
     expect(mesmoEndereco(['Rua dos Ipês, 300, Bloco A ap 101', 'Rua dos Ipês, 300, Bloco B ap 202'])).toBe(true);
     expect(mesmoEndereco(['Rua dos Ipês, 300', 'Rua dos Ipês, 302'])).toBe(false);
   });
+  // Luan, 01/12: a mesma avenida vem como Quirino, Etelvino Alves de Lima e Presidente João Goulart, cada nome
+  // com o seu CEP. Números de exemplo.
+  it('a avenida dos três nomes: o mesmo número é o mesmo endereço', () => {
+    expect(mesmoEndereco([
+      'Avenida Etelvino Alves de Lima, 1500, Bloco 3, CEP 49040-696',
+      'Rua Quirino, 1500, Bloco 7, CEP 49040-700',
+      'Av Pres João Goulart, 1500, CEP 49040-690',
+    ])).toBe(true);
+    expect(mesmoEndereco(['Rua Quirino, 1500, CEP 49040-700', 'Avenida Etelvino Alves de Lima, 1502, CEP 49040-696'])).toBe(false);
+  });
+  it('a Rua Etelvino Alves Lima de outro bairro, com outro CEP, continua outra rua', () => {
+    expect(mesmoEndereco(['Rua Etelvino Alves Lima, 1500, CEP 49037-200', 'Rua Quirino, 1500, CEP 49040-700'])).toBe(false);
+  });
 });
 
 describe('chaveLugar (memória de posições)', () => {

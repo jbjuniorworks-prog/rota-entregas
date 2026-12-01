@@ -166,7 +166,22 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## Balões que se tocam (01/12, dono: "o ideal é conseguir clicar em balões que estejam perto, igual esses, porque do jeito que estava não dava, e de uma forma agradável"): branch `baloes-tocaveis`
+## A avenida dos três nomes (01/12, Luan: "a Etelvino Alves de Lima, a Quirino, a João Goulart, são quatro diferentes"): branch `mesma-avenida`
+
+- Medido no banco, só leitura:
+  - 383 pacotes: Quirino 49040-700 (252), Etelvino Alves de Lima 49040-696 (88), Pres. João Goulart 49040-690 (43);
+  - o mesmo número nos três nomes cai no mesmo lugar: o 85 (condomínio) a até 17 m, o 235, o 930 e o 970 a até
+    12 m, o 830 e o 888 a uns 50 m;
+  - cada nome tem a sua porta verificada.
+- Era o "arco-íris" do condomínio: um pino para cada nome, abertos em leque.
+- Feito: com esses três CEPs, a chave do endereço (`chaveEndereco`) usa a mesma rua. O mesmo número vira o mesmo
+  endereço: um pino e um grupo no cartão. Pelo CEP, e não pelo nome: há uma Rua Etelvino Alves Lima em outro
+  bairro (49037-200).
+- Testado: 2 de unidade e 1 e2e (sem a regra, o de unidade e o e2e quebram).
+- Não feito: a chave da porta (`chaveLugar`) continua uma por CEP, então o condomínio tem até três portas
+  verificadas. Juntar é regravar o banco (`rechavear`) e pede o sim do dono.
+
+## Balões que se tocam (01/12, dono: "o ideal é conseguir clicar em balões que estejam perto, igual esses, porque do jeito que estava não dava, e de uma forma agradável"): publicado em 01/12 (#83)
 
 - Medido antes (rota de 80 paradas, zoom 15 a 19): o toque em nenhum balão abria o pino dele, porque o balão
   do Leaflet não se toca e o dedo caía no mapa ou no pino de baixo. Nos zooms 15 e 16, 95% dos balões batiam
