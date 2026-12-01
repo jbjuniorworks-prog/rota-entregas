@@ -161,3 +161,64 @@ export function abrirAsQueSeCobrem(pilhas: Pilha[], raio = RAIO_LEQUE): Pilha[] 
 // O pino do leque se inclina para apontar o seu ponto, na ponta do traço (dono, 18/11): os braços
 // do V terminam na ponta dos pinos. Em graus, no sentido do relógio; fora do leque, fica em pé.
 export const inclinacao = (g: Pilha) => !g.dx && !g.dy ? 0 : Math.round(Math.atan2(g.dx!, -g.dy!) * 180 / Math.PI);
+
+// O balão da parada da Shopee em cima de cada pino ("P15", "P1 ×2"). Era o balão do Leaflet, que não se
+// toca: o dedo nele caía no mapa ou no pino de baixo, de outra entrega (medido em 01/12 na rota de 80
+// paradas: em todo zoom, nenhum balão abria o seu pino). Com os pinos juntos, um cobria o outro (fotos do
+// dono de 01/12, "P15" em cima de "P15", "×7" em cima de "P1 ×2": "o ideal é conseguir clicar em balões que
+// estejam perto, de uma forma agradável"). Agora o balão faz parte do pino, e o toque nele abre o pino. Só
+// aparece o balão que não cobre outro balão nem outro pino: um balão por cima tomaria o toque do pino
+// de baixo. A preferência é da próxima, depois da ordem da rota. O que não cabe está no cartão do pino.
+export const BALAO_ALTO = 17;
+// da ponta do pino até a base do balão, na direção da cabeça
+export const BALAO_ACIMA = 36;
+const LETRA = 7, BALAO_FOLGA = 10, PINO = 30;
+export const larguraDoBalao = (texto: string) => texto.length * LETRA + BALAO_FOLGA;
+
+export interface PinoNaTela {
+  chave: string;
+  // a ponta do pino, em pixels
+  x: number;
+  y: number;
+  // inclinação no leque, em graus (inclinacao)
+  giro: number;
+  // vazio: sem balão (tudo entregue)
+  balao: string;
+  // menor primeiro: a próxima, depois a ordem da rota
+  vez: number;
+  // entregue não disputa o toque: fica por baixo
+  apagado: boolean;
+}
+
+interface Caixa { l: number; t: number; r: number; b: number }
+// uma folga entre o balão e o resto: colado no pino de cima, o balão parecia ser dele
+const FOLGA = 2;
+const cortam = (a: Caixa, b: Caixa) => a.l - FOLGA < b.r && b.l < a.r + FOLGA && a.t - FOLGA < b.b && b.t < a.b + FOLGA;
+function direcao(giro: number) {
+  const a = giro * Math.PI / 180;
+  return {sx: Math.sin(a), sy: -Math.cos(a)};
+}
+export function caixaDoBalao(p: PinoNaTela): Caixa {
+  const {sx, sy} = direcao(p.giro), w = larguraDoBalao(p.balao);
+  const bx = p.x + BALAO_ACIMA * sx, by = p.y + BALAO_ACIMA * sy;
+  return {l: bx - w / 2, r: bx + w / 2, t: by - BALAO_ALTO, b: by};
+}
+function caixaDoPino(p: PinoNaTela): Caixa {
+  const {sx, sy} = direcao(p.giro), cx = p.x + PINO / 2 * sx, cy = p.y + PINO / 2 * sy;
+  return {l: cx - PINO / 2, r: cx + PINO / 2, t: cy - PINO / 2, b: cy + PINO / 2};
+}
+
+// As chaves dos pinos que mostram o balão.
+export function baloesQueCabem(pinos: PinoNaTela[]): Set<string> {
+  const vivos = pinos.filter(p => !p.apagado);
+  const obstaculos = vivos.map(p => ({chave: p.chave, c: caixaDoPino(p)}));
+  const postos: Caixa[] = [];
+  const cabem = new Set<string>();
+  for (const p of [...vivos].filter(p => p.balao).sort((a, b) => a.vez - b.vez)) {
+    const c = caixaDoBalao(p);
+    if (postos.some(o => cortam(c, o)) || obstaculos.some(o => o.chave !== p.chave && cortam(c, o.c))) continue;
+    postos.push(c);
+    cabem.add(p.chave);
+  }
+  return cabem;
+}
