@@ -1,5 +1,5 @@
 import {haversine, MESMO_LUGAR, PERTO_A_PE, RAIO_BLOCO, RAIO_VISITA} from './geo';
-import {analisarLinha, chaveEndereco, decompor, mesmaPortaPeloNome, mesmoEndereco, normal} from './texto';
+import {analisarLinha, chaveEndereco, decompor, letraDaPorta, mesmaPortaPeloNome, mesmoEndereco, normal} from './texto';
 import type {Local, Parada, Ponto} from './tipos';
 
 export type Matriz = number[][];
@@ -146,8 +146,10 @@ export function partesDoEndereco(ps: Parada[]): {comum: string; proprio: string[
   const emTodas = (s: string) => partes.every(ls => ls.some(x => normal(x) === normal(s)));
   const comuns = partes[0] ? partes[0].filter(emTodas) : [];
   const d = ds[0];
+  // com a letra da porta: no pino do 85, 85A e 85B (01/12), cada endereço diz qual é
+  const letra = d && ps[0] ? letraDaPorta(analisarLinha(ps[0].texto).texto, d.numero).toUpperCase() : '';
   return {
-    comum: [d ? (d.numero ? `${d.rua}, ${d.numero}` : d.rua) : '', ...comuns].filter(Boolean).join(', '),
+    comum: [d ? (d.numero ? `${d.rua}, ${d.numero}${letra}` : d.rua) : '', ...comuns].filter(Boolean).join(', '),
     proprio: partes.map(ls => ls.filter(s => !emTodas(s)).join(', ')),
   };
 }
