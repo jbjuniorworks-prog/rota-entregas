@@ -50,7 +50,7 @@ export function linhaAteAProxima(linha: [number, number][], paradas: ParadaDaLin
 const NA_LINHA_M = 40;
 
 // o ponto do segmento a-b mais perto de p, e a distância até ele, num plano local (poucos metros)
-function noSegmento(a: [number, number], b: [number, number], p: Ponto): {d: number; q: [number, number]} {
+export function noSegmento(a: [number, number], b: [number, number], p: Ponto): {d: number; q: [number, number]} {
   const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
   const ax = (a[1] - p.lng) * kx, ay = (a[0] - p.lat) * ky, dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * ky;
   const l2 = dx * dx + dy * dy;

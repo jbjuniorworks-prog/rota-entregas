@@ -72,3 +72,41 @@ describe('a curva da vez', () => {
     expect(manobraDaVez(lista, 2, eu(-37.054, -10.9465))!.agora.tipo).toBe('arrive');
   });
 });
+
+// Print de 01/12: "6,2 km, vire à direita" com a porta a 20 m. A curva só contava como feita com o GPS a
+// 25 m dela; com a tela apagada nessa hora, ela ficava na faixa até o fim.
+describe('a curva que ficou para trás sem o GPS ver', () => {
+  const lista = manobrasDoServico(resposta);
+  const linha: [number, number][] = [[-10.95, -37.06], [-10.95, -37.055], [-10.9465, -37.055], [-10.9465, -37.054]];
+  const porta = {lat: -10.9465, lng: -37.054};
+
+  test('ele já está na Av. Principal, longe da esquina: a da vez é a seguinte', () => {
+    // 220 m depois da curva à esquerda, a uns 200 m da porta
+    const eu = {lat: -10.948, lng: -37.055};
+    expect(manobraDaVez(lista, 0, eu, {linha, porta})!.agora.lado).toBe('right');
+  });
+
+  test('antes da curva, na linha: ela continua sendo a da vez', () => {
+    expect(manobraDaVez(lista, 0, {lat: -10.95, lng: -37.058}, {linha, porta})!.agora.lado).toBe('left');
+  });
+
+  test('a linha volta pela mesma rua (retorno): antes do retorno, ele não conta como feito', () => {
+    const ida: [number, number][] = [[-10.95, -37.06], [-10.95, -37.055], [-10.95, -37.0585]];
+    const retorno: Manobra[] = [{lat: -10.95, lng: -37.055, tipo: 'continue', lado: 'uturn', rua: ''}, {lat: -10.95, lng: -37.0585, tipo: 'arrive', lado: null, rua: ''}];
+    // perto da porta não: a 300 m dela, antes de passar por ela na ida
+    const v = manobraDaVez(retorno, 0, {lat: -10.95, lng: -37.0595}, {linha: ida, porta: {lat: -10.95, lng: -37.0585}})!;
+    expect(v.agora.lado).toBe('uturn');
+  });
+
+  test('perto da porta, fora da linha: curva a quilômetros não é dali, a da vez é a chegada', () => {
+    const longe: Manobra[] = [{lat: -10.90, lng: -37.06, tipo: 'turn', lado: 'right', rua: 'Av. Longe'}, {...porta, tipo: 'arrive', lado: null, rua: ''}];
+    const v = manobraDaVez(longe, 0, {lat: porta.lat - 0.0004, lng: porta.lng}, {linha: [[-10.90, -37.06], [porta.lat, porta.lng]], porta})!;
+    expect(v.agora.tipo).toBe('arrive');
+  });
+
+  test('perto da porta, a curva do fim do caminho fica', () => {
+    // a uns 100 m da curva à direita e a uns 60 m da porta
+    const v = manobraDaVez(lista, 1, {lat: -10.9470, lng: -37.0542}, {linha, porta})!;
+    expect(v.agora.lado).toBe('right');
+  });
+});
