@@ -91,7 +91,8 @@ export function FaixaDaCurva() {
   });
   const m = ui.manobras, eu = ui.euAqui;
   if (!A.guiaLigado() || !m || !eu || !e.rota || destinoDaVez(e.rota, loja.parada, ui.irAte)?.id !== m.para) return null;
-  const v = manobraDaVez(m.lista, m.passadas, eu);
+  const porta = loja.parada(m.para);
+  const v = manobraDaVez(m.lista, m.passadas, eu, ui.desvio?.para === m.para && porta?.lat != null && porta.lng != null ? {linha: ui.desvio.linha, porta: {lat: porta.lat, lng: porta.lng}} : undefined);
   if (!v) return null;
   const t = textoDaManobra(v.agora);
   // as entregas do mesmo ponto da próxima, como no cartão (blocos)

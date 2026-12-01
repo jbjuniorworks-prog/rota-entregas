@@ -63,6 +63,20 @@ test('a faixa mostra a curva até a próxima e, feita a curva, a chegada', async
   await expect(faixa(page).locator('[data-etiqueta]')).toHaveText(/^(P\d+|ADS)/);
 });
 
+// Print de 01/12: "6,2 km, vire à direita" com a porta a 20 m. Com a tela apagada, o GPS não chegou perto
+// da curva; ele chega na porta por outro lado e a faixa ficava presa nela.
+test('chegou na porta sem o GPS ver a curva: a faixa diz que está chegando', async ({page, context}) => {
+  const {de, ate, curva: c} = await comAFaixa(page, context);
+  await expect(faixa(page).locator('[data-frase]')).toHaveText('Av. Principal');
+  // 40 m ao lado da porta, longe da linha e a mais de 60 m da curva
+  const cos = Math.cos(ate.lat * Math.PI / 180), k = 40 / metros(de, ate);
+  const ao = {latitude: ate.lat + (ate.lng - de.lng) * cos * k, longitude: ate.lng - (ate.lat - de.lat) / cos * k, accuracy: 8};
+  expect(metros({lat: ao.latitude, lng: ao.longitude}, c()), 'a premissa: longe da curva').toBeGreaterThan(60);
+  await context.setGeolocation(ao);
+  await expect.poll(() => page.evaluate(() => (window as any).rotaTeste?.eu()?.lat)).toBeCloseTo(ao.latitude, 6);
+  await expect(faixa(page).locator('[data-frase]')).toHaveText('Chegando');
+});
+
 // Pedro, pelo dono, 28/11: "gostaria que desse para ativar e desativar aquele guia por cima do mapa".
 test('o guia das curvas esconde e volta pelo Mais, e a escolha fica no celular', async ({page, context}) => {
   await comAFaixa(page, context);

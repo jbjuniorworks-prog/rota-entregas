@@ -156,12 +156,12 @@ export function vigiarCaminho() {
   if (ui.manobras && ui.manobras.para !== c?.id) ui.manobras = null;
   if (!c) return;
   abrirAoChegar(eu, c.id);
+  const destino = loja.parada(c.id)!, ate = {lat: destino.lat!, lng: destino.lng!};
   if (ui.manobras) {
-    const v = manobraDaVez(ui.manobras.lista, ui.manobras.passadas, eu);
+    const v = manobraDaVez(ui.manobras.lista, ui.manobras.passadas, eu, ui.desvio?.para === c.id ? {linha: ui.desvio.linha, porta: ate} : undefined);
     if (v && v.passadas !== ui.manobras.passadas) ui.manobras = {...ui.manobras, passadas: v.passadas};
   }
   if (pedindo) return;
-  const destino = loja.parada(c.id)!, ate = {lat: destino.lat!, lng: destino.lng!};
   // a próxima mudou: o caminho com as curvas, de onde ele está
   if (!ui.desvio && eu.precisao <= GPS_BOM_M && Date.now() - (tentouEm.get(c.id) ?? -Infinity) >= ENTRE_PEDIDOS_MS) {
     pedir(c.id, eu, ate, false);
