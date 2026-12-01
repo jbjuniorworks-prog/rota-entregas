@@ -33,3 +33,31 @@ test('o mesmo número com os três nomes da avenida é um pino só, e o cartão 
   await expect(cartao).toContainText('Neste pino: 3 entregas');
   await expect(cartao.locator('.entrega')).toHaveCount(1);
 });
+
+// Luan, 01/12: no 85 da avenida, o 85A é outro condomínio (Alameda das Águas, 16 de 19 pacotes) e o 85B o dos
+// Jardins. Juntos num pino de longe, o cartão dizia "85" nos dois endereços. Cada um diz a sua letra.
+test('no cartão, o endereço com letra diz a letra', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await montar(page);
+  // duas de cada: com mais de uma, o cartão mostra o endereço comum, montado
+  const textos = [
+    'Rua Quirino, 1500B, Bloco 3 Ap 101, Bairro Norte, CEP 49040-700',
+    'Rua Quirino, 1500B, Bloco 4 Ap 102, Bairro Norte, CEP 49040-700',
+    'Rua Quirino, 1500A, Bloco 7 Ap 204, Bairro Norte, CEP 49040-700',
+    'Rua Quirino, 1500A, Bloco 8 Ap 201, Bairro Norte, CEP 49040-700',
+  ];
+  const ids: string[] = await page.evaluate(([la, ln, ts]) => {
+    const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+    s.paradas.slice(0, 4).forEach((p: any, k: number) => { p.lat = la + (k >> 1) * 0.00003; p.lng = ln; p.texto = ts[k]; });
+    localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+    return s.paradas.slice(0, 4).map((p: any) => p.id);
+  }, [AQUI[0], AQUI[1], textos] as const);
+  await page.reload();
+  await abrir(page);
+  // de longe, as duas no mesmo pino (endereços diferentes)
+  await verNoMapa(page, ...AQUI, 17);
+  await page.locator(`.pino[data-ids*="${ids[0]}"][data-ids*="${ids[2]}"]`).click();
+  const cartao = page.locator('[data-folha="pino"]');
+  await expect(cartao.locator('.entrega .end')).toHaveText([/^Rua Quirino, 1500B,/, /^Rua Quirino, 1500A,/]);
+});
