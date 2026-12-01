@@ -154,6 +154,18 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A faixa presa numa curva de longe (01/12, print do dono: "6,2 km, vire à direita" com a porta a 20 m): branch `faixa-presa`
+
+- Medido: dali até a porta (condomínio na Av. Etelvino Alves de Lima) o serviço de ruas dá caminhos de 0 a 75 m.
+  O de 6,2 km foi pedido de longe. A curva só contava como feita com o GPS a 25 m dela. Causa provável: tela
+  apagada ou outro app na frente na hora da curva (não confirmada). Assim, ela ficava na faixa até a porta.
+- Feito: curva que ficou para trás dele, ao longo da linha, conta como feita. A 80 m da porta, curva a mais de
+  160 m é pulada e a faixa diz "Chegando".
+- Testado: 5 de unidade (sem cada regra, a dela quebra) e 1 e2e (sem passar a linha à faixa, quebra).
+- Não sei: se o "Faça o retorno, 180 m" da outra foto (Rua do Cemitério, 06:06) era o mesmo caso ou um retorno
+  de verdade; a foto não mostra onde ele estava.
+- Aberto, nas duas fotos: os balões ("P15", "P1 ×2", "×7") se encavalam quando os pinos ficam juntos.
+
 ## O app aprendendo com os desvios (30/11, dono: "temos que ensinar com o que estamos rodando, já que estou fazendo tudo para evitar que abram outros mapas"): publicado em 30/11 (#80); 036 rodada pelo dono em 30/11 (conferido: tabela e as duas funções respondem)
 
 - O "Teste do caminho" (24/11) grava só no celular e não ensina nada: era para medir bateria e cobertura.
