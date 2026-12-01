@@ -126,6 +126,14 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .sub-entrega .badge{min-width:30px;height:28px;font-size:12px}
 .sub-entrega .o-que-muda{flex:1;min-width:0;word-break:break-word}
 .sub-entrega.feito .o-que-muda{color:var(--mut);text-decoration:line-through}
+/* O pino com muitas entregas (TelaRota, ListaDoPino; Luan, 01/12): o cartão fica com quase a tela, o mapa vira
+   uma faixa, e a barra das paradas da Shopee fica presa no alto enquanto a lista rola. */
+#app.tela-rota.folha-pino #painel:has([data-lista-do-pino]){max-height:80vh}
+.abas-paradas{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--card);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--bd)}
+.abas-paradas button{flex:none;min-height:40px;font:700 14px system-ui,sans-serif;border:2px solid #d1d5db;background:#fff;color:var(--tx);border-radius:999px;padding:4px 14px}
+.abas-paradas button[aria-selected=true]{background:var(--tx);border-color:var(--tx);color:#fff}
+.abas-paradas button span{font-weight:600;opacity:.75;margin-left:5px}
+.quadrado.ok.marcado{background:var(--ok);color:#fff}
 .grande{font-size:19px;font-weight:700;margin:4px 0}
 
 /* a lista puxada para cima */

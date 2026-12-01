@@ -1696,8 +1696,9 @@ test.describe('um condomínio com muitas entregas no mesmo pino', () => {
 
     await expect(cartao).toContainText('23 entregas · 30 pacotes');
     // o que muda de uma entrega para a outra é o apartamento; o resto do endereço aparece uma vez
+    // com muitas no pino, a lista já vem aberta (Luan, 01/12)
     const doEndereco = cartao.locator('.do-endereco');
-    await doEndereco.locator('summary').click();
+    await expect(doEndereco).toHaveAttribute('open', '');
     await expect(doEndereco).toContainText('Bloco 1 Apto 101');
     await expect(doEndereco).toContainText('Bloco 6 Apto 123');
     await expect(cartao.locator('.entrega .end').first()).toHaveText('Rua Inventada Teste Oliveira, 200, Condomínio Teste Mar 2, Bairro Inventado');
@@ -1745,7 +1746,7 @@ test.describe('um condomínio com muitas entregas no mesmo pino', () => {
     await page.locator('.leaflet-marker-icon .pino').filter({hasText: '+3'}).click();
     await expect(cartao).toContainText('Neste pino: 4 entregas');
     const doEndereco = cartao.locator('.do-endereco');
-    await doEndereco.locator('summary').click();
+    await expect(doEndereco).toHaveAttribute('open', '');
     await doEndereco.locator('.sub-entrega').filter({hasText: ultima}).locator('[data-acao=entregue-uma]').click();
     await cartao.getByRole('button', {name: 'Fechar'}).click();
     await expect(cartao).toBeHidden();
