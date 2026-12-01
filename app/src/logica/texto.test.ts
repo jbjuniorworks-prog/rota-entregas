@@ -156,6 +156,13 @@ describe('chaveEndereco', () => {
 });
 
 describe('chaveLugar (memória de posições)', () => {
+  // Dono, 01/12: o 85A (Alameda das Águas) e o 85B (Alameda dos Jardins) são condomínios separados. Exemplo.
+  it('a letra da porta separa a chave: 85, 85A e 85B são portas diferentes', () => {
+    const k = (t: string) => chaveLugar(t, 'Jardins', 'Aracaju, SE');
+    expect(k('Rua das Flores, 1500A, CEP 49040-700')).toBe('49040700|1500a');
+    expect(new Set([k('Rua das Flores, 1500, CEP 49040-700'), k('Rua das Flores, 1500A, CEP 49040-700'), k('Rua das Flores, 1500B, CEP 49040-700')]).size).toBe(3);
+  });
+
   it('com CEP de rua, usa CEP + número', () => {
     expect(chaveLugar('Rua D, 100, CEP 49043-861', '', 'Aracaju')).toBe('49043861|100');
   });
@@ -857,6 +864,9 @@ describe('a chave da rua', () => {
       .toEqual(['49025100|184', chaveLugar('Avenida Deputado Sílvio Teixeira 184', 'Jardins', 'Aracaju, SE')]);
     expect(ferramenta.chavesDoLugar(caso))
       .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira 184', 'Jardins', 'Aracaju, SE')]);
+    // com a letra da porta (01/12): as duas guardam "85a"
+    expect(ferramenta.chavesDoLugar({...caso, numero: '85A', cep: '49025100'}))
+      .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira, 85A, CEP 49025-100', 'Jardins', 'Aracaju, SE'), chaveLugar('Avenida Deputado Sílvio Teixeira, 85A', 'Jardins', 'Aracaju, SE')]);
     expect(ferramenta.chavesDoLugar({...caso, numero: 'sn'}))
       .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira SN', 'Jardins', 'Aracaju, SE')]);
     // "Nr 0" (08/11): o celular lê o "Nr" do texto; a ferramenta recebe o número já separado, e as
@@ -1246,8 +1256,8 @@ describe('"Nr" antes do número da porta', () => {
 
   it('"Nr 15A" vira a mesma porta que "15A" já virava', () => {
     expect(chave('Nr 15A')).toBe(chave('15A'));
-    // a letra cai em todas as formas que já existiam: "15A" é a porta 15
-    expect(chave('15A')).toBe('49000123|15');
+    // desde 01/12 a letra fica na porta (85A e 85B, condomínios separados): "15A" é a porta 15a
+    expect(chave('15A')).toBe('49000123|15a');
   });
 });
 

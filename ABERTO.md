@@ -177,9 +177,13 @@ Fora da lista:
 - Medido para o próximo passo:
   - 109 de 21.260 pacotes têm letra na porta, em 45 chaves;
   - 12 dessas chaves misturam letras, e três delas são o 85.
-- Proposto, espera o sim do dono:
-  - a chave da porta guarda a letra, nos dois lugares que a calculam;
-  - copiar a porta de hoje para as 33 chaves de uma letra só.
+- Dono: "é separado mesmo os dois, Águas do Jardins". Feito na branch `porta-com-letra`:
+  - `chaveLugar` guarda a letra ("85a"), como a ferramenta das portas (`chavesDoLugar`) já guardava;
+  - no banco, antes de publicar: das 33 chaves de uma letra só, as 25 com porta confirmada ganharam a mesma
+    porta na chave com letra (ids 7322 a 7346, conta admin do dono). Conferido: as 25 respondem confirmadas.
+    As 8 restantes não tinham porta. As 12 que misturam letras aprendem na próxima entrega.
+  - o 85A (Águas) ainda não tem porta: a primeira entrega com "Entreguei aqui" no portão das Águas ensina.
+- Testado: 2 de unidade e 1 e2e, que quebram sem a letra. O teste antigo "15A é a porta 15" agora diz 15a.
 
 ## Outra porta do mesmo número, na rua (01/12, dono, Rua Recanto Evangélico, 30: "separa essa que marquei agora, para não perder a outra que é certa; é bom termos essa função na rua também"): publicado em 01/12 (#86)
 
