@@ -12,7 +12,7 @@ import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
-import {analisarLinha, decompor, mesmoEndereco} from '../logica/texto';
+import {analisarLinha, complementoDaParada, decompor, mesmoEndereco} from '../logica/texto';
 import {gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
 import type {Parada, Ponto, RotaArea} from '../logica/tipos';
@@ -219,6 +219,9 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
     {/* Na porta verificada, o conserto fica no cartão (dono, 25/11): por Conferir endereços eram
         seis toques e uma busca digitada. A pergunta de podeMexer segura o toque errado. */}
     {confirmada && <button className="link" data-acao="porta-errada" data-ids={abertas[0].id} onClick={() => { A.contar('porta-errada'); A.estouAqui(abertas[0]); }}>Porta errada? Estou aqui</button>}
+    {/* outro cliente no mesmo número (dono, 01/12): a porta do complemento, sem mexer na do número */}
+    {confirmada && abertas.length === 1 && !abertas[0].separada && complementoDaParada(abertas[0].texto, abertas[0].bairro, loja.e.cidade)
+      && <button className="link" data-acao="outra-porta" data-ids={abertas[0].id} onClick={() => A.outraPortaAqui(abertas[0])}>Outra porta deste número? Separar aqui</button>}
   </div>;
 }
 
