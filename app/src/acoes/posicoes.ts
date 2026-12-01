@@ -8,7 +8,7 @@ import {avisoGuardou} from '../logica/memoria';
 import {medidor} from '../logica/telemetria';
 import {hojeEmMaceio} from '../logica/painel';
 import {marcarPortasVerificadas, porQueNaoVerificou, type PacoteDaRota, type PortasDaRota} from '../logica/verificacao';
-import {chaveCidade, chaveDaParada, chaveLugar, chaveRua, decompor, linkCurtoDoMapa, mesmoEndereco, nomeDoLugar, posicaoColada} from '../logica/texto';
+import {chaveCidade, chaveDaParada, chaveLugar, chaveRua, complementoDaParada, decompor, linkCurtoDoMapa, mesmoEndereco, nomeDoLugar, posicaoColada} from '../logica/texto';
 import {entregaDoEndereco, marcarSeparada, separarParada} from '../logica/importar';
 import {CHAVES} from '../logica/guarda';
 import {localDeHoje} from '../logica/localGuardado';
@@ -745,6 +745,28 @@ export async function pedirLocalizacao(p: Parada) {
   if (!numero) { status('Não reconheci esse número. Confira os dígitos, com o DDD.', 6000); return; }
   window.open(linkDoWhatsAppPara(numero, mensagemPedirLocalizacao(p.texto)), '_blank', 'noopener');
   status('Quando o cliente mandar a localização, use o Compartilhar do WhatsApp para mandar ao app, ou copie o link e toque em "Colar link do mapa".', 10000);
+}
+
+// "Separa a porta/pino" na rua (dono, 01/12, na Rua Recanto Evangélico, 30): a porta verificada do número era a de
+// outro cliente ("próximo ao bar do china", certa), e a entrega dele ("casa de esquina rosa salmão") era 96 m
+// adiante. O "Porta errada? Estou aqui" trocava a porta do número para todos. Aqui, como o "Separar como outra
+// porta" do Admin: a entrada do complemento ganha a porta onde ele está, e a do número fica.
+export function outraPortaAqui(p: Parada) {
+  const cidade = e().cidade;
+  const complemento = complementoDaParada(p.texto, p.bairro, cidade);
+  if (!complemento) { status('Esta entrega não tem complemento: não há outra porta para separar.', 5000); return; }
+  const endereco = p.texto.split(',').slice(0, 2).join(',').trim();
+  if (!confirm(`Separar como outra porta?
+
+A entrada "${complemento}" de ${endereco} passa a ter a porta onde você está. A porta verificada do número continua a mesma, para os outros clientes.`)) return;
+  comMinhaPosicao((lat, lng, precisao) => {
+    const margem = Math.round(precisao);
+    if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) { status('Porta não separada.', 3000); return; }
+    marcarSeparada(p, cidade);
+    contar('outra-porta-aqui');
+    portaDaEntrega([p], lat, lng, precisao);
+    status(`Separada: a entrada "${complemento}" tem a porta dela, aqui. A do número não mudou.`, 6000);
+  });
 }
 
 export function estouAqui(p: Parada) {

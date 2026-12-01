@@ -166,7 +166,21 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## A lista no cartão do pino (01/12, Luan: "uns quarenta pacotes num pino só, tem que botar uma barra de rolagem"; "quinze da parada 1 e trinta da parada 2"): branch `lista-do-pino`
+## Outra porta do mesmo número, na rua (01/12, dono, Rua Recanto Evangélico, 30: "separa essa que marquei agora, para não perder a outra que é certa; é bom termos essa função na rua também"): branch `outra-porta-na-rua`
+
+- O caso: a porta do número era a do Pedro de 20/11 (cliente "próximo ao bar do china", entregue ali em 3 dias). O
+  dono entregou a "casa de esquina rosa salmão" 96 m adiante pelo "Porta errada? Estou aqui": a conta admin trocou
+  a porta do número para todos.
+- Gravado no banco a pedido dele (01/12): a marca virou a porta da chave do complemento (id 7315) e as duas
+  correções de hoje (7313, 7314) saíram da chave do número. Conferido depois: o número responde a porta do
+  Pedro, e o complemento responde a marca dele.
+- Feito no app: "Outra porta deste número? Separar aqui", abaixo do "Porta errada?". Aparece só na porta
+  verificada, numa entrega com complemento. A entrega é marcada separada, e a porta vai para a chave do
+  complemento onde ele está, como o "Separar como outra porta" do Admin. Conta `outra-porta-aqui`.
+- Testado: 2 e2e. Sem separar, a correção ia para a chave do número; sem a condição, o botão aparecia sem
+  complemento.
+
+## A lista no cartão do pino (01/12, Luan: "uns quarenta pacotes num pino só, tem que botar uma barra de rolagem"; "quinze da parada 1 e trinta da parada 2"): publicado em 01/12 (#85)
 
 - Visto antes no app: num pino de 40, a lista ficava fechada num "As 40 entregas deste endereço", abaixo dos
   botões, num cartão de meia tela, e as linhas não diziam a parada da Shopee. No teste, a lista rolou com o
@@ -183,7 +197,7 @@ Fora da lista:
   quebra.
 - Não visto num celular de verdade.
 
-## A avenida dos três nomes (01/12, Luan: "a Etelvino Alves de Lima, a Quirino, a João Goulart, são quatro diferentes"): branch `mesma-avenida`
+## A avenida dos três nomes (01/12, Luan: "a Etelvino Alves de Lima, a Quirino, a João Goulart, são quatro diferentes"): publicado em 01/12 (#84)
 
 - Medido no banco, só leitura:
   - 383 pacotes: Quirino 49040-700 (252), Etelvino Alves de Lima 49040-696 (88), Pres. João Goulart 49040-690 (43);
