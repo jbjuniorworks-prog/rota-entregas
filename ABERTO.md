@@ -166,7 +166,7 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## O 85 da avenida são dois condomínios (01/12, Luan, com print: uma entrega da lista "não é desse condomínio, é do mais na frente"): branch `mesmo-numero-com-letra`
+## O 85 da avenida são dois condomínios (01/12, Luan, com print: uma entrega da lista "não é desse condomínio, é do mais na frente"): publicado em 01/12 (#87 e #88)
 
 - Medido (59 pacotes no 85 dos três CEPs):
   - o 85A é a Alameda das Águas (16 de 19 com nome);
@@ -177,7 +177,7 @@ Fora da lista:
 - Medido para o próximo passo:
   - 109 de 21.260 pacotes têm letra na porta, em 45 chaves;
   - 12 dessas chaves misturam letras, e três delas são o 85.
-- Dono: "é separado mesmo os dois, Águas do Jardins". Feito na branch `porta-com-letra`:
+- Dono: "é separado mesmo os dois, Águas do Jardins". Feito e publicado em 01/12 (#88):
   - `chaveLugar` guarda a letra ("85a"), como a ferramenta das portas (`chavesDoLugar`) já guardava;
   - no banco, antes de publicar: das 33 chaves de uma letra só, as 25 com porta confirmada ganharam a mesma
     porta na chave com letra (ids 7322 a 7346, conta admin do dono). Conferido: as 25 respondem confirmadas.
