@@ -233,9 +233,18 @@ export function letraDaPorta(texto: string, numero: string | null): string {
   return m ? m[1].toLowerCase() : '';
 }
 
+// A mesma avenida com três nomes, cada um com o seu CEP (Luan, 01/12: "é a avenida Etelvino Alves de Lima,
+// a Quirino, a João Goulart, são quatro diferentes"). Medido no banco em 01/12: 383 pacotes, e o mesmo número
+// nos três nomes cai no mesmo lugar (o 85, um condomínio, a até 17 m; o 235, o 930 e o 970 a até 12 m). Pelo
+// nome escrito, eram endereços diferentes: um pino para cada nome no mesmo condomínio, abertos em leque.
+// Pelo CEP, e não pelo nome: há uma Rua Etelvino Alves Lima de verdade em outro bairro (49037-200).
+// A chave da porta (chaveLugar) continua a do CEP de cada um: juntar as portas é regravar o banco.
+const MESMA_VIA_POR_CEP: Record<string, string> = {'49040700': 'quirino', '49040696': 'quirino', '49040690': 'quirino'};
+
 export function chaveEndereco(linha: string): string {
   const t = analisarLinha(linha).texto, d = decompor(t);
-  return [normal(d.rua).replace(TIPOS_RUA, ''), (d.numero || '') + letraDaPorta(t, d.numero), d.cep || '', complementoChave(d.resto)].join('|');
+  const rua = (d.cep && MESMA_VIA_POR_CEP[d.cep]) || normal(d.rua).replace(TIPOS_RUA, '');
+  return [rua, (d.numero || '') + letraDaPorta(t, d.numero), d.cep || '', complementoChave(d.resto)].join('|');
 }
 
 // Rua e número, sem CEP nem complemento: o título que o Google copia vem com CEP e bairro, e a
