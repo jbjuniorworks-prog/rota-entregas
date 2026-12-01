@@ -166,7 +166,22 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## Outra porta do mesmo número, na rua (01/12, dono, Rua Recanto Evangélico, 30: "separa essa que marquei agora, para não perder a outra que é certa; é bom termos essa função na rua também"): branch `outra-porta-na-rua`
+## O 85 da avenida são dois condomínios (01/12, Luan, com print: uma entrega da lista "não é desse condomínio, é do mais na frente"): branch `mesmo-numero-com-letra`
+
+- Medido (59 pacotes no 85 dos três CEPs):
+  - o 85A é a Alameda das Águas (16 de 19 com nome);
+  - o 85B e o 85 sem letra são a Alameda dos Jardins.
+- A porta guardada (`chaveLugar`) ignora a letra: o 85A usa a porta do 85, e o pino das Águas cai nos Jardins.
+- Tentado e desfeito: juntar o 85, o 85A e o 85B num pino quando colados. Misturaria os dois condomínios.
+- Feito: o cartão diz a letra no endereço comum de cada grupo (85A, 85B), com 1 e2e.
+- Medido para o próximo passo:
+  - 109 de 21.260 pacotes têm letra na porta, em 45 chaves;
+  - 12 dessas chaves misturam letras, e três delas são o 85.
+- Proposto, espera o sim do dono:
+  - a chave da porta guarda a letra, nos dois lugares que a calculam;
+  - copiar a porta de hoje para as 33 chaves de uma letra só.
+
+## Outra porta do mesmo número, na rua (01/12, dono, Rua Recanto Evangélico, 30: "separa essa que marquei agora, para não perder a outra que é certa; é bom termos essa função na rua também"): publicado em 01/12 (#86)
 
 - O caso: a porta do número era a do Pedro de 20/11 (cliente "próximo ao bar do china", entregue ali em 3 dias). O
   dono entregou a "casa de esquina rosa salmão" 96 m adiante pelo "Porta errada? Estou aqui": a conta admin trocou
