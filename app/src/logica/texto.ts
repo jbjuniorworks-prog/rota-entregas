@@ -1070,7 +1070,7 @@ export function ruaDoComplemento(texto: string): string | null {
 }
 
 export function chaveLugar(texto: string, bairro: string | undefined, cidade: string): string | null {
-  const d = decompor(analisarLinha(texto).texto);
+  const t = analisarLinha(texto).texto, d = decompor(t);
   // "S/N" é endereço de verdade, e justamente o que fonte nenhuma acha — é o que mais precisa
   // ficar guardado depois que alguém marca. Antes ele caía fora por não ter número, e a marcação
   // valia só para o dia. Chave nova onde não havia nenhuma: não mexe no que já está gravado.
@@ -1080,7 +1080,10 @@ export function chaveLugar(texto: string, bairro: string | undefined, cidade: st
   // 19 de 10.174 entregas, todas com CEP e referência; 3 voltaram em outro dia, e o pino caiu no
   // mesmo lugar, a até 100 m.
   const referencia = d.numero || SEM_NUMERO.test(texto) ? '' : complementoDaParada(texto, bairro, cidade);
-  const numero = d.numero || (SEM_NUMERO.test(texto) ? 'sn' : referencia ? 'sn ' + referencia : null);
+  // Com a letra da porta (01/12): o 85A da Av. Quirino é a Alameda das Águas e o 85B a dos Jardins, outro
+  // condomínio (dono: "é separado mesmo"); sem a letra, as Águas usavam a porta dos Jardins. A ferramenta que
+  // grava portas (chavesDoLugar) já guardava "85a". Medido: 109 de 21.260 pacotes têm letra, em 45 chaves.
+  const numero = d.numero ? d.numero + letraDaPorta(t, d.numero) : (SEM_NUMERO.test(texto) ? 'sn' : referencia ? 'sn ' + referencia : null);
   if (!numero) return null;
   if (d.cep && !/000$/.test(d.cep)) return d.cep + '|' + numero;
   // sem número, o "S/N" fica grudado no nome da rua: tira, senão "SN" e "S/N" viram chaves
