@@ -12,7 +12,8 @@ import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
-import {mesmoEndereco} from '../logica/texto';
+import {analisarLinha, decompor, mesmoEndereco} from '../logica/texto';
+import {gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
 import type {Parada, Ponto, RotaArea} from '../logica/tipos';
 import {loja, useLoja} from '../loja';
@@ -128,7 +129,7 @@ export function SobreOMapa() {
 // As entregas de um ponto, cada endereço com os seus botões. Na porta, "Entreguei aqui" entrega e
 // marca onde ela fica num toque só; um botão para endereços diferentes marcaria a porta de um no
 // lugar do outro, e de longe (pilha da tela, não do chão) marcaria a de outra rua.
-function EntregasDoPonto({ps}: {ps: Parada[]}) {
+function EntregasDoPonto({ps, listaAberta = false}: {ps: Parada[]; listaAberta?: boolean}) {
   const pend = ps.filter(p => !p.entregue);
   const noChao = pend.every(x => haversine(x as Ponto, pend[0] as Ponto) <= RAIO_BLOCO);
   const aproxime = avisoDeAproximar(pend);
@@ -162,7 +163,7 @@ function EntregasDoPonto({ps}: {ps: Parada[]}) {
       </div>}
       <DesfazerPorta ps={g.ps} />
       {g.ps.some(p => loja.ui.xarope === p.id) && <MarcarXarope p={g.ps[0]} />}
-      {varias ? <EntregasDoEndereco ps={g.ps} /> : <PacotesDaParada p={g.ps[0]} />}
+      {varias ? <EntregasDoEndereco ps={g.ps} aberta={listaAberta} /> : <PacotesDaParada p={g.ps[0]} />}
       <JuntarSeparadas ps={g.ps} />
     </div>;
   })}</>;
@@ -223,14 +224,17 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
 
 // Cada entrega de um mesmo endereço numa linha: o número, o que é só dela (apartamento, bloco) e os
 // pacotes. Fechado quando são muitas, para os botões do endereço continuarem à vista.
-function EntregasDoEndereco({ps}: {ps: Parada[]}) {
+function EntregasDoEndereco({ps, aberta = false}: {ps: Parada[]; aberta?: boolean}) {
   const {proprio} = partesDoEndereco(ps);
   const abertas = ps.filter(p => !p.entregue);
-  // aberto também depois de separar: foi para marcar uma por uma que ele separou
-  return <><details className="do-endereco" open={ps.length <= 3 || ps.some(p => p.separada)}>
+  // de paradas diferentes da Shopee, cada linha diz a sua (Luan, 01/12: "quinze da parada 1 e trinta da 2")
+  const variasDaShopee = numerosDaShopee(ps).length > 1;
+  // aberto também depois de separar: foi para marcar uma por uma que ele separou; e no pino de muitas
+  return <><details className="do-endereco" open={aberta || ps.length <= 3 || ps.some(p => p.separada)}>
     <summary>As {ps.length} entregas deste endereço</summary>
     {ps.map((p, i) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={p.id} data-item={p.id}>
       <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}</span>
+      {variasDaShopee && etiquetaDaParada([p]) && <span className="etiqueta-parada">{etiquetaDaParada([p])}</span>}
       {/* separada, o nome abre o cartão só dela, com o Arrumar o pino */}
       {p.separada
         ? <button className="o-que-muda link" data-acao="ver-uma" onClick={() => A.focar(p.id)}>{proprio[i] || 'Sem complemento'}</button>
@@ -278,9 +282,57 @@ function JuntarSeparadas({ps}: {ps: Parada[]}) {
   return <button className="btn contorno" data-acao="juntar" onClick={() => { A.contar('juntar'); A.juntar(p); }}>Juntar as {n} entregas deste endereço</button>;
 }
 
+// O pino com muitas entregas (logica/listaDoPino.ts): a lista aberta, rolando, e no alto a barra com as
+// paradas da Shopee. Em Todas, o cartão de sempre (Entreguei aqui, Separar, Desfazer...) com a lista aberta e
+// a parada da Shopee em cada linha; numa parada, só as dela, com o Entreguei dela. O ✓ de cada linha dá baixa
+// só naquela, e desfaz.
+function ListaDoPino({ps}: {ps: Parada[]}) {
+  const [aba, setAba] = useState<string | null>(null);
+  const grupos = gruposDaShopee(ps);
+  const daAba = aba == null ? null : grupos.find(g => g.stop === aba) ?? null;
+  const abertas = ps.filter(p => !p.entregue);
+  const enderecos = agruparPorEndereco(ps);
+  const {comum, proprio} = partesDoEndereco(ps);
+  const indice = new Map(ps.map((p, i) => [p.id, i]));
+  // de endereços diferentes no mesmo pino, cada linha diz a rua e o número dela
+  const textoDe = (p: Parada) => {
+    const i = indice.get(p.id)!, so = proprio[i] || 'Sem complemento';
+    if (enderecos.length < 2) return so;
+    const d = decompor(analisarLinha(p.texto).texto);
+    return `${d.rua}${d.numero ? ', ' + d.numero : ''} · ${so}`;
+  };
+  const linha = (p: Parada) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={p.id} data-item={p.id}>
+    <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}</span>
+    <span className="o-que-muda">{textoDe(p)}{(p.unidades || 1) > 1 ? ` · ${p.unidades} pacotes` : ''}</span>
+    {p.entregue
+      ? <button className="quadrado ok marcado" aria-label={`Desfazer ${rotuloDe(p)}`} data-acao="desfazer-uma" onClick={() => A.marcarEntregue(p, false)}><Icone nome="check" /></button>
+      : <button className="quadrado ok" aria-label={`Entregue ${rotuloDe(p)}`} data-acao="entregue-uma" onClick={() => A.marcarEntregue(p, true)}><Icone nome="check" /></button>}
+  </div>;
+  const entregarGrupo = (g: GrupoDaShopee, texto: string) => <button className="btn contorno-ok" data-acao="entregue-parada" data-parada={g.rotulo}
+    disabled={!g.faltam} onClick={() => { A.contar('entregue-parada'); A.entregarTodas(g.ps); }}>{g.faltam ? texto : `Todas da ${g.rotulo} entregues`}</button>;
+  return <div className="folha" data-folha="pino" data-lista-do-pino>
+    <div className="folha-cab">
+      <div className="titulo">Neste pino: {ps.length} entregas</div>
+      <button className="quadrado" aria-label="Fechar" onClick={A.voltar}><Icone nome="x" /></button>
+    </div>
+    {grupos.length > 1 && <div className="abas-paradas" role="tablist" data-abas>
+      <button role="tab" aria-selected={aba == null} data-aba="todas" onClick={() => setAba(null)}>Todas<span>{abertas.length}</span></button>
+      {grupos.map(g => <button key={g.stop || g.rotulo} role="tab" aria-selected={aba === g.stop} data-aba={g.rotulo} onClick={() => setAba(g.stop)}>{g.rotulo}<span>{g.faltam}</span></button>)}
+    </div>}
+    {daAba
+      ? <>
+        <div className="achado">{enderecos.length > 1 ? `${enderecos.length} endereços` : comum}</div>
+        {entregarGrupo(daAba, `Entreguei as ${daAba.faltam} da ${daAba.rotulo}`)}
+        {daAba.ps.map(linha)}
+      </>
+      : <EntregasDoPonto ps={ps} listaAberta />}
+  </div>;
+}
+
 function CartaoPino({ids}: {ids: string[]}) {
   const ps = ids.map(loja.parada).filter((p): p is Parada => !!p);
   if (!ps.length) return null;
+  if (ps.length >= LISTA_A_PARTIR) return <ListaDoPino ps={ps} />;
   return <div className="folha" data-folha="pino">
     <div className="folha-cab">
       <div className="titulo">{ps.length > 1 ? `Neste pino: ${ps.length} entregas` : 'Neste pino'}</div>
