@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A faixa presa numa curva de longe (01/12, print do dono: "6,2 km, vire à direita" com a porta a 20 m): branch `faixa-presa`
+## A faixa presa numa curva de longe (01/12, print do dono: "6,2 km, vire à direita" com a porta a 20 m): publicado em 01/12 (#82)
 
 - Medido: dali até a porta (condomínio na Av. Etelvino Alves de Lima) o serviço de ruas dá caminhos de 0 a 75 m.
   O de 6,2 km foi pedido de longe. A curva só contava como feita com o GPS a 25 m dela. Causa provável: tela
@@ -164,7 +164,26 @@ Fora da lista:
 - Testado: 5 de unidade (sem cada regra, a dela quebra) e 1 e2e (sem passar a linha à faixa, quebra).
 - Não sei: se o "Faça o retorno, 180 m" da outra foto (Rua do Cemitério, 06:06) era o mesmo caso ou um retorno
   de verdade; a foto não mostra onde ele estava.
-- Aberto, nas duas fotos: os balões ("P15", "P1 ×2", "×7") se encavalam quando os pinos ficam juntos.
+- Os balões encavalados das duas fotos: na seção seguinte.
+
+## Balões que se tocam (01/12, dono: "o ideal é conseguir clicar em balões que estejam perto, igual esses, porque do jeito que estava não dava, e de uma forma agradável"): branch `baloes-tocaveis`
+
+- Medido antes (rota de 80 paradas, zoom 15 a 19): o toque em nenhum balão abria o pino dele, porque o balão
+  do Leaflet não se toca e o dedo caía no mapa ou no pino de baixo. Nos zooms 15 e 16, 95% dos balões batiam
+  em outro balão ou pino.
+- Feito:
+  - o balão é parte do pino, e o toque nele abre o pino. Com o mapa girado, fica em pé junto;
+  - tem uma setinha para o pino dono;
+  - só aparece o balão que não cobre outro balão nem outro pino (`baloesQueCabem`). A preferência é da
+    próxima, depois da ordem da rota. O que não cabe está no cartão do pino.
+- Medido depois: todos os balões abrem o seu pino. Na rota de 80, no zoom 16 aparecem os 80; no 15, de
+  longe, 12 de 21. No condomínio de teste (7 entregas no mesmo ponto, leque), todos aparecem.
+- Testado:
+  - 5 de unidade; sem cada regra, a dela quebra;
+  - 2 e2e: leque do condomínio e vizinhos na rua. Sem o toque, quebra o do leque; sem esconder o que não
+    cabe, quebra o da rua.
+- Não feito: com o mapa girado, a conta de quem cabe é feita com o norte para cima; os balões giram junto e
+  podem encostar.
 
 ## O app aprendendo com os desvios (30/11, dono: "temos que ensinar com o que estamos rodando, já que estou fazendo tudo para evitar que abram outros mapas"): publicado em 30/11 (#80); 036 rodada pelo dono em 30/11 (conferido: tabela e as duas funções respondem)
 

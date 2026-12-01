@@ -284,10 +284,15 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 /* o mapa girado (Mapa.tsx, aplicarGiro): a animação é quadro a quadro, no código; os pinos de volta em pé, e o
    balão da parada desenhado dentro do pino, em pé com ele, no lugar do balão do Leaflet */
 .em-pe{position:relative;width:30px;height:30px}
-.balao-em-pe{display:none}
+/* O balão da parada da Shopee, parte do pino (Mapa.tsx, icone; logica/pinos.ts, baloesQueCabem): o toque nele
+   abre o pino, e com o mapa girado fica em pé junto. A base fica 6 px acima da cabeça do pino; no leque, o
+   lugar vem no style. A altura (17 px) e a largura por letra entram na conta de quais cabem. */
+.em-pe .balao{position:absolute;left:15px;top:-6px;transform:translate(-50%,-100%);height:17px;box-sizing:border-box;background:#111827;color:#fff;border-radius:6px;padding:0 5px;font:700 11px/17px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+/* a setinha para baixo diz de qual pino é o balão: num mapa cheio, ele ficava entre a cabeça do dele e a
+   ponta do de cima. No leque o balão vai de lado, e a setinha apontaria para o nada. */
+.em-pe .balao::after{content:'';position:absolute;left:50%;bottom:-4px;margin-left:-4px;border:4px solid transparent;border-bottom:0;border-top-color:#111827}
+.em-pe .balao.de-lado::after{display:none}
 #map.girando .em-pe{transform:rotate(var(--desgiro));transform-origin:50% 100%}
-#map.girando .leaflet-tooltip.balao{display:none}
-#map.girando .balao-em-pe{display:block;position:absolute;left:50%;bottom:100%;transform:translate(-50%,-8px);background:#111827;color:#fff;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
 /* o + e o − e o crédito, fora do elemento que gira */
 /* .leaflet-container dá a fonte e o tamanho do + e −, mas também um fundo cinza: o CSS do Leaflet chega depois.
    Sem z-index: com ele, o + e o − e o crédito desciam para baixo da borda do cartão */
@@ -308,8 +313,6 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 /* comercial (07/11): quadrado em vez da gota, com a cor da área e as bordas de sempre */
 .pino.comercial{border-radius:4px;transform:none}
 .pino.comercial span{transform:none}
-.leaflet-tooltip.balao{background:#111827;color:#fff;border:0;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;box-shadow:none}
-.leaflet-tooltip.balao::before{border-top-color:#111827}
 /* "você está aqui": bolinha com anel branco, e a seta do rumo só quando ele está andando */
 .eu{width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 1px rgba(37,99,235,.6),0 1px 4px rgba(0,0,0,.4);position:relative;margin:2px}
 .eu i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 -6px;border:6px solid transparent;border-bottom-color:#2563eb;transform-origin:50% 50%}

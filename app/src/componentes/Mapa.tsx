@@ -6,7 +6,7 @@ import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
 import {aPartirDeMim, destinoDaVez} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
-import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, emLeque, empilhar, inclinacao} from '../logica/pinos';
+import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, BALAO_ACIMA, baloesQueCabem, emLeque, empilhar, inclinacao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
@@ -35,18 +35,16 @@ function icone(texto: string, cor: string, apagado = false, borda = '', ids = ''
   // em pé: com o mapa girado, o pino gira de volta em volta da ponta (giro.ts)
   return L.divIcon({
     className: '', iconSize: [30, 30], iconAnchor: [15, 30],
-    // `balao` já vem escapado: o número da parada, desenhado no pino só com o mapa girado (o balão do
-    // Leaflet giraria torto). Dono, 28/11: "tem que deixar a parada mostrando no pino".
-    html: `<div class="em-pe">${balao ? `<span class="balao-em-pe">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
+    // `balao` já vem escapado: o número da parada da Shopee, parte do pino (logica/pinos.ts, baloesQueCabem):
+    // o toque nele abre o pino, e com o mapa girado ele fica em pé junto. No leque, na cabeça do pino.
+    html: `<div class="em-pe">${balao ? `<span class="balao${giro ? ` de-lado" style="${ondeOBalao(giro)}` : ''}">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
   });
 }
 
-const BALAO = {permanent: true as const, direction: 'top' as const, offset: [0, -28] as [number, number], className: 'balao'};
-// no pino inclinado, o balão vai junto para a cabeça dele
-function balaoDo(giro: number) {
-  if (!giro) return BALAO;
-  const a = giro * Math.PI / 180, d = -BALAO.offset[1];
-  return {...BALAO, offset: [Math.round(d * Math.sin(a)), Math.round(-d * Math.cos(a))] as [number, number]};
+// no pino inclinado, o balão vai junto para a cabeça dele: a base do balão, a partir da ponta (15, 30)
+function ondeOBalao(giro: number) {
+  const a = giro * Math.PI / 180;
+  return `left:${Math.round(15 + BALAO_ACIMA * Math.sin(a))}px;top:${Math.round(30 - BALAO_ACIMA * Math.cos(a))}px`;
 }
 // os nomes das ruas ficam em -1000; as que faltam, em 0
 const POR_BAIXO = -500;
@@ -187,8 +185,6 @@ interface NoMapa {
   sig: string;
   lat: number;
   lng: number;
-  balao: string;
-  giro: number;
 }
 
 export default function Mapa() {
@@ -464,6 +460,15 @@ export default function Mapa() {
     const noMaximo = z >= m.getMaxZoom();
     const empilhadas = emLeque(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo, q => q.id === alvo?.id));
     const pilhas = noMaximo ? abrirAsQueSeCobrem(empilhadas) : abrirEmVoltaDaProxima(empilhadas, q => q.id === alvo?.id);
+    const chaveDe = (g: {ps: {id: string}[]}) => g.ps.map(x => x.id).join('+');
+    const cabem = baloesQueCabem(pilhas.map(g => {
+      const p = g.ps[0], pt = m.project([p.lat!, p.lng!], z);
+      const pendentes = g.ps.filter(x => !x.entregue);
+      return {chave: chaveDe(g), x: pt.x + (g.dx ?? 0), y: pt.y + (g.dy ?? 0), giro: inclinacao(g),
+        balao: ((pendentes.some(x => x.reclamacoes?.length) ? '! ' : '') + etiquetaDaParada(pendentes)).trim(),
+        vez: g.ps.some(x => x.id === alvo?.id) ? -1 : Math.min(...g.ps.map(x => ondeNaRota(x.id) ?? 1e6)),
+        apagado: g.ps.every(x => x.entregue || x.adiada)};
+    }));
     const desenho = [
       pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, p.stop, p.adicional, p.unidades, rotuloDe(p),
         (p.reclamacoes || []).map(r => r.motivo).join('+'), ehComercial(p)].join(',')).join(';')).join('/'),
@@ -478,6 +483,8 @@ export default function Mapa() {
       pilhas.some(g => g.dx != null) ? 'leque' + z : '',
       // o pino destacado muda sem entrega nenhuma com o "Ir até aqui"
       'alvo' + (alvo?.id ?? ''),
+      // o zoom aproxima ou afasta os pinos, e um balão passa a caber ou deixa de caber
+      'baloes' + [...cabem].join(','),
     ].join('#');
 
     if (desenho !== desenhado.current) {
@@ -485,7 +492,7 @@ export default function Mapa() {
       const vivos = new Set(pilhas.map(g => g.ps.map(p => p.id).join('+')));
       for (const [chave, v] of Object.entries(pinos.current)) {
         if (vivos.has(chave)) continue;
-        v.mk.unbindTooltip().remove();
+        v.mk.remove();
         delete pinos.current[chave];
       }
       // A próxima parada é a que ele mais olha e a que menos saltava: num mapa com quarenta
@@ -525,7 +532,7 @@ export default function Mapa() {
         const pendentes = g.ps.filter(x => !x.entregue);
         // O Leaflet põe o texto do balão como HTML. O número da parada só entra com dígitos
         // (numeroDaParada), mas essa trava mora longe daqui: escapar aqui não depende dela.
-        const balao = esc(((xarope ? '! ' : '') + etiquetaDaParada(pendentes)).trim());
+        const balao = cabem.has(chave) ? esc(((xarope ? '! ' : '') + etiquetaDaParada(pendentes)).trim()) : '';
         const sig = [onde.lat, onde.lng, rotulo, cor, apagado, borda, balao, giro].join('|');
         const antes = pinos.current[chave];
         if (antes && antes.sig === sig) continue;
@@ -545,9 +552,8 @@ export default function Mapa() {
             if (loja.ui.folha === 'circular') return;
             (loja.ui.pino ? trocar : abrir)({pino: chave.split('+'), folha: 'proxima'});
           });
-          if (balao) mk.bindTooltip(balao, balaoDo(giro));
           mk.addTo(camadaP);
-          pinos.current[chave] = {mk, sig, lat: onde.lat, lng: onde.lng, balao, giro};
+          pinos.current[chave] = {mk, sig, lat: onde.lat, lng: onde.lng};
           continue;
         }
         if (antes.lat !== onde.lat || antes.lng !== onde.lng) {
@@ -558,13 +564,6 @@ export default function Mapa() {
         antes.mk.setIcon(icone(rotulo, cor, apagado, borda, chave, giro, balao));
         // a mesma pilha pode virar entregue (uma parada só) ou voltar, com o desfazer
         antes.mk.setZIndexOffset(camada);
-        // o zoom abre e fecha o leque: o balão muda de lugar com a inclinação
-        if (antes.balao !== balao || antes.giro !== giro) {
-          antes.mk.unbindTooltip();
-          if (balao) antes.mk.bindTooltip(balao, balaoDo(giro));
-          antes.balao = balao;
-          antes.giro = giro;
-        }
         antes.sig = sig;
       }
 

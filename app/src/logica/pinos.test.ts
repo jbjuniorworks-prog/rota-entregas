@@ -1,4 +1,4 @@
-import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, avisoDeAproximar, emLeque, empilhar, inclinacao, pinosDoDia, SE_COBREM} from './pinos';
+import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, avisoDeAproximar, baloesQueCabem, caixaDoBalao, emLeque, empilhar, inclinacao, pinosDoDia, SE_COBREM, type PinoNaTela} from './pinos';
 import type {Parada, Ponto} from './tipos';
 
 const GRAU = 111320;
@@ -296,5 +296,38 @@ describe('o aviso de aproximar o mapa no cartão do pino', () => {
   it('de longe, a pilha pode juntar entregas a quilômetros, e a distância sai em km', () => {
     const ps = [travessa('a', 0), travessa('b', 1240)];
     expect(avisoDeAproximar(ps)).toContain('a 1,2 km uma da outra');
+  });
+});
+
+// Fotos do dono de 01/12: "P15" em cima de "P15", "×7" em cima de "P1 ×2"; "o ideal é conseguir clicar em
+// balões que estejam perto, de uma forma agradável". Só aparece o balão que não cobre outro nem um pino.
+describe('os balões que cabem', () => {
+  const pino = (chave: string, x: number, y: number, vez: number, balao = 'P15 ×3', giro = 0, apagado = false): PinoNaTela =>
+    ({chave, x, y, giro, balao, vez, apagado});
+
+  test('longe um do outro: os dois', () => {
+    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 250, 300, 1)])].sort()).toEqual(['a', 'b']);
+  });
+
+  test('lado a lado, os balões se cobririam: fica o da vez, e a próxima passa na frente da ordem', () => {
+    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, 1)])]).toEqual(['a']);
+    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, -1)])]).toEqual(['b']);
+  });
+
+  test('o balão que cairia em cima de outro pino não aparece, mesmo o da próxima: tomaria o toque dele', () => {
+    // b fica 45 px abaixo de a: o balão de b sobe até a ponta de a
+    const r = baloesQueCabem([pino('a', 100, 300, 0), pino('b', 100, 345, -1)]);
+    expect([...r]).toEqual(['a']);
+  });
+
+  test('pino entregue não esconde balão de ninguém', () => {
+    expect([...baloesQueCabem([pino('a', 100, 300, 0, '', 0, true), pino('b', 100, 345, 1)])]).toEqual(['b']);
+  });
+
+  test('no leque, o balão vai para a cabeça do pino inclinado', () => {
+    const c = caixaDoBalao(pino('a', 100, 300, 0, 'P1', 90));
+    // inclinado para a direita: o balão à direita da ponta, na altura dela
+    expect(c.l).toBeGreaterThan(100);
+    expect(c.b).toBeCloseTo(300, 0);
   });
 });
