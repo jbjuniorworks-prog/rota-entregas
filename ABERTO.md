@@ -166,6 +166,23 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
+## A lista no cartão do pino (01/12, Luan: "uns quarenta pacotes num pino só, tem que botar uma barra de rolagem"; "quinze da parada 1 e trinta da parada 2"): branch `lista-do-pino`
+
+- Visto antes no app: num pino de 40, a lista ficava fechada num "As 40 entregas deste endereço", abaixo dos
+  botões, num cartão de meia tela, e as linhas não diziam a parada da Shopee. No teste, a lista rolou com o
+  dedo; o "não rola" do celular dele não se repetiu (causa não identificada).
+- Mostrado antes na página de 01/12 (quatro jeitos e um teste de tocar). O dono e o Luan escolheram a lista com
+  a barra das paradas ("menu bar").
+- Feito, com 4 ou mais entregas no pino (`logica/listaDoPino.ts`, `ListaDoPino`):
+  - o cartão com 80% da tela;
+  - a barra Todas, P1, P2..., presa no alto, com quantas faltam;
+  - em Todas, o cartão de sempre com a lista aberta e a parada em cada linha;
+  - numa parada, só as dela e "Entreguei as N da P1" (pergunta antes, como o Entreguei de sempre);
+  - o ✓ de cada linha dá baixa e desfaz.
+- Testado: 3 de unidade e 3 e2e. Sem o cartão alto, sem a aba filtrar ou sem o desfazer, o e2e daquela parte
+  quebra.
+- Não visto num celular de verdade.
+
 ## A avenida dos três nomes (01/12, Luan: "a Etelvino Alves de Lima, a Quirino, a João Goulart, são quatro diferentes"): branch `mesma-avenida`
 
 - Medido no banco, só leitura:
