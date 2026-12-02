@@ -166,6 +166,25 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
+## Todas as planilhas, sozinhas e juntas (02/12, dono: "testa com todas as planilhas que temos"; "testa várias planilhas juntas"): branch `balao-nas-diagonais`
+
+- Rodado no computador, com as planilhas reais da pasta Planilhas do dono (fora do git): as 99 sozinhas e as do
+  mesmo dia juntas (32 dias, de 2 a 4 planilhas). São 131 rodadas e 12.075 entregas.
+- Cada rodada carrega, monta, olha os pinos de um quinto das paradas no zoom 17 e 19, e abre até 6 cartões de pino
+  com várias entregas.
+- Resultado, com #91 no ar:
+  - 0 planilhas que não carregaram;
+  - 0 erros de JavaScript;
+  - 0 pinos em leque;
+  - 0 toques em outro pino;
+  - 0 balões por cima de balão;
+  - 748 cartões abertos certos;
+  - pino sem a parada à vista: 0 no zoom 19, e 70 de 5.498 no zoom 17, em lugar cheio.
+- Feito: o balão tenta também as quatro diagonais (em cima e embaixo, deslocado para um lado, com a setinha a 8 px
+  do meio do pino) antes de sumir.
+- Medido de novo: no zoom 17, de 70 para 31 de 5.499. O resto continua em zero.
+- Testado: 1 de unidade e 1 e2e (a diagonal, e onde o balão fica na tela). Os dois quebram sem as diagonais.
+
 ## Rua D que o mapa chama de Rua E (02/12, vídeo do João, Areia Branca, CEP 49007-298): nada construído
 
 - No vídeo: entrega da P9 (Rua D, 100) feita e porta marcada (confirmada, 4 entregas). O mapa escreve "Rua E" na
@@ -178,7 +197,7 @@ Fora da lista:
   renomear aquela rua para "Rua D", com a foto da placa como fonte. É edição pública, numa conta do dono, e ele
   decide.
 
-## Sem leque: os pinos que se cobrem viram um, e o toque abre a lista (02/12, dono, com a foto do condomínio em arco: "não queremos mais desse tipo; sempre que for aparecer assim, melhor a lista; temos que achar o melhor caminho visual e clicável"): branch `pinos-juntos-lista`
+## Sem leque: os pinos que se cobrem viram um, e o toque abre a lista (02/12, dono, com a foto do condomínio em arco: "não queremos mais desse tipo; sempre que for aparecer assim, melhor a lista; temos que achar o melhor caminho visual e clicável"): publicado em 02/12 (#91)
 
 - Feito:
   - `juntarAsQueSeCobrem` no lugar do leque (`emLeque`, `abrirAsQueSeCobrem`, `abrirEmVoltaDaProxima`, que saíram):
