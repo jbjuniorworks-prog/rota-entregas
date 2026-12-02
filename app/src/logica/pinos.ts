@@ -198,27 +198,44 @@ function direcao(giro: number) {
   const a = giro * Math.PI / 180;
   return {sx: Math.sin(a), sy: -Math.cos(a)};
 }
-export function caixaDoBalao(p: PinoNaTela): Caixa {
-  const {sx, sy} = direcao(p.giro), w = larguraDoBalao(p.balao);
-  const bx = p.x + BALAO_ACIMA * sx, by = p.y + BALAO_ACIMA * sy;
-  return {l: bx - w / 2, r: bx + w / 2, t: by - BALAO_ALTO, b: by};
+// Onde o balão fica: em cima do pino; se ali ele cobre outro, ao lado ou embaixo (Pedro, 02/12, em vídeo: o pino
+// "8+1" da P3+29 nunca mostrava o balão, em zoom nenhum, a 37 px do pino da próxima: em cima, o "P3+29 ×9"
+// batia nela, e sumia com espaço vazio do outro lado). No leque, o balão vai na cabeça do pino inclinado.
+export type LadoDoBalao = 'cima' | 'direita' | 'esquerda' | 'baixo';
+const LADOS: LadoDoBalao[] = ['cima', 'direita', 'esquerda', 'baixo'];
+// do lado do pino: a distância da ponta até o balão, na horizontal, e a altura do meio da cabeça
+export const BALAO_AO_LADO = 19;
+export const BALAO_ABAIXO = 4;
+export function caixaDoBalao(p: PinoNaTela, lado: LadoDoBalao = 'cima'): Caixa {
+  const w = larguraDoBalao(p.balao), meio = p.y - PINO / 2;
+  if (p.giro || lado === 'cima') {
+    const {sx, sy} = direcao(p.giro);
+    const bx = p.x + BALAO_ACIMA * sx, by = p.y + BALAO_ACIMA * sy;
+    return {l: bx - w / 2, r: bx + w / 2, t: by - BALAO_ALTO, b: by};
+  }
+  if (lado === 'direita') return {l: p.x + BALAO_AO_LADO, r: p.x + BALAO_AO_LADO + w, t: meio - BALAO_ALTO / 2, b: meio + BALAO_ALTO / 2};
+  if (lado === 'esquerda') return {l: p.x - BALAO_AO_LADO - w, r: p.x - BALAO_AO_LADO, t: meio - BALAO_ALTO / 2, b: meio + BALAO_ALTO / 2};
+  return {l: p.x - w / 2, r: p.x + w / 2, t: p.y + BALAO_ABAIXO, b: p.y + BALAO_ABAIXO + BALAO_ALTO};
 }
 function caixaDoPino(p: PinoNaTela): Caixa {
   const {sx, sy} = direcao(p.giro), cx = p.x + PINO / 2 * sx, cy = p.y + PINO / 2 * sy;
   return {l: cx - PINO / 2, r: cx + PINO / 2, t: cy - PINO / 2, b: cy + PINO / 2};
 }
 
-// As chaves dos pinos que mostram o balão.
-export function baloesQueCabem(pinos: PinoNaTela[]): Set<string> {
+// Os pinos que mostram o balão, e de que lado dele.
+export function baloesQueCabem(pinos: PinoNaTela[]): Map<string, LadoDoBalao> {
   const vivos = pinos.filter(p => !p.apagado);
   const obstaculos = vivos.map(p => ({chave: p.chave, c: caixaDoPino(p)}));
   const postos: Caixa[] = [];
-  const cabem = new Set<string>();
+  const cabem = new Map<string, LadoDoBalao>();
   for (const p of [...vivos].filter(p => p.balao).sort((a, b) => a.vez - b.vez)) {
-    const c = caixaDoBalao(p);
-    if (postos.some(o => cortam(c, o)) || obstaculos.some(o => o.chave !== p.chave && cortam(c, o.c))) continue;
-    postos.push(c);
-    cabem.add(p.chave);
+    for (const lado of p.giro ? ['cima' as const] : LADOS) {
+      const c = caixaDoBalao(p, lado);
+      if (postos.some(o => cortam(c, o)) || obstaculos.some(o => o.chave !== p.chave && cortam(c, o.c))) continue;
+      postos.push(c);
+      cabem.set(p.chave, lado);
+      break;
+    }
   }
   return cabem;
 }

@@ -93,3 +93,32 @@ test('pinos vizinhos na rua: os balões não se cobrem, e o toque cai sempre no 
   // e o da próxima, ou o primeiro da rua, continua escrito
   await expect(page.locator('.em-pe .balao', {hasText: 'P15'}).first()).toBeVisible();
 });
+
+// Pedro, 02/12, em vídeo: o pino "8+1" (P3+29 ×9), a 37 px do pino da próxima, nunca mostrava o balão: em cima ele
+// batia na próxima, e sumia com espaço vazio do outro lado. Agora vai para o lado livre, e o toque nele abre o pino.
+test('o balão largo ao lado da próxima vai para o lado livre, e o toque nele abre o pino dele', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await montar(page);
+  const [proxima, vizinha] = await page.evaluate(([la, ln]) => {
+    const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+    const [a, b] = s.rota.areas[0].ordem.map((id: string) => s.paradas.find((p: any) => p.id === id));
+    Object.assign(a, {lat: la, lng: ln, stop: '3', unidades: 2});
+    // 43 m a oeste: uns 37 px no zoom 17
+    Object.assign(b, {lat: la, lng: ln - 0.000395, stop: '29', unidades: 9, adicional: true});
+    localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+    return [a.id, b.id];
+  }, AQUI);
+  await page.reload();
+  await abrir(page);
+  await verNoMapa(page, AQUI[0], AQUI[1] - 0.0002, 17);
+  const marcador = page.locator('.leaflet-marker-icon').filter({has: page.locator(`.pino[data-ids="${vizinha}"]`)});
+  const balao = marcador.locator('.balao');
+  await expect(balao).toBeVisible();
+  // a caixa do pino (30 px; a gota girada passa um pouco dela)
+  const [b, p] = [(await balao.boundingBox())!, (await marcador.boundingBox())!];
+  expect(b.x + b.width, 'à esquerda do pino, longe da próxima').toBeLessThanOrEqual(p.x);
+  await balao.click();
+  await expect(page.locator('[data-folha="pino"]')).toContainText('P29');
+  expect(proxima).not.toBe(vizinha);
+});
