@@ -6,7 +6,7 @@ import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
 import {aPartirDeMim, destinoDaVez} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
-import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, BALAO_ACIMA, baloesQueCabem, emLeque, empilhar, inclinacao, type LadoDoBalao} from '../logica/pinos';
+import {BALAO_ACIMA, baloesQueCabem, empilhar, juntarAsQueSeCobrem, type LadoDoBalao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
@@ -198,7 +198,6 @@ export default function Mapa() {
   const camadaLacos = useRef<L.LayerGroup | null>(null);
   const camadaNomes = useRef<L.LayerGroup | null>(null);
   const camadaTracos = useRef<L.LayerGroup | null>(null);
-  const camadaLeque = useRef<L.LayerGroup | null>(null);
   const nomesFeitos = useRef<NomeNoMapa[] | null>(null);
   const lacosFeitos = useRef<Grupo[] | null>(null);
   const pinos = useRef<Record<string, NoMapa>>({});
@@ -266,7 +265,6 @@ export default function Mapa() {
     camadaTracos.current = L.layerGroup().addTo(m);
     camadaLinha.current = L.layerGroup().addTo(m);
     camadaFundo.current = L.layerGroup().addTo(m);
-    camadaLeque.current = L.layerGroup().addTo(m);
     camadaPinos.current = L.layerGroup().addTo(m);
     camadaLacos.current = L.layerGroup().addTo(m);
     camadaNomes.current = L.layerGroup().addTo(m);
@@ -458,13 +456,13 @@ export default function Mapa() {
     const z = m.getZoom();
     // no zoom máximo, casa diferente não divide pino (logica/pinos.ts)
     const noMaximo = z >= m.getMaxZoom();
-    const empilhadas = emLeque(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo, q => q.id === alvo?.id));
-    const pilhas = noMaximo ? abrirAsQueSeCobrem(empilhadas) : abrirEmVoltaDaProxima(empilhadas, q => q.id === alvo?.id);
+    // os que se cobrem, um pino só: o toque abre a lista (logica/pinos.ts, juntarAsQueSeCobrem)
+    const pilhas = juntarAsQueSeCobrem(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo, q => q.id === alvo?.id));
     const chaveDe = (g: {ps: {id: string}[]}) => g.ps.map(x => x.id).join('+');
     const cabem = baloesQueCabem(pilhas.map(g => {
       const p = g.ps[0], pt = m.project([p.lat!, p.lng!], z);
       const pendentes = g.ps.filter(x => !x.entregue);
-      return {chave: chaveDe(g), x: pt.x + (g.dx ?? 0), y: pt.y + (g.dy ?? 0), giro: inclinacao(g),
+      return {chave: chaveDe(g), x: pt.x, y: pt.y, giro: 0,
         balao: ((pendentes.some(x => x.reclamacoes?.length) ? '! ' : '') + etiquetaDaParada(pendentes)).trim(),
         vez: g.ps.some(x => x.id === alvo?.id) ? -1 : Math.min(...g.ps.map(x => ondeNaRota(x.id) ?? 1e6)),
         apagado: g.ps.every(x => x.entregue || x.adiada)};
@@ -479,8 +477,6 @@ export default function Mapa() {
       marcasAdmin ? 'admin' + marcasAdmin.vez : '',
       escolhendo ? 'escolhidas' + escolhidas.join(',') : '',
       circulando ? 'grupos' + grupos.map(g => g.ids.join(',')).join('|') : '',
-      // o leque é em pixels: muda de lugar no mapa a cada zoom
-      pilhas.some(g => g.dx != null) ? 'leque' + z : '',
       // o pino destacado muda sem entrega nenhuma com o "Ir até aqui"
       'alvo' + (alvo?.id ?? ''),
       // o zoom aproxima ou afasta os pinos, e um balão passa a caber ou deixa de caber
@@ -498,19 +494,10 @@ export default function Mapa() {
       // A próxima parada é a que ele mais olha e a que menos saltava: num mapa com quarenta
       // pinos iguais, achar qual é exigia ler os números um por um.
       const proxima = alvo?.id;
-      const leque = camadaLeque.current!;
-      leque.clearLayers();
       for (const g of pilhas) {
         const p = g.ps[0];
-        // no leque o pino é desenhado ao lado do ponto, inclinado para ele, e um traço mostra onde ela
-        // está de verdade. O traço tem borda branca para o V se ver sobre qualquer fundo do mapa.
-        const onde = g.dx == null ? {lat: p.lat!, lng: p.lng!} : m.unproject(m.project([p.lat!, p.lng!], z).add([g.dx, g.dy!]), z);
-        if (g.dx != null) {
-          const traco: L.LatLngExpression[] = [[p.lat!, p.lng!], [onde.lat, onde.lng]];
-          L.polyline(traco, {color: '#ffffff', weight: 6, opacity: .9, interactive: false}).addTo(leque);
-          L.polyline(traco, {color: '#374151', weight: 3, opacity: .95, interactive: false}).addTo(leque);
-        }
-        const giro = inclinacao(g);
+        const onde = {lat: p.lat!, lng: p.lng!};
+        const giro = 0;
         const chave = g.ps.map(x => x.id).join('+');
         // escolhido para o Maps: a letra que ele vai ter lá, num pino escuro
         const letra = escolhendo ? letraDoPino(escolhidas, g.ps.map(x => x.id)) : '';

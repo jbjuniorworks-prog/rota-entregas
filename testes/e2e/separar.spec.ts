@@ -135,7 +135,8 @@ test.describe('separar os pacotes de uma parada', () => {
     await expect(pino.getByRole('button', {name: 'Arrumar o pino'})).toBeVisible();
   });
 
-  test('as separadas no mesmo ponto abrem em leque no mapa, cada uma com o seu pino', async ({page}) => {
+  // Era o leque até 02/12 (dono: "não queremos mais desse tipo; sempre que for aparecer assim, melhor a lista").
+  test('as separadas no mesmo ponto ficam num pino, e a lista abre a de cada uma', async ({page}) => {
     page.on('dialog', d => d.accept());
     await abrir(page);
     await carregar(page, ROTA_E);
@@ -144,23 +145,15 @@ test.describe('separar os pacotes de uma parada', () => {
     await page.locator('[data-folha="proxima"]').getByRole('button', {name: 'Separar os 4 pacotes'}).click();
     const separadas = (await paradas(page)).filter(p => p.separada);
     expect(separadas).toHaveLength(4);
-    // o leque é só desenho: a posição gravada de cada uma é a de antes
+    // a posição gravada de cada uma é a de antes
     for (const p of separadas) expect([p.lat, p.lng]).toEqual([antes.lat, antes.lng]);
-    const ids = separadas.map(p => p.id);
-    const centros: {x: number; y: number}[] = [];
-    for (const id of ids) {
-      const caixa = await page.locator(`.pino[data-ids="${id}"]`).boundingBox();
-      expect(caixa).not.toBeNull();
-      centros.push({x: caixa!.x + caixa!.width / 2, y: caixa!.y + caixa!.height / 2});
-    }
-    for (let i = 0; i < centros.length; i++) for (let j = i + 1; j < centros.length; j++) {
-      expect(Math.hypot(centros[i].x - centros[j].x, centros[i].y - centros[j].y)).toBeGreaterThan(20);
-    }
-    // o pino de uma abre o cartão só dela
+    const pino = page.locator('.pino' + separadas.map(p => `[data-ids*="${p.id}"]`).join(''));
+    await expect(pino).toHaveCount(1);
     await page.getByRole('button', {name: 'Minimizar'}).click();
-    const doCondominio = separadas.find(p => p.texto.includes('condomínio'))!;
-    await page.locator(`.pino[data-ids="${doCondominio.id}"]`).click();
+    await pino.click();
     const cartao = page.locator('[data-folha="pino"]');
+    // na lista, o nome de uma abre o cartão só dela, com o Arrumar
+    await cartao.locator('[data-acao="ver-uma"]', {hasText: 'condomínio'}).click();
     await expect(cartao.locator('.titulo')).toHaveText('Neste pino');
     await expect(cartao).toContainText('Por trás do condomínio Portal Teste');
     await expect(cartao.getByRole('button', {name: 'Arrumar o pino'})).toBeVisible();
