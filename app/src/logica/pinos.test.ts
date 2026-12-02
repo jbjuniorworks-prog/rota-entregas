@@ -305,23 +305,32 @@ describe('os balões que cabem', () => {
   const pino = (chave: string, x: number, y: number, vez: number, balao = 'P15 ×3', giro = 0, apagado = false): PinoNaTela =>
     ({chave, x, y, giro, balao, vez, apagado});
 
-  test('longe um do outro: os dois', () => {
-    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 250, 300, 1)])].sort()).toEqual(['a', 'b']);
+  const lados = (m: Map<string, string>) => Object.fromEntries([...m].sort());
+
+  test('longe um do outro: os dois, em cima', () => {
+    expect(lados(baloesQueCabem([pino('a', 100, 300, 0), pino('b', 250, 300, 1)]))).toEqual({a: 'cima', b: 'cima'});
   });
 
-  test('lado a lado, os balões se cobririam: fica o da vez, e a próxima passa na frente da ordem', () => {
-    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, 1)])]).toEqual(['a']);
-    expect([...baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, -1)])]).toEqual(['b']);
+  test('lado a lado: o da vez fica em cima, e o outro vai para o lado livre', () => {
+    expect(lados(baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, 1)]))).toEqual({a: 'cima', b: 'direita'});
+    // a próxima passa na frente da ordem
+    expect(lados(baloesQueCabem([pino('a', 100, 300, 0), pino('b', 135, 300, -1)]))).toEqual({a: 'esquerda', b: 'cima'});
   });
 
-  test('o balão que cairia em cima de outro pino não aparece, mesmo o da próxima: tomaria o toque dele', () => {
-    // b fica 45 px abaixo de a: o balão de b sobe até a ponta de a
-    const r = baloesQueCabem([pino('a', 100, 300, 0), pino('b', 100, 345, -1)]);
-    expect([...r]).toEqual(['a']);
+  // Pedro, 02/12, em vídeo: o "8+1" (P3+29) a 37 px à esquerda do pino da próxima nunca mostrava o balão.
+  test('o balão largo que bateria na próxima vai para o lado vazio, e não some', () => {
+    const r = baloesQueCabem([pino('proxima', 462, 262, -1, 'P3 ×2'), pino('oito', 425, 270, 3, 'P3+29 ×9')]);
+    expect(lados(r)).toEqual({oito: 'esquerda', proxima: 'cima'});
+  });
+
+  test('cercado de pinos por todos os lados, não aparece: tomaria o toque de um deles', () => {
+    const volta = [pino('c', 100, 255, 1), pino('d', 155, 290, 1), pino('e', 45, 290, 1), pino('f', 100, 340, 1)];
+    const r = baloesQueCabem([pino('meio', 100, 300, 9), ...volta]);
+    expect(r.has('meio')).toBe(false);
   });
 
   test('pino entregue não esconde balão de ninguém', () => {
-    expect([...baloesQueCabem([pino('a', 100, 300, 0, '', 0, true), pino('b', 100, 345, 1)])]).toEqual(['b']);
+    expect(lados(baloesQueCabem([pino('a', 100, 300, 0, '', 0, true), pino('b', 100, 345, 1)]))).toEqual({b: 'cima'});
   });
 
   test('no leque, o balão vai para a cabeça do pino inclinado', () => {

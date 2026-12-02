@@ -6,7 +6,7 @@ import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
 import {aPartirDeMim, destinoDaVez} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
-import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, BALAO_ACIMA, baloesQueCabem, emLeque, empilhar, inclinacao} from '../logica/pinos';
+import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, BALAO_ACIMA, baloesQueCabem, emLeque, empilhar, inclinacao, type LadoDoBalao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
@@ -24,7 +24,7 @@ const feitaNaLinha = (id: string) => { const p = loja.parada(id); return !!(p?.e
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]!));
 
-function icone(texto: string, cor: string, apagado = false, borda = '', ids = '', giro = 0, balao = '') {
+function icone(texto: string, cor: string, apagado = false, borda = '', ids = '', giro = 0, balao = '', lado: LadoDoBalao = 'cima') {
   // Não verificado (dono, 19/10): vazado, com a cor da área na borda e no número, para a cor da
   // área continuar dizendo de que área é. A borda de dúvida, quando há, fica no lugar da dela.
   const vazio = /\bnao-verificado\b/.test(borda);
@@ -37,7 +37,7 @@ function icone(texto: string, cor: string, apagado = false, borda = '', ids = ''
     className: '', iconSize: [30, 30], iconAnchor: [15, 30],
     // `balao` já vem escapado: o número da parada da Shopee, parte do pino (logica/pinos.ts, baloesQueCabem):
     // o toque nele abre o pino, e com o mapa girado ele fica em pé junto. No leque, na cabeça do pino.
-    html: `<div class="em-pe">${balao ? `<span class="balao${giro ? ` de-lado" style="${ondeOBalao(giro)}` : ''}">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
+    html: `<div class="em-pe">${balao ? `<span class="balao${giro ? ` de-lado" style="${ondeOBalao(giro)}` : lado !== 'cima' ? ` a-${lado}` : ''}">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
   });
 }
 
@@ -484,7 +484,7 @@ export default function Mapa() {
       // o pino destacado muda sem entrega nenhuma com o "Ir até aqui"
       'alvo' + (alvo?.id ?? ''),
       // o zoom aproxima ou afasta os pinos, e um balão passa a caber ou deixa de caber
-      'baloes' + [...cabem].join(','),
+      'baloes' + [...cabem].map(([k, l]) => k + ':' + l).join(','),
     ].join('#');
 
     if (desenho !== desenhado.current) {
@@ -533,7 +533,8 @@ export default function Mapa() {
         // O Leaflet põe o texto do balão como HTML. O número da parada só entra com dígitos
         // (numeroDaParada), mas essa trava mora longe daqui: escapar aqui não depende dela.
         const balao = cabem.has(chave) ? esc(((xarope ? '! ' : '') + etiquetaDaParada(pendentes)).trim()) : '';
-        const sig = [onde.lat, onde.lng, rotulo, cor, apagado, borda, balao, giro].join('|');
+        const lado = cabem.get(chave) ?? 'cima';
+        const sig = [onde.lat, onde.lng, rotulo, cor, apagado, borda, balao, giro, lado].join('|');
         const antes = pinos.current[chave];
         if (antes && antes.sig === sig) continue;
         // Entregue ou adiada vai por baixo (Luan, 10/11): no mesmo ponto das que faltam, o pino que
@@ -542,7 +543,7 @@ export default function Mapa() {
         // a próxima, que tem o pino só dela, fica por cima das vizinhas que a cobririam
         const camada = apagado ? POR_BAIXO : borda.includes('alvo') ? POR_CIMA : 0;
         if (!antes) {
-          const mk = L.marker([onde.lat, onde.lng], {icon: icone(rotulo, cor, apagado, borda, chave, giro, balao), zIndexOffset: camada});
+          const mk = L.marker([onde.lat, onde.lng], {icon: icone(rotulo, cor, apagado, borda, chave, giro, balao, lado), zIndexOffset: camada});
           // O pino abre o cartão de baixo com as entregas dele, os mesmos botões do cartão da
           // próxima. O balão do Leaflet era pequeno para o dedo e montado em texto, à parte.
           mk.on('click', () => {
@@ -561,7 +562,7 @@ export default function Mapa() {
           antes.lat = onde.lat;
           antes.lng = onde.lng;
         }
-        antes.mk.setIcon(icone(rotulo, cor, apagado, borda, chave, giro, balao));
+        antes.mk.setIcon(icone(rotulo, cor, apagado, borda, chave, giro, balao, lado));
         // a mesma pilha pode virar entregue (uma parada só) ou voltar, com o desfazer
         antes.mk.setZIndexOffset(camada);
         antes.sig = sig;
