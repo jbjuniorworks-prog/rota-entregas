@@ -166,7 +166,7 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## O "4.650" lido como 4, e a mesma rua com outro CEP (02/12, rota do Pedro: "muita coisa ficou errada"): número na branch `numero-com-ponto`; o outro CEP medido e recusado
+## O "4.650" lido como 4, e a mesma rua com outro CEP (02/12, rota do Pedro: "muita coisa ficou errada"): número publicado em 02/12 (#95); o outro CEP medido e recusado
 
 - **O que aconteceu:** 84 pacotes, 55 com porta verificada e 29 sem. Três pinos saíram longe: um número com ponto de
   milhar (266 m), uma rua que veio com outro CEP (1,7 km) e um sem dado para decidir (900 m). Os motoristas marcaram
@@ -175,9 +175,10 @@ Fora da lista:
   pacotes. Agora o ponto de milhar faz parte do número no `decompor`, na letra da porta, na busca pelo CEP
   (`numeroDepoisDaRua`, que tinha o mesmo defeito) e no `chavesDoLugar` das ferramentas.
 - Testado: 2 testes novos e 1 ampliado. Cada um dos quatro lugares foi sabotado, e cada sabotagem quebrou um teste.
-- **Falta o sim do dono:** as portas gravadas no número cortado (`49009109|4`, `49038443|4`, `49004003|8`; correções
-  7441, 7444, 454, 7092 e 7208) ficam sem uso, mas serviriam a um número 4 ou 8 de verdade. As portas certas (4650,
-  4000 e 8750) já existem e estão no mesmo ponto: apagar não perde nada.
+- **Portas dos números cortados, apagadas em 02/12** (dono: "oq estiver errado pode tirar"): correções 7441, 7444,
+  454, 7092 e 7208. Conferido depois: `49009109|4`, `49038443|4` e `49004003|8` ficaram sem porta, e as de 4650, 4000
+  e 8750 continuam no mesmo ponto. As passagens 792 e 10348 ficaram: sozinhas, não dão porta. Cópia das linhas no
+  computador do dono, fora do git.
 - **Mesma rua e número com outro CEP, medido e recusado.** A regra acerta: com os 5 primeiros dígitos do CEP iguais e
   rua de nome próprio, 44 de 44 portas previstas ficaram a até 22 m. Mas só melhoraria 3 pinos em 9 semanas, e pede
   uma consulta nova no banco (migração 037). Aceitar 4 dígitos traz mais casos (129) e um erro de 3,4 km. Refazer a
@@ -185,7 +186,7 @@ Fora da lista:
 - **Portas gravadas a pedido do dono:** Curva do Rio I, 1003 e 67 (7445 e 7446), no ponto da lanchonete citada no
   endereço. Foi dedução pelo nome, sem visita.
 - **Para conferir na rua:** José da Vitória 45, Eulina das Dores 227, Wilson Oliveira 87 e Galdino Marques 158.
-- **Aberto no Admin:** a marcação 7443 (Vicente de Almeida 150, CEP 49000-590) está em disputa.
+- A marcação 7443 (Vicente de Almeida 150, CEP 49000-590) não está mais no banco em 02/12.
 
 ## Todas as planilhas, sozinhas e juntas (02/12, dono: "testa com todas as planilhas que temos"; "testa várias planilhas juntas"): publicado em 02/12 (#92); a ferramenta na branch `planilhas-reais`
 
