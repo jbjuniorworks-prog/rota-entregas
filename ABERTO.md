@@ -166,7 +166,11 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## Todas as planilhas, sozinhas e juntas (02/12, dono: "testa com todas as planilhas que temos"; "testa várias planilhas juntas"): branch `balao-nas-diagonais`
+## Todas as planilhas, sozinhas e juntas (02/12, dono: "testa com todas as planilhas que temos"; "testa várias planilhas juntas"): publicado em 02/12 (#92); a ferramenta na branch `planilhas-reais`
+
+- A conferência virou ferramenta: `PLANILHAS=<pasta> npm run test:real` (`testes/e2e/planilhas-reais.spec.ts`, fora
+  do `npm test`). Cada rodada vai para `test-results/planilhas-reais.jsonl`. No CLAUDE.md: rodar antes de publicar
+  mudança no mapa ou no cartão, e a lista das regras de tela do dono com o teste de cada uma.
 
 - Rodado no computador, com as planilhas reais da pasta Planilhas do dono (fora do git): as 99 sozinhas e as do
   mesmo dia juntas (32 dias, de 2 a 4 planilhas). São 131 rodadas e 12.075 entregas.
