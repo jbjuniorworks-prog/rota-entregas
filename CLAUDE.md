@@ -14,7 +14,27 @@ O repositório é **público**.
 - **Poucos emojis.** Nada de emoji em texto novo do app. Os que já existem ficam até alguém mexer
   naquele texto.
 
+## Regras de tela, ditas pelo dono
+
+Cada mudança no mapa ou no cartão passa por todas, não só pela do assunto do dia. O balão que sumia (#83, 01/12)
+resolvia o toque e quebrava a de 28/11. Cada uma tem o seu teste.
+
+- **A parada da Shopee à vista no pino** (28/11). O balão vai para o lado ou a diagonal livre antes de sumir:
+  `baloes.spec.ts`, `pinos.test.ts`.
+- **Tocar no balão abre o pino dele** (01/12): `baloes.spec.ts`.
+- **Sem leque** (02/12: "melhor a lista"). Pinos que se cobrem são um pino, e o cartão é a lista:
+  `baloes.spec.ts`, `leque.spec.ts`, `lista-do-pino.spec.ts`.
+- **Muitas entregas num pino: a lista com a barra das paradas** (P1, P2) (01/12): `lista-do-pino.spec.ts`.
+- **A próxima com o pino dela** quando a vizinha não a cobre (30/11), e o cartão dela aberto no alto da lista
+  quando cobre (02/12): `proxima-sozinha.spec.ts`, `lista-do-pino.spec.ts`.
+- **Casas a 8 m, um pino cada no zoom máximo** (15/11): `leque.spec.ts`, `pinos.test.ts`.
+
 ## O jeito de trabalhar
+
+- **Antes de publicar mudança no mapa ou no cartão, rode nas planilhas reais** e compare o antes e o depois:
+  `PLANILHAS=<pasta> npm run test:real` (`testes/e2e/planilhas-reais.spec.ts`). Roda cada planilha e as do mesmo dia
+  juntas, e conta pino em leque, pino sem a parada, toque em outro pino, balão sobre balão, cartão que não abre e
+  erro de JavaScript. As planilhas ficam fora do git. Em 02/12: 131 rodadas, 12.075 entregas.
 
 - **Medir antes de construir.** Ideia boa que os dados não sustentam não entra. Já foram medidas
   e **recusadas**: os CEPs do cepaberto, o cartaz de 2005, os polígonos de bairro como arquivo do
