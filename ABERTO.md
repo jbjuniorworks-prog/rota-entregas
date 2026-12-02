@@ -166,7 +166,44 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
-## O balão que nunca aparecia (02/12, vídeo do Pedro: "já estou na parada 29, e o pontinho não mostra a parada 29"): branch `balao-de-lado`
+## Rua D que o mapa chama de Rua E (02/12, vídeo do João, Areia Branca, CEP 49007-298): nada construído
+
+- No vídeo: entrega da P9 (Rua D, 100) feita e porta marcada (confirmada, 4 entregas). O mapa escreve "Rua E" na
+  rua, e a placa na esquina diz "Rua D". Ele deixou comentário no lugar, que os outros veem.
+- Por que o app não corrige sozinho: o `criar_ruas_das_entregas` não cria rua com nome que já existe em outra
+  fonte, e há dezenas de "Rua D" no OSM da cidade (uma por loteamento). Sem a rua, o `nomes-no-mapa` não escreve
+  o nome ali.
+- Para a entrega, já está resolvido: a porta está certa, e o pino da próxima planilha cai nela.
+- O conserto de raiz é no OpenStreetMap, o mapa de onde vêm o desenho, os nomes das curvas da faixa e a busca:
+  renomear aquela rua para "Rua D", com a foto da placa como fonte. É edição pública, numa conta do dono, e ele
+  decide.
+
+## Sem leque: os pinos que se cobrem viram um, e o toque abre a lista (02/12, dono, com a foto do condomínio em arco: "não queremos mais desse tipo; sempre que for aparecer assim, melhor a lista; temos que achar o melhor caminho visual e clicável"): branch `pinos-juntos-lista`
+
+- Feito:
+  - `juntarAsQueSeCobrem` no lugar do leque (`emLeque`, `abrirAsQueSeCobrem`, `abrirEmVoltaDaProxima`, que saíram):
+    as pilhas que se cobrem (menos de 24 px nos dois sentidos, também em cadeia) viram uma, no ponto da primeira
+    pela rota. Entregue não junta.
+  - No zoom máximo, 24 px dão uns 7 m: as casas a 8 m (15/11) continuam com um pino cada.
+  - A próxima com o pino dela (#74) vale entre 24 e 38 px; mais perto que isso, ela e a vizinha viram um pino.
+    Tradeoff consciente com o pedido de 30/11, porque o cartão agora separa os endereços.
+  - O cartão de um pino com 3 endereços ou mais (ou 4 ou mais entregas) é a lista: uma linha por endereço, com o
+    número, a parada da Shopee, o bloco e o apartamento, e o ✓. Tocar no endereço abre o cartão só dele, com o
+    Entreguei aqui e o Arrumar, e o voltar traz a lista.
+  - Se a próxima (ou a do "Ir até aqui") está no pino, o cartão dela vem aberto no alto da lista: é a entrega
+    que ele está fazendo, sem toque a mais.
+  - Dois endereços continuam como cartões, um para cada.
+- Medido antes e depois em 3 planilhas reais (01/12 e 02/12, e uma de 10/11), zoom 16 a 19, só no computador:
+  - pinos em leque: 14 → 0;
+  - pinos sem a parada à vista no zoom máximo: 2 → 0;
+  - toque que cai no pino errado: 0 → 0.
+  - A medição antiga contava como toque errado o balão de pino na beira da tela, que fica fora da tela.
+- Testado:
+  - 5 de unidade, e os e2e do leque, das separadas, do condomínio e do 30/11 reescritos. Sem juntar, 4 quebram;
+  - 2 e2e da lista: uma linha por endereço, que abre o cartão dele; e a próxima aberta no alto. Cada um quebra
+    sem a sua parte.
+
+## O balão que nunca aparecia (02/12, vídeo do Pedro: "já estou na parada 29, e o pontinho não mostra a parada 29"): publicado em 02/12 (#90)
 
 - Visto no vídeo: o pino "8+1" (P3+29 ×9) a uns 37 px do pino da próxima nunca mostrou o balão, em zoom
   nenhum. A regra de #83 escondia o balão que, em cima, batia em outro pino, mesmo com o outro lado vazio.
