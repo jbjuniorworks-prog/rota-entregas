@@ -1,4 +1,4 @@
-import {abrirAsQueSeCobrem, abrirEmVoltaDaProxima, avisoDeAproximar, baloesQueCabem, caixaDoBalao, emLeque, empilhar, inclinacao, pinosDoDia, SE_COBREM, type PinoNaTela} from './pinos';
+import {avisoDeAproximar, baloesQueCabem, caixaDoBalao, empilhar, juntarAsQueSeCobrem, pinosDoDia, type PinoNaTela} from './pinos';
 import type {Parada, Ponto} from './tipos';
 
 const GRAU = 111320;
@@ -62,13 +62,10 @@ describe('empilhar pinos', () => {
     expect(ids(empilhar(ps, tela(2), p => naRota[p.id], false, p => p.id === 'p13'))).toEqual([['p13'], ['p8', 'p8b']]);
   });
 
-  it('a próxima e o pino que ela cobre abrem em V; o resto do mapa fica onde está', () => {
+  // Dono, 02/12: "não queremos mais desse tipo (o leque); sempre que for aparecer assim, melhor a lista".
+  it('a próxima e o pino que ela cobre viram um pino só, e o resto do mapa fica como está', () => {
     const ps = [parada('p8', 'Rua Mangabeiras, 126', 0), parada('p13', 'Rua Mangabeiras, 197', 16), parada('longe', 'Rua Outra, 5', 400)];
-    const pilhas = abrirEmVoltaDaProxima(empilhar(ps, tela(2), () => 0, false, p => p.id === 'p8'), p => p.id === 'p8');
-    const de = (id: string) => pilhas.find(g => g.ps.some(p => p.id === id))!;
-    expect(de('p8').dx).not.toBeUndefined();
-    expect(de('p13').dx).not.toBeUndefined();
-    expect(de('longe').dx).toBeUndefined();
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, tela(2), () => 0, false, p => p.id === 'p8')))).toEqual([['p8', 'p13'], ['longe']]);
   });
 
   it('entregue não empilha com pendente', () => {
@@ -97,9 +94,9 @@ describe('empilhar pinos', () => {
     expect(ids(pilhas)).toEqual([['aquarius', 'ads1623'], ['mercure']]);
   });
 
-  // Dono, 26/10: separou os 5 pacotes do mesmo endereço e continuou vendo um pino só. Separada é
-  // para ter o seu: no mesmo ponto, as que faltam abrem em leque em volta dele.
-  it('a separada que falta tem o seu pino, e as do mesmo ponto abrem em leque', () => {
+  // Dono, 26/10: separadas, cada uma tem o seu pino e a sua porta. No mesmo ponto, ainda sem arrumar, elas se cobrem:
+  // um pino, e o cartão com cada uma (era o leque até 02/12).
+  it('as separadas que faltam no mesmo ponto viram um pino; a entregue e a pilha de sempre ficam no delas', () => {
     const ps = [
       parada('merc', 'Rodovia Teste, 67, Mercearia', 0, {separada: true}),
       parada('cond', 'Rodovia Teste, 67, Condominio Portal', 0, {separada: true}),
@@ -108,13 +105,7 @@ describe('empilhar pinos', () => {
       parada('junta1', 'Rua Outra, 10', 200),
       parada('junta2', 'Rua Outra, 10, Apto 2', 200),
     ];
-    const pilhas = emLeque(empilhar(ps, tela(0.5)));
-    expect(ids(pilhas)).toEqual([['merc'], ['cond'], ['casa'], ['feita'], ['junta1', 'junta2']]);
-    const leque = pilhas.slice(0, 3).map(g => [g.dx, g.dy]);
-    expect(leque.every(([dx, dy]) => dx != null && Math.round(Math.hypot(dx, dy!)) >= 29)).toBe(true);
-    expect(new Set(leque.map(d => d.join(','))).size).toBe(3);
-    // a entregue e a pilha de sempre ficam no ponto delas
-    for (const g of pilhas.slice(3)) expect(g.dx).toBeUndefined();
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, tela(0.5))))).toEqual([['merc', 'cond', 'casa'], ['feita'], ['junta1', 'junta2']]);
   });
 
   it('a separada não entra na pilha de outra entrega, nem recebe outra na dela', () => {
@@ -125,31 +116,16 @@ describe('empilhar pinos', () => {
     expect(ids(empilhar([merc(), parada('perto', 'Rua Vizinha, 3', 5)], tela(0.5)))).toEqual([['merc'], ['perto']]);
   });
 
-  it('as separadas do mesmo ponto abrem por cima dele', () => {
-    const ps = ['Mercearia', 'Condominio Portal', 'Casa'].map((c, k) => parada(String(k), `Rodovia Teste, 67, ${c}`, 0, {separada: true}));
-    const pilhas = emLeque(empilhar(ps, tela(0.5)));
-    expect(pilhas.every(g => g.dy! < 0)).toBe(true);
+  it('em cadeia: a cobre b, b cobre c, os três num pino, mesmo com a longe de c', () => {
+    // 6 m entre uma e a seguinte, 12 m da primeira à última; a 0,5 m por pixel, 12 e 24 px
+    const ps = [parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 6), parada('c', 'Rua Três, 3', 12)];
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, tela(0.5), () => 0, true)))).toEqual([['a', 'b', 'c']]);
   });
 
-  // O pino inclinado aponta para o ponto, na ponta do traço: o da esquerda tomba para a esquerda.
-  it('o pino do leque se inclina para o lado em que foi desenhado, e o do ponto fica em pé', () => {
-    const ps = [parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 0), parada('longe', 'Rua Longe, 5', 300)];
-    const [a, b, longe] = abrirAsQueSeCobrem(empilhar(ps, tela(0.29), () => 0, true));
-    const [esq, dir] = a.dx! < b.dx! ? [a, b] : [b, a];
-    expect(inclinacao(esq)).toBeLessThan(0);
-    expect(inclinacao(dir)).toBeGreaterThan(0);
-    expect(inclinacao(longe)).toBe(0);
-  });
-
-  it('o pino inclinado aponta para o ponto', () => {
-    // desenhado 30 px à direita e 30 px acima: a ponta olha para baixo e para a esquerda, a 45 graus
-    expect(inclinacao({ps: [], x: 0, y: 0, estado: 'p', dx: 30, dy: -30})).toBe(45);
-    expect(inclinacao({ps: [], x: 0, y: 0, estado: 'p', dx: 0, dy: -30})).toBe(0);
-  });
-
-  it('uma separada sozinha no ponto não sai do lugar', () => {
-    const pilhas = emLeque(empilhar([parada('so', 'Rodovia Teste, 67, Mercearia', 0, {separada: true}), parada('outra', 'Rua Longe, 5', 300)], tela(0.5)));
-    expect(pilhas.map(g => g.dx)).toEqual([undefined, undefined]);
+  it('juntar não mexe nas pilhas que recebeu', () => {
+    const pilhas = empilhar([parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 2)], tela(0.5), () => 0, true);
+    juntarAsQueSeCobrem(pilhas);
+    expect(ids(pilhas)).toEqual([['a'], ['b']]);
   });
 });
 
@@ -157,8 +133,6 @@ describe('empilhar pinos', () => {
 describe('no zoom máximo, casa diferente não divide pino', () => {
   // zoom 19 em Aracaju: uns 0,29 m por pixel, e os 38 px de juntar dão 11 m
   const z19 = tela(0.29);
-  const desenhado = (g: ReturnType<typeof empilhar>[number]) => ({x: g.x + (g.dx ?? 0), y: g.y + (g.dy ?? 0)});
-  const entre = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y);
 
   it('a 8 m, juntam fora do zoom máximo e se separam nele', () => {
     const ps = [parada('426', 'Rua Recanto, 426', 0), parada('425', 'Rua Recanto, 425', 8)];
@@ -171,56 +145,23 @@ describe('no zoom máximo, casa diferente não divide pino', () => {
     expect(ids(empilhar(ps, z19, () => 0, true))).toEqual([['predio1', 'predio2']]);
   });
 
-  it('as que se cobrem abrem sem se cobrir, cada uma do seu lado', () => {
-    // a do 32 fica 1,8 m a leste da do 30, e vem antes na planilha
+  // Dono, 02/12: o condomínio de sete entregas abria em arco no zoom máximo. Um pino só, e a lista.
+  it('as que se cobrem viram um pino só', () => {
+    // a do 32 fica 1,8 m a leste da do 30
     const ps = [parada('32', 'Rua Recanto, 32', 0, {lng: -37.06 + metros(1.8)}), parada('30', 'Rua Recanto, 30', 0)];
-    const gs = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(gs.every(g => g.dx != null)).toBe(true);
-    const [d32, d30] = gs.map(desenhado);
-    expect(entre(d32, d30)).toBeGreaterThanOrEqual(30);
-    expect(d32.x).toBeGreaterThan(d30.x);
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, z19, () => 0, true)))).toEqual([['32', '30']]);
+    const sete = Array.from({length: 7}, (_, k) => parada(String(k), `Rua ${k}, ${k + 1}`, 0));
+    expect(ids(juntarAsQueSeCobrem(empilhar(sete, z19, () => 0, true)))).toEqual([['0', '1', '2', '3', '4', '5', '6']]);
   });
 
-  it('três no mesmo ponto não se cobrem', () => {
-    const ps = [parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 0), parada('c', 'Rua Três, 3', 0)];
-    const ds = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true)).map(desenhado);
-    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(entre(ds[i], ds[j])).toBeGreaterThanOrEqual(30);
-  });
-
-  // Dono, 18/11: com dois no mesmo ponto, um ia para cima e o outro para baixo, e os traços viravam
-  // uma barra em pé que sumia atrás dos pinos. Em V, os dois por cima do ponto, se vê que é um lugar.
-  it('dois no mesmo ponto ficam os dois por cima dele, um de cada lado', () => {
-    const ps = [parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 0)];
-    const gs = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(gs.every(g => g.dy! < 0)).toBe(true);
-  });
-
-  it('dois no mesmo ponto ficam lado a lado, na mesma altura, um de cada lado do ponto', () => {
-    const ps = [parada('a', 'Rua Um, 1', 0), parada('b', 'Rua Dois, 2', 0)];
-    const [a, b] = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(a.dy).toBe(b.dy);
-    expect(Math.sign(a.dx!) * Math.sign(b.dx!)).toBe(-1);
-  });
-
-  it('muitos no mesmo ponto continuam por cima dele, sem se cobrir', () => {
-    const ps = Array.from({length: 8}, (_, k) => parada(String(k), `Rua ${k}, ${k + 1}`, 0));
-    const gs = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(gs.every(g => g.dy! < 0)).toBe(true);
-    const ds = gs.map(desenhado);
-    for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) expect(entre(ds[i], ds[j])).toBeGreaterThanOrEqual(30);
-  });
-
-  it('afastadas o bastante para o dedo, ficam no seu ponto', () => {
+  it('afastadas o bastante para o dedo (8 m), cada uma continua com o seu pino', () => {
     const ps = [parada('426', 'Rua Recanto, 426', 0), parada('425', 'Rua Recanto, 425', 8)];
-    const gs = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(Math.abs(gs[0].y - gs[1].y)).toBeGreaterThanOrEqual(SE_COBREM);
-    expect(gs.map(g => g.dx)).toEqual([undefined, undefined]);
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, z19, () => 0, true)))).toEqual([['426'], ['425']]);
   });
 
-  it('a entregue não abre em leque com a que falta', () => {
+  it('a entregue não junta com a que falta', () => {
     const ps = [parada('feita', 'Rua Recanto, 30', 0, {entregue: true}), parada('falta', 'Rua Recanto, 32', 1)];
-    const gs = abrirAsQueSeCobrem(empilhar(ps, z19, () => 0, true));
-    expect(gs.map(g => g.dx)).toEqual([undefined, undefined]);
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, z19, () => 0, true)))).toEqual([['feita'], ['falta']]);
   });
 });
 

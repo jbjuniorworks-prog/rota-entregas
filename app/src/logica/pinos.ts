@@ -9,9 +9,8 @@ export interface Pilha {
   x: number;
   y: number;
   estado: string;
-  // deslocamento do desenho, em pixels, quando várias separadas dividem o mesmo ponto (`emLeque`)
-  dx?: number;
-  dy?: number;
+  // as pilhas que juntarAsQueSeCobrem pôs nesta (para a cadeia)
+  juntas?: Pilha[];
 }
 
 const estadoDe = (p: Parada) => p.entregue ? 'e' : p.adiada ? 'a' : 'p';
@@ -87,80 +86,36 @@ export function avisoDeAproximar(pendentes: Parada[]): string | null {
   return `Entregas a ${ps.length > 2 ? 'até ' : ''}${distancia} uma da outra neste pino: aproxime o mapa para marcar a porta de cada uma.`;
 }
 
-// As separadas que ainda estão no mesmo ponto (acabaram de ser separadas, ninguém arrumou)
-// abrem em leque por cima dele, cada uma no seu pino, para ele tocar e arrumar uma por uma
-// (dono, 26/10). Só o desenho anda: a posição gravada continua a do ponto, e o mapa liga cada
-// pino a ele com um traço.
+// Os pinos que se cobrem viram um pino só, e o toque abre a lista (dono, 02/12, com a foto do condomínio aberto em
+// arco: "não queremos mais desse tipo; sempre que for aparecer assim, melhor a lista; sempre temos muitas
+// entregas próximas, temos que achar o melhor caminho visual e clicável"). Era o leque em V (18/11, 26/10, 30/11):
+// cada pino num braço, inclinado para o ponto, com um traço; num condomínio de sete entregas, sete braços com
+// balões encavalados. Agora o cartão do pino separa por endereço, com o Entreguei aqui e o Arrumar de cada um,
+// e a lista com as paradas da Shopee (ListaDoPino).
 //
-// O leque é um V (dono, 18/11): em volta do ponto, com dois, um ia para cima e o outro para baixo,
-// e os traços viravam uma barra em pé que sumia atrás dos pinos, sem dizer que era um lugar só.
-// Entre um pino e o seguinte, 60 graus, e no máximo 120 no V inteiro; com mais pinos, os braços
-// crescem para eles não se cobrirem (o pino tem 30 px).
-export const RAIO_LEQUE = 42;
-const ENTRE_PINOS = Math.PI / 3;
-const ABERTURA = 2 * Math.PI / 3;
-function emV(n: number, raio: number): {dx: number; dy: number}[] {
-  const passo = Math.min(ENTRE_PINOS, ABERTURA / (n - 1));
-  const r = Math.max(raio, 36 / (2 * Math.sin(passo / 2)));
-  return Array.from({length: n}, (_, k) => {
-    const a = -Math.PI / 2 + (k - (n - 1) / 2) * passo;
-    return {dx: Math.round(r * Math.cos(a)), dy: Math.round(r * Math.sin(a))};
-  });
-}
-
-export function emLeque(pilhas: Pilha[], raio = RAIO_LEQUE): Pilha[] {
-  const soltas = pilhas.filter(g => g.ps.length === 1 && sozinha(g.ps[0]));
-  const feitas = new Set<Pilha>();
-  for (const g of soltas) {
-    if (feitas.has(g)) continue;
-    const juntas = soltas.filter(x => !feitas.has(x) && Math.abs(x.x - g.x) < 2 && Math.abs(x.y - g.y) < 2);
-    juntas.forEach(x => feitas.add(x));
-    if (juntas.length < 2) continue;
-    emV(juntas.length, raio).forEach((d, k) => { juntas[k].dx = d.dx; juntas[k].dy = d.dy; });
-  }
-  return pilhas;
-}
-
-// No zoom máximo, os pinos de endereços diferentes que ainda se cobrem (o pino tem 30 px; mais
-// perto que isto, o dedo acerta o de cima) abrem no mesmo V, por cima do meio deles, cada um ligado
-// ao seu ponto por um traço. Da esquerda para a direita como estão, para os traços não se cruzarem.
-// Só os que faltam: é neles que ele toca para entregar e arrumar.
+// Mais perto que isto, nos dois sentidos, o pino de um cobre o do outro (o pino tem 30 px) e o dedo acerta o de
+// cima. No zoom máximo (0,29 m por pixel) são uns 7 m: as duas casas uma em frente à outra, a 8 m (15/11),
+// continuam com um pino cada.
 export const SE_COBREM = 24;
 
-// Fora do zoom máximo, só a próxima tem o pino dela (empilhar, `aparte`), e as vizinhas que ela
-// deixou de fora ficam embaixo dela: abrem em V com ela, para ele ver que são lugares diferentes e
-// tocar em qualquer um. As outras pilhas do mapa ficam como estão.
-export function abrirEmVoltaDaProxima(pilhas: Pilha[], ehProxima: (p: Parada) => boolean, raio = RAIO_LEQUE): Pilha[] {
-  const dela = pilhas.find(g => g.ps.some(ehProxima));
-  if (!dela || dela.dx != null) return pilhas;
-  const cobertas = pilhas.filter(g => g !== dela && g.estado !== 'e' && g.dx == null
-    && Math.abs(g.x - dela.x) < SE_COBREM && Math.abs(g.y - dela.y) < SE_COBREM);
-  if (cobertas.length) abrirAsQueSeCobrem([dela, ...cobertas], raio);
-  return pilhas;
-}
-export function abrirAsQueSeCobrem(pilhas: Pilha[], raio = RAIO_LEQUE): Pilha[] {
-  const livres = pilhas.filter(g => g.estado !== 'e' && g.dx == null);
-  const feitas = new Set<Pilha>();
-  for (const g of livres) {
-    if (feitas.has(g)) continue;
-    const juntas = livres.filter(x => !feitas.has(x) && Math.abs(x.x - g.x) < SE_COBREM && Math.abs(x.y - g.y) < SE_COBREM);
-    juntas.forEach(x => feitas.add(x));
-    if (juntas.length < 2) continue;
-    const cx = juntas.reduce((s, x) => s + x.x, 0) / juntas.length;
-    const cy = juntas.reduce((s, x) => s + x.y, 0) / juntas.length;
-    const daEsquerda = [...juntas].sort((a, b) => a.x - b.x);
-    emV(daEsquerda.length, raio).forEach((d, k) => {
-      const x = daEsquerda[k];
-      x.dx = Math.round(cx + d.dx - x.x);
-      x.dy = Math.round(cy + d.dy - x.y);
-    });
+// Junta, sem mexer em nada do lugar, as pilhas que faltam (ou as deixadas para depois) que se cobrem, também em
+// cadeia. A pilha fica no ponto da primeira pela ordem da rota, como no empilhar. Entregue não junta: fica por
+// baixo das que faltam, e o toque nelas é para desfazer.
+export function juntarAsQueSeCobrem(pilhas: Pilha[], perto = SE_COBREM): Pilha[] {
+  const out: Pilha[] = [];
+  for (const g of pilhas) {
+    if (g.estado === 'e') { out.push(g); continue; }
+    const cobre = (x: Pilha) => x.estado === g.estado && Math.abs(x.x - g.x) < perto && Math.abs(x.y - g.y) < perto;
+    const juntas = out.filter(x => x.estado === g.estado && (cobre(x) || x.juntas?.some(cobre)));
+    if (!juntas.length) { out.push({...g, ps: [...g.ps], juntas: [g]}); continue; }
+    // a primeira das que ele toca recebe esta e as outras que ela tocava (a cadeia)
+    const [dona, ...resto] = juntas;
+    dona.ps.push(...g.ps, ...resto.flatMap(x => x.ps));
+    dona.juntas = [...(dona.juntas || []), g, ...resto.flatMap(x => x.juntas || [x])];
+    for (const x of resto) out.splice(out.indexOf(x), 1);
   }
-  return pilhas;
+  return out.map(({juntas, ...g}) => g);
 }
-
-// O pino do leque se inclina para apontar o seu ponto, na ponta do traço (dono, 18/11): os braços
-// do V terminam na ponta dos pinos. Em graus, no sentido do relógio; fora do leque, fica em pé.
-export const inclinacao = (g: Pilha) => !g.dx && !g.dy ? 0 : Math.round(Math.atan2(g.dx!, -g.dy!) * 180 / Math.PI);
 
 // O balão da parada da Shopee em cima de cada pino ("P15", "P1 ×2"). Era o balão do Leaflet, que não se
 // toca: o dedo nele caía no mapa ou no pino de baixo, de outra entrega (medido em 01/12 na rota de 80
