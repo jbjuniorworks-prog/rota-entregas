@@ -1388,8 +1388,8 @@ test.describe('entreguei aqui, pelo pino', () => {
     await expect(cartao.locator('[data-acao=aqui]')).toHaveCount(0);
     // a distância, que é o que se sabe; "ruas diferentes" era chute (25/11)
     await expect(cartao.locator('[data-aproxime]')).toHaveText(/^Entregas a (até )?[\d,]+ k?m uma da outra neste pino: aproxime o mapa para marcar a porta de cada uma\.$/);
-    // e o "Entreguei" de antes continua lá, com a pergunta que ele sempre fez
-    await expect(cartao.locator('[data-acao=entregue]').first()).toBeVisible();
+    // e dar baixa continua lá: desde 02/12, na lista, o ✓ de cada endereço
+    await expect(cartao.locator('[data-acao=entregue], [data-acao=entregue-endereco]').first()).toBeVisible();
 
     await cartao.getByRole('button', {name: 'Fechar'}).click();
     await abrirPinoDaProxima(page);

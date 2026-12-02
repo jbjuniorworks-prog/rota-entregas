@@ -59,5 +59,6 @@ test('no cartão, o endereço com letra diz a letra', async ({page}) => {
   await verNoMapa(page, ...AQUI, 17);
   await page.locator(`.pino[data-ids*="${ids[0]}"][data-ids*="${ids[2]}"]`).click();
   const cartao = page.locator('[data-folha="pino"]');
-  await expect(cartao.locator('.entrega .end')).toHaveText([/^Rua Quirino, 1500B,/, /^Rua Quirino, 1500A,/]);
+  // com 4 entregas, a lista: uma linha por endereço (02/12)
+  await expect(cartao.locator('.linha-endereco b')).toHaveText(['Rua Quirino, 1500B', 'Rua Quirino, 1500A']);
 });

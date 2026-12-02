@@ -134,6 +134,10 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .abas-paradas button[aria-selected=true]{background:var(--tx);border-color:var(--tx);color:#fff}
 .abas-paradas button span{font-weight:600;opacity:.75;margin-left:5px}
 .quadrado.ok.marcado{background:var(--ok);color:#fff}
+.linha-endereco .abrir-endereco{flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;font:inherit;color:inherit;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.linha-endereco .abrir-endereco b{font-weight:600}
+.linha-endereco .abrir-endereco small{flex-basis:100%;color:var(--mut);font-size:13px}
+.linha-endereco.feito .abrir-endereco b{color:var(--mut);text-decoration:line-through}
 .grande{font-size:19px;font-weight:700;margin:4px 0}
 
 /* a lista puxada para cima */

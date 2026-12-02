@@ -13,7 +13,7 @@ import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
 import {analisarLinha, complementoDaParada, decompor, mesmoEndereco} from '../logica/texto';
-import {gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
+import {ENDERECOS_EM_LISTA, gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
 import type {Parada, Ponto, RotaArea} from '../logica/tipos';
 import {loja, useLoja} from '../loja';
@@ -295,6 +295,9 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
   const daAba = aba == null ? null : grupos.find(g => g.stop === aba) ?? null;
   const abertas = ps.filter(p => !p.entregue);
   const enderecos = agruparPorEndereco(ps);
+  const R = loja.e.rota, destino = R ? destinoDaVez(R, loja.parada, loja.ui.irAte)?.id : null;
+  const daVez = enderecos.find(g => g.ps.some(p => p.id === destino && !p.entregue));
+  const aproxime = avisoDeAproximar(abertas);
   const {comum, proprio} = partesDoEndereco(ps);
   const indice = new Map(ps.map((p, i) => [p.id, i]));
   // de endereços diferentes no mesmo pino, cada linha diz a rua e o número dela
@@ -328,14 +331,49 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
         {entregarGrupo(daAba, `Entreguei as ${daAba.faltam} da ${daAba.rotulo}`)}
         {daAba.ps.map(linha)}
       </>
-      : <EntregasDoPonto ps={ps} listaAberta />}
+      : enderecos.length > 1
+        ? <>
+          {aproxime && <div className="info" data-aproxime>{aproxime}</div>}
+          {/* a próxima (ou a do Ir até aqui), se está neste pino, vem aberta: é nela que ele está */}
+          {daVez && <><div className="achado">A próxima</div><EntregasDoPonto ps={daVez.ps} /></>}
+          <div className="achado">{daVez ? 'Também neste pino' : `${enderecos.length} endereços`} · toque no endereço para abrir o cartão dele</div>
+          {enderecos.filter(g => g !== daVez).map(g => <LinhaDoEndereco key={g.chave} ps={g.ps} />)}
+        </>
+        : <EntregasDoPonto ps={ps} listaAberta />}
+  </div>;
+}
+
+// Um endereço do pino numa linha (dono, 02/12: os pinos que se cobrem viraram um só, e com endereços diferentes o
+// cartão empilhava um cartão inteiro por endereço, sete no condomínio). O número, a parada da Shopee, o endereço e
+// o ✓, que dá baixa nas dele (e desfaz). Tocar no endereço abre o cartão só dele, com o Entreguei aqui e o Arrumar;
+// o voltar traz a lista.
+function LinhaDoEndereco({ps}: {ps: Parada[]}) {
+  const abertas = ps.filter(p => !p.entregue);
+  const {comum, proprio} = partesDoEndereco(ps);
+  const partes = comum.split(',').map(x => x.trim()), titulo = partes.slice(0, 2).join(', ');
+  // o que diz a casa (bloco, apartamento, referência), sem o bairro e o CEP que a planilha repete
+  const daCasa = partes.slice(2).filter(x => x && !/^CEP/i.test(x) && x.toLowerCase() !== (ps[0].bairro || '').toLowerCase()).join(', ');
+  const resto = ps.length > 1 ? `${ps.length} entregas · ${ps.reduce((n, p) => n + (p.unidades || 1), 0)} pacotes` : proprio[0] || daCasa;
+  const etiqueta = etiquetaDaParada(abertas.length ? abertas : ps);
+  const p = ps[0];
+  return <div className={`sub-entrega linha-endereco${abertas.length ? '' : ' feito'}`} data-endereco={ps.map(x => x.id).join('+')}>
+    <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}{ps.length > 1 ? `+${ps.length - 1}` : ''}</span>
+    <button className="o-que-muda abrir-endereco" data-acao="abrir-endereco" onClick={() => A.abrir({pino: ps.map(x => x.id), folha: 'proxima'})}>
+      {etiqueta && <span className="etiqueta-parada">{etiqueta}</span>} <b>{titulo}</b>{resto && <small>{resto}</small>}
+    </button>
+    {abertas.length
+      ? <button className="quadrado ok" aria-label={`Entregue ${titulo}`} data-acao="entregue-endereco"
+        onClick={() => abertas.length === 1 ? A.marcarEntregue(abertas[0], true) : A.entregarTodas(abertas)}><Icone nome="check" /></button>
+      : <button className="quadrado ok marcado" aria-label={`Desfazer ${titulo}`} data-acao="desfazer-endereco" onClick={() => ps.forEach(x => A.marcarEntregue(x, false))}><Icone nome="check" /></button>}
   </div>;
 }
 
 function CartaoPino({ids}: {ids: string[]}) {
   const ps = ids.map(loja.parada).filter((p): p is Parada => !!p);
   if (!ps.length) return null;
-  if (ps.length >= LISTA_A_PARTIR) return <ListaDoPino ps={ps} />;
+  // muitas entregas, ou três endereços ou mais no mesmo pino (os que se cobriam): a lista. Dois endereços cabem
+  // como sempre, um cartão para cada, com o Entreguei aqui e o Arrumar à mão.
+  if (ps.length >= LISTA_A_PARTIR || agruparPorEndereco(ps).length >= ENDERECOS_EM_LISTA) return <ListaDoPino ps={ps} />;
   return <div className="folha" data-folha="pino">
     <div className="folha-cab">
       <div className="titulo">{ps.length > 1 ? `Neste pino: ${ps.length} entregas` : 'Neste pino'}</div>

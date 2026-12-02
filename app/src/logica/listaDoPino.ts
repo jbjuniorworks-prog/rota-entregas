@@ -8,6 +8,9 @@ import type {Parada} from './tipos';
 
 // A partir de tantas entregas no pino, o cartão vira a lista. Até três, a lista já abria sozinha.
 export const LISTA_A_PARTIR = 4;
+// Ou a partir de tantos endereços diferentes no pino (dono, 02/12: os que se cobrem viraram um pino só; num
+// condomínio, sete endereços eram sete cartões inteiros, um embaixo do outro). Dois cabem como cartões.
+export const ENDERECOS_EM_LISTA = 3;
 
 export interface GrupoDaShopee {
   // o número da parada da Shopee; vazio: a entrega a mais, sem número (ADS) ou sem parada

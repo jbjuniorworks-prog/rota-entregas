@@ -70,3 +70,50 @@ test('o cartão fica com quase a tela, e em Todas a lista vem aberta com a parad
   // e o Entreguei aqui de sempre, para todas
   await expect(page.locator(`${CARTAO} [data-acao="aqui"], ${CARTAO} [data-acao="entregue"]`).first()).toContainText('as 45');
 });
+
+// Dono, 02/12: os pinos que se cobrem viraram um só ("melhor a lista; o melhor caminho visual e clicável"). Com
+// endereços diferentes, uma linha por endereço; tocar abre o cartão dele, e o voltar traz a lista. Exemplo.
+async function tresEnderecos(page: Page, comAProxima: boolean) {
+  await abrir(page);
+  await carregar(page, 'testes/planilhas/rota-d.xlsx');
+  await montar(page);
+  const ids: string[] = await page.evaluate(([la, ln, prox]) => {
+    const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+    const ordem: string[] = s.rota.areas.flatMap((a: any) => a.ordem);
+    // com a próxima: a primeira da rota entra no pino; sem: três do fim
+    const escolhidas = (prox ? ordem.slice(0, 3) : ordem.slice(-3)).map(id => s.paradas.find((p: any) => p.id === id));
+    ['Rua das Flores, 100, Casa', 'Rua das Flores, 100A, Bloco 2', 'Rua das Palmeiras, 7, Fundos'].forEach((t, k) => {
+      Object.assign(escolhidas[k], {lat: la + k * 0.00001, lng: ln, texto: `${t}, Bairro Norte, CEP 49000-100`, stop: String(k + 1)});
+    });
+    localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+    return escolhidas.map((p: any) => p.id);
+  }, [AQUI[0], AQUI[1], comAProxima] as const);
+  await page.reload();
+  await abrir(page);
+  await verNoMapa(page, ...AQUI, 19);
+  await page.locator('.pino' + ids.map(id => `[data-ids*="${id}"]`).join('')).click();
+  await expect(page.locator(CARTAO)).toContainText('Neste pino: 3 entregas');
+  return ids;
+}
+
+test('três endereços num pino: uma linha cada, e tocar no endereço abre o cartão dele', async ({page}) => {
+  await tresEnderecos(page, false);
+  const linhas = page.locator(`${CARTAO} .linha-endereco`);
+  await expect(linhas).toHaveCount(3);
+  await linhas.filter({hasText: 'Palmeiras'}).locator('[data-acao="abrir-endereco"]').click();
+  await expect(page.locator(CARTAO)).toContainText('Rua das Palmeiras, 7');
+  await expect(page.locator(CARTAO)).not.toContainText('Rua das Flores');
+  await expect(page.locator(`${CARTAO} [data-acao=arrumar]`)).toHaveCount(1);
+  // o voltar traz a lista
+  await page.locator(CARTAO).getByRole('button', {name: 'Fechar'}).click();
+  await expect(page.locator(`${CARTAO} .linha-endereco`)).toHaveCount(3);
+});
+
+test('a próxima, quando está no pino, vem aberta no alto da lista, com o Entreguei aqui à mão', async ({page}) => {
+  await tresEnderecos(page, true);
+  const cartao = page.locator(CARTAO);
+  await expect(cartao.locator('.achado').first()).toHaveText('A próxima');
+  await expect(cartao.locator('.entrega')).toHaveCount(1);
+  await expect(cartao.locator('.entrega [data-acao=aqui], .entrega [data-acao=entregue]').first()).toBeVisible();
+  await expect(cartao.locator('.linha-endereco')).toHaveCount(2);
+});
