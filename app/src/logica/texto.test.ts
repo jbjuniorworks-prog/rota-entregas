@@ -1,4 +1,4 @@
-import {coordenadaNoTexto, lerEdicao, linkCurtoDoMapa, posicaoColada, semLink,chaveRua, chaveBairro, comNumeros, jeitosDeLerBairro, nomeDoLugar, analisarLinha, chaveEndereco, ehComanda, enderecoDaComanda, enderecosDaLista, juntarComandas, lerComanda, conjuntoDoEndereco, semTipoDeArea, chaveLugar, faltaNaChave, decompor, extrairEnderecos, juntarLeituras, juntarQuadros, mesmaRua, mesmoEndereco, mesmoLugarNomeado, mesmaPortaPeloNome, normal, pistasDeLugar, ruaCompleta, ruaDoComplemento} from './texto';
+import {coordenadaNoTexto, lerEdicao, linkCurtoDoMapa, posicaoColada, semLink,chaveRua, chaveBairro, comNumeros, jeitosDeLerBairro, nomeDoLugar, analisarLinha, chaveEndereco, ehComanda, enderecoDaComanda, enderecosDaLista, juntarComandas, lerComanda, conjuntoDoEndereco, semTipoDeArea, chaveLugar, faltaNaChave, decompor, extrairEnderecos, juntarLeituras, juntarQuadros, mesmaRua, mesmoEndereco, mesmoLugarNomeado, numeroDepoisDaRua, mesmaPortaPeloNome, normal, pistasDeLugar, ruaCompleta, ruaDoComplemento} from './texto';
 
 describe('mesmo condomínio, endereços diferentes', () => {
   const p = (texto: string, bairro = 'Jardins') => ({texto, bairro});
@@ -155,7 +155,27 @@ describe('chaveEndereco', () => {
   });
 });
 
+describe('numeroDepoisDaRua (a busca pelo CEP)', () => {
+  it('lê o número depois do nome que o CEP deu, com o ponto de milhar', () => {
+    expect(numeroDepoisDaRua('Avenida das Flores 85, CEP 49040-700', 'Avenida das Flores')).toBe('85');
+    expect(numeroDepoisDaRua('Avenida das Flores, nº 85A', 'Avenida das Flores')).toBeNull();
+    expect(numeroDepoisDaRua('Avenida das Flores, 4.650, Casa E-9', 'Avenida das Flores')).toBe('4650');
+    expect(numeroDepoisDaRua('Avenida das Palmeiras, 4.650', 'Avenida das Flores')).toBeNull();
+  });
+});
+
 describe('chaveLugar (memória de posições)', () => {
+  // Rota do Pedro, 02/12: "Avenida X, 4.650" virou o número 4, sem a porta do 4650. Números de exemplo.
+  it('o ponto de milhar faz parte do número: 4.650 é a porta 4650', () => {
+    const k = (t: string) => chaveLugar(t, 'Jardins', 'Aracaju, SE');
+    expect(k('Avenida das Flores, 4.650, Casa E-9, CEP 49040-700')).toBe('49040700|4650');
+    expect(k('Avenida das Flores, nº 12.345, CEP 49040-700')).toBe('49040700|12345');
+    expect(k('Avenida das Flores, 4.650A, CEP 49040-700')).toBe('49040700|4650a');
+    // ponto que não é de milhar, e o CEP com ponto, ficam como eram
+    expect(k('Avenida das Flores, 4.65, CEP 49040-700')).toBe('49040700|4');
+    expect(decompor('Avenida das Flores, 4.650, Casa E-9').resto).toEqual(['Casa E-9']);
+  });
+
   // Dono, 01/12: o 85A (Alameda das Águas) e o 85B (Alameda dos Jardins) são condomínios separados. Exemplo.
   it('a letra da porta separa a chave: 85, 85A e 85B são portas diferentes', () => {
     const k = (t: string) => chaveLugar(t, 'Jardins', 'Aracaju, SE');
@@ -864,6 +884,9 @@ describe('a chave da rua', () => {
       .toEqual(['49025100|184', chaveLugar('Avenida Deputado Sílvio Teixeira 184', 'Jardins', 'Aracaju, SE')]);
     expect(ferramenta.chavesDoLugar(caso))
       .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira 184', 'Jardins', 'Aracaju, SE')]);
+    // o ponto de milhar (02/12): as duas guardam "4650"
+    expect(ferramenta.chavesDoLugar({...caso, numero: '4.650', cep: '49025100'}))
+      .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira, 4.650, CEP 49025-100', 'Jardins', 'Aracaju, SE'), chaveLugar('Avenida Deputado Sílvio Teixeira, 4.650', 'Jardins', 'Aracaju, SE')]);
     // com a letra da porta (01/12): as duas guardam "85a"
     expect(ferramenta.chavesDoLugar({...caso, numero: '85A', cep: '49025100'}))
       .toEqual([chaveLugar('Avenida Deputado Sílvio Teixeira, 85A, CEP 49025-100', 'Jardins', 'Aracaju, SE'), chaveLugar('Avenida Deputado Sílvio Teixeira, 85A', 'Jardins', 'Aracaju, SE')]);
