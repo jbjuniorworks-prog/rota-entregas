@@ -161,13 +161,20 @@ export interface Decomposto {
   resto: string[];
 }
 
-const NUMERO_SOLTO = /^(?:n[º°o.]*\s*)?\d{1,5}[a-z]?\b/i;
+// "4.650" é a porta 4650: lida como 4, caía na porta de outra casa (rota de 02/12; 6 pacotes em 21.793)
+const NUMERO_SOLTO = /^(?:n[º°o.]*\s*)?(?:\d{1,2}\.\d{3}|\d{1,5})[a-z]?\b/i;
 // "Nr 0" (planilha de 08/11): o "Nr" não era lido, e o endereço ficava sem chave. Ele entra só como
 // último recurso, quando nada antes achou número: "Rua Q7 120, Nr 5" continua a porta 120, como era,
 // porque essa chave pode estar gravada e trocá-la deixaria a porta guardada sem ser achada.
 const NR_SOLTO = /^nr[º°o.]*\s*\d{1,5}[a-z]?\b/i;
 // o número do pedaço entre vírgulas, igual para os dois: "15A" é a porta 15, como sempre foi
-const numeroDoPedaco = (s: string) => s.match(/\d{1,5}/)![0];
+const numeroDoPedaco = (s: string) => s.match(/\d{1,2}\.\d{3}(?!\d)|\d{1,5}/)![0].replace('.', '');
+// O número logo depois do nome da rua que o CEP devolveu. Serve para a linha sem vírgula, que o `decompor` lê mal.
+export function numeroDepoisDaRua(txt: string, rua: string): string | null {
+  const alvo = normal(txt), nome = normal(rua), i = alvo.indexOf(nome);
+  const m = i < 0 ? null : alvo.slice(i + nome.length).match(/^[\s,]*(?:n[º°o.]*\s*)?(\d{1,2}\.\d{3}(?!\d)|\d{1,5})\b/);
+  return m && m[1].replace('.', '');
+}
 const UNIDADE = 'casas?|cs|ap|apt|apto|apartamento|bl|blc|bloco|lote|lt|quadra|qd';
 // "…- Casa 03", "… Bloco D Apto 303": numeração de dentro do condomínio grudada no nome da rua.
 // Só casa como unidade o que vem colado no fim: "Rua Casa Forte 100" continua sendo a casa 100 da rua.
@@ -229,7 +236,9 @@ export function complementoChave(resto: string[]): string {
 // Medido em 3.269 linhas de planilha: 20 têm letra, e só 2 endereços misturam com e sem.
 export function letraDaPorta(texto: string, numero: string | null): string {
   if (!numero) return '';
-  const m = texto.match(new RegExp(`(?:^|[\\s,])0*${numero}([a-z])\\b`, 'i'));
+  // no texto, o milhar pode vir com ponto: "4.650A"
+  const comPonto = numero.replace(/(\d)(\d{3})$/, '$1\\.?$2');
+  const m = texto.match(new RegExp(`(?:^|[\\s,])0*${comPonto}([a-z])\\b`, 'i'));
   return m ? m[1].toLowerCase() : '';
 }
 

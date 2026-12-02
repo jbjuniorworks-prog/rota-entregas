@@ -1,7 +1,7 @@
 import {haversine, LONGE_DA_ANCORA} from '../logica/geo';
 import {RANK} from '../logica/rotulos';
 import {medidor} from '../logica/telemetria';
-import {conjuntoDoEndereco, decompor, mesmaRua, normal} from '../logica/texto';
+import {conjuntoDoEndereco, decompor, mesmaRua, normal, numeroDepoisDaRua} from '../logica/texto';
 import type {Candidato, Ponto, Precisao, Regiao} from '../logica/tipos';
 import {ancoraDeCep, ruaNaBase} from './base';
 import {ancoraDoIbge, bonito, enderecoDoIbge, nomeCorrigidoPeloCenso, ruaDoIbge, type Ancora} from './ibge';
@@ -127,12 +127,7 @@ async function geoOSM(txt: string, cidade: string, perto: Ponto | null, bairro: 
   const cep = d.cep ? await cepComCoordenada(d.cep) : null;
   const logradouro = (cep && cep.logradouro) || d.rua;
   if (cep && cep.logradouro) {
-    const alvo = normal(txt), rua = normal(cep.logradouro);
-    const i = alvo.indexOf(rua);
-    if (i >= 0) {
-      const m = alvo.slice(i + rua.length).match(/^[\s,]*(?:n[º°o.]*\s*)?(\d{1,5})\b/);
-      if (m) d.numero = m[1];
-    }
+    d.numero = numeroDepoisDaRua(txt, cep.logradouro) ?? d.numero;
   }
   const cands: Candidato[] = [];
   const validar = (lista: Candidato[]) => {

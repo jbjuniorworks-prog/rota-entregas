@@ -64,7 +64,8 @@ export const ruaCompleta = rua => {
 // pela rua + bairro, quando não tem. Grava-se nas duas, porque a linha do Meli chega ora com CEP
 // (cartão aberto) ora sem (cartão fechado).
 export const chavesDoLugar = ({rua, numero, cep, bairro, cidade}) => {
-  const n = String(numero || '').trim().toLowerCase();
+  // "4.650" é a porta 4650, como no `decompor` do app
+  const n = String(numero || '').trim().toLowerCase().replace(/^(\d{1,2})\.(\d{3})(?!\d)/, '$1$2');
   if (!n) return [];
   const saida = [];
   if (cep && !/000$/.test(cep)) saida.push(cep + '|' + n);
