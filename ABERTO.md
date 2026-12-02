@@ -166,6 +166,15 @@ Fora da lista:
   de verdade; a foto não mostra onde ele estava.
 - Os balões encavalados das duas fotos: na seção seguinte.
 
+## O balão que nunca aparecia (02/12, vídeo do Pedro: "já estou na parada 29, e o pontinho não mostra a parada 29"): branch `balao-de-lado`
+
+- Visto no vídeo: o pino "8+1" (P3+29 ×9) a uns 37 px do pino da próxima nunca mostrou o balão, em zoom
+  nenhum. A regra de #83 escondia o balão que, em cima, batia em outro pino, mesmo com o outro lado vazio.
+- Feito: antes de esconder, o balão tenta à direita, à esquerda e embaixo do pino, com a setinha para ele
+  (`baloesQueCabem` devolve o lado). No leque continua na cabeça do pino inclinado.
+- Testado: 5 de unidade e 1 e2e (o caso do vídeo: o balão à esquerda, e o toque nele abre o pino). Só com
+  "em cima", os dois quebram.
+
 ## O 85 da avenida são dois condomínios (01/12, Luan, com print: uma entrega da lista "não é desse condomínio, é do mais na frente"): publicado em 01/12 (#87 e #88)
 
 - Medido (59 pacotes no 85 dos três CEPs):
