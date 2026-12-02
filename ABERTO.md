@@ -412,8 +412,13 @@ Fora da lista:
   deixou de fora, as duas abrem em V, cada uma ligada ao seu ponto por um traço (por cima, ela tirava o toque da
   pilha embaixo). O resto do mapa continua juntando pelo desenho.
 - Também em 30/11, achado na varredura da rota do dono: a porta de admin da Rua C, 14 foi gravada em 29/11 10:01
-  pela conta do dono a 43 m da Rosa Mística 82, a 572 m das três entregas de antes. Não regravada: espera o sim
-  dele ou a marcação na porta certa.
+  pela conta do dono a 43 m da Rosa Mística 82, a 572 m das três entregas de antes.
+- Resolvido em 02/12, com o sim do dono ("é só organizar qual é qual; pode fazer"). Eram duas casas na mesma chave:
+  - a "14, Lot :santa Maria" foi entregue em 29 e 30/11, com ele no pino, onde está a porta do número. Ficou;
+  - a "14 c, Lot. Santa Maria (Areia Branca), zona de expansão" foi entregue em 15, 22 e 26/11 perto de
+    -11.0636. Em 28/11 a conta do dono tinha posto a porta do complemento junto da outra casa;
+  - gravada a porta do complemento no ponto da entrega de 26/11 (correção 7437, conta admin do dono).
+  - Conferido depois: o número e o complemento respondem cada um a sua.
 
 ## Os lugares de uma entrega e o WhatsApp, no Admin (30/11, dono: "achar endereços, ter o nome da pessoa, telefone se possível, localização, e compartilhar com o WhatsApp tudo que precisar; localização da Shopee e da nossa verificada, ou da entrega que precisa resolver"): na branch `admin-lugares`
 
