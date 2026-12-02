@@ -7,7 +7,7 @@
     "motoristas": "node ferramentas/motoristas.mjs",
     "test:unidade": "vitest run",
     "tipos": "tsc -p .",
-    "test": "playwright test --grep-invert \"@nuvem|@leitor|@ui\"",
+    "test": "playwright test --grep-invert \"@nuvem|@leitor|@ui|@real\"",
     "test:nuvem": "playwright test --grep @nuvem --workers 1",
     "dev": "vite",
     "build": "vite build",
@@ -21,6 +21,7 @@
     "nomes-no-mapa": "node ferramentas/nomes-no-mapa.mjs",
     "test:leitor": "playwright test --grep @leitor --workers 1",
     "test:ui": "playwright test --grep @ui --workers 1",
+    "test:real": "playwright test --grep @real --workers 6",
     "portas": "node ferramentas/portas.mjs",
     "na-rua": "node ferramentas/na-rua.mjs",
     "verificados": "node ferramentas/verificados.mjs"
