@@ -264,6 +264,12 @@ describe('os balões que cabem', () => {
     expect(lados(r)).toEqual({oito: 'esquerda', proxima: 'cima'});
   });
 
+  // 02/12, em todas as planilhas: no zoom 17, 70 de 5.498 pinos ficavam sem balão em lugar cheio.
+  test('com em cima e os lados ocupados, o balão vai para a diagonal livre', () => {
+    const r = baloesQueCabem([pino('meio', 100, 300, 0), pino('cima', 70, 255, 1), pino('dir', 150, 300, 1), pino('esq', 50, 300, 1)]);
+    expect(r.get('meio')).toBe('cima-direita');
+  });
+
   test('cercado de pinos por todos os lados, não aparece: tomaria o toque de um deles', () => {
     const volta = [pino('c', 100, 255, 1), pino('d', 155, 290, 1), pino('e', 45, 290, 1), pino('f', 100, 340, 1)];
     const r = baloesQueCabem([pino('meio', 100, 300, 9), ...volta]);

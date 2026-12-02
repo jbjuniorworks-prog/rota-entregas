@@ -156,8 +156,12 @@ function direcao(giro: number) {
 // Onde o balão fica: em cima do pino; se ali ele cobre outro, ao lado ou embaixo (Pedro, 02/12, em vídeo: o pino
 // "8+1" da P3+29 nunca mostrava o balão, em zoom nenhum, a 37 px do pino da próxima: em cima, o "P3+29 ×9"
 // batia nela, e sumia com espaço vazio do outro lado). No leque, o balão vai na cabeça do pino inclinado.
-export type LadoDoBalao = 'cima' | 'direita' | 'esquerda' | 'baixo';
-const LADOS: LadoDoBalao[] = ['cima', 'direita', 'esquerda', 'baixo'];
+// Nas diagonais (02/12, medido em todas as 99 planilhas e nos 32 dias de planilhas juntas: no zoom 17, 70 de 5.498
+// pinos ficavam sem o balão em lugar cheio), o balão fica em cima ou embaixo, deslocado para um lado, com a ponta
+// da setinha a DIAGONAL px do meio do pino.
+export type LadoDoBalao = 'cima' | 'direita' | 'esquerda' | 'baixo' | 'cima-direita' | 'cima-esquerda' | 'baixo-direita' | 'baixo-esquerda';
+const LADOS: LadoDoBalao[] = ['cima', 'direita', 'esquerda', 'cima-direita', 'cima-esquerda', 'baixo', 'baixo-direita', 'baixo-esquerda'];
+export const DIAGONAL = 8;
 // do lado do pino: a distância da ponta até o balão, na horizontal, e a altura do meio da cabeça
 export const BALAO_AO_LADO = 19;
 export const BALAO_ABAIXO = 4;
@@ -168,6 +172,10 @@ export function caixaDoBalao(p: PinoNaTela, lado: LadoDoBalao = 'cima'): Caixa {
     const bx = p.x + BALAO_ACIMA * sx, by = p.y + BALAO_ACIMA * sy;
     return {l: bx - w / 2, r: bx + w / 2, t: by - BALAO_ALTO, b: by};
   }
+  if (lado === 'cima-direita') return {l: p.x - DIAGONAL, r: p.x - DIAGONAL + w, t: p.y - BALAO_ACIMA - BALAO_ALTO, b: p.y - BALAO_ACIMA};
+  if (lado === 'cima-esquerda') return {l: p.x + DIAGONAL - w, r: p.x + DIAGONAL, t: p.y - BALAO_ACIMA - BALAO_ALTO, b: p.y - BALAO_ACIMA};
+  if (lado === 'baixo-direita') return {l: p.x - DIAGONAL, r: p.x - DIAGONAL + w, t: p.y + BALAO_ABAIXO, b: p.y + BALAO_ABAIXO + BALAO_ALTO};
+  if (lado === 'baixo-esquerda') return {l: p.x + DIAGONAL - w, r: p.x + DIAGONAL, t: p.y + BALAO_ABAIXO, b: p.y + BALAO_ABAIXO + BALAO_ALTO};
   if (lado === 'direita') return {l: p.x + BALAO_AO_LADO, r: p.x + BALAO_AO_LADO + w, t: meio - BALAO_ALTO / 2, b: meio + BALAO_ALTO / 2};
   if (lado === 'esquerda') return {l: p.x - BALAO_AO_LADO - w, r: p.x - BALAO_AO_LADO, t: meio - BALAO_ALTO / 2, b: meio + BALAO_ALTO / 2};
   return {l: p.x - w / 2, r: p.x + w / 2, t: p.y + BALAO_ABAIXO, b: p.y + BALAO_ABAIXO + BALAO_ALTO};

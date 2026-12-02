@@ -94,3 +94,32 @@ test('o balão largo ao lado da próxima vai para o lado livre, e o toque nele a
   await expect(page.locator('[data-folha="pino"]')).toContainText('P29');
   expect(proxima).not.toBe(vizinha);
 });
+
+// 02/12, em todas as planilhas: no zoom 17, 70 de 5.498 pinos ficavam sem balão em lugar cheio. Com em cima e os
+// lados ocupados, o balão vai para a diagonal, com a setinha no pino.
+test('em cima e dos lados ocupados, o balão vai para a diagonal livre, apontando para o pino', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await montar(page);
+  // no zoom 19, uns 0,29 m por pixel: a do meio e três vizinhas, em pixels (x para a direita, y para baixo)
+  const px = 0.29 / 111320, cos = Math.cos(AQUI[0] * Math.PI / 180);
+  const onde = (x: number, y: number) => ({lat: AQUI[0] - y * px, lng: AQUI[1] + x * px / cos});
+  const ids: string[] = await page.evaluate(([pts]) => {
+    const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+    const ordem: string[] = s.rota.areas.flatMap((a: any) => a.ordem);
+    // a do meio primeiro na rota, para o balão dela ser posto antes
+    ordem.slice(0, 4).forEach((id, k) => Object.assign(s.paradas.find((p: any) => p.id === id), pts[k], {stop: String(20 + k), unidades: 3}));
+    localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+    return ordem.slice(0, 4);
+  }, [[onde(0, 0), onde(-30, -45), onde(50, 0), onde(-50, 0)]] as const);
+  await page.reload();
+  await abrir(page);
+  await verNoMapa(page, AQUI[0], AQUI[1], 19);
+  const marcador = page.locator('.leaflet-marker-icon', {has: page.locator(`.pino[data-ids="${ids[0]}"]`)});
+  const balao = marcador.locator('.balao');
+  await expect(balao).toHaveClass(/a-cima-direita/);
+  // a setinha a uns 8 px à direita do meio do pino: o balão começa logo à esquerda do meio
+  const [b, m] = [(await balao.boundingBox())!, (await marcador.boundingBox())!];
+  expect(Math.abs(b.x - (m.x + m.width / 2 - 8))).toBeLessThan(3);
+  expect(b.y + b.height).toBeLessThan(m.y);
+});
