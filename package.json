@@ -24,7 +24,8 @@
     "test:real": "playwright test --grep @real --workers 6",
     "portas": "node ferramentas/portas.mjs",
     "na-rua": "node ferramentas/na-rua.mjs",
-    "verificados": "node ferramentas/verificados.mjs"
+    "verificados": "node ferramentas/verificados.mjs",
+    "celular": "node ferramentas/celular.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",
