@@ -97,6 +97,10 @@ npm run tipos          # tsc
 npm run test:unidade   # vitest
 npm test               # e2e sobre o build, com nuvem simulada
 npm run rechavear      # recalcula as chaves gravadas (-- gravar para escrever)
+npm run celular        # o celular de teste no USB: Chrome dele na 9222 do PC (-- local, -- foto a.png)
 ```
+
+O celular de teste (moto g54, desde 04/12) fica ligado no PC. Mudança de toque, rolagem ou GPS se confere
+nele também, comandando a página pelo `connectOverCDP` do Playwright. Ele fala com o banco de produção.
 
 Detalhes de produto, backup e publicação estão no [README.md](README.md).
