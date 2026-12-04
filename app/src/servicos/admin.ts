@@ -26,6 +26,7 @@ export interface RotaResumo {
   criado_em: string;
   motorista: string;
   motorista_id?: string;
+  at_id?: string | null;
   // planilha na conta de quem administra é, quase sempre, para ver ou testar
   doAdmin?: boolean;
   pacotes: number;
@@ -144,9 +145,9 @@ export async function listarRotasDoPeriodo(dias = 14): Promise<RotaBase[]> {
   const s = cliente();
   const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
   // em partes: o servidor devolve 1.000 e cala, e 14 dias passam disso com uns 70 motoristas por dia
-  const rotas = await paginado<any>((de, ate) => s.from('rotas').select('id, dia, arquivo, criado_em, motorista_id, perfis(nome, papel)').gte('dia', desde)
+  const rotas = await paginado<any>((de, ate) => s.from('rotas').select('id, dia, at_id, arquivo, criado_em, motorista_id, perfis(nome, papel)').gte('dia', desde)
     .order('dia', {ascending: false}).order('criado_em', {ascending: false}).order('id').range(de, ate));
-  return rotas.map(r => ({id: r.id, dia: r.dia, arquivo: r.arquivo, criado_em: r.criado_em, motorista: r.perfis?.nome || '?', motorista_id: r.motorista_id, doAdmin: r.perfis?.papel === 'admin'}));
+  return rotas.map(r => ({id: r.id, dia: r.dia, at_id: r.at_id ?? null, arquivo: r.arquivo, criado_em: r.criado_em, motorista: r.perfis?.nome || '?', motorista_id: r.motorista_id, doAdmin: r.perfis?.papel === 'admin'}));
 }
 
 export async function contarRotas(rotas: RotaBase[]): Promise<RotaResumo[]> {
@@ -220,7 +221,7 @@ export async function resumoDeHoje(rotas: RotaBase[], motoristas: string[], agor
     marcasDoAdmin.push(...await paginado<MarcaDoAdmin>((de, ate) => s.from('correcoes').select('motorista_id, chave_lugar, criado_em')
       .in('chave_lugar', parte).in('motorista_id', donos).gte('criado_em', desde).order('id').range(de, ate)));
   }));
-  return resumirDia(hoje.map(r => ({id: r.id, motorista: r.motorista, motorista_id: r.motorista_id, arquivo: r.arquivo, criado_em: r.criado_em, doAdmin: r.doAdmin})),
+  return resumirDia(hoje.map(r => ({id: r.id, motorista: r.motorista, motorista_id: r.motorista_id, at_id: r.at_id, arquivo: r.arquivo, criado_em: r.criado_em, doAdmin: r.doAdmin})),
     pacotes, confirmadas, {agora, motoristas, marcasDoAdmin, comPosicao});
 }
 

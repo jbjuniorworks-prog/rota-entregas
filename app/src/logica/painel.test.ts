@@ -134,6 +134,29 @@ describe('rota para conferir', () => {
     expect([d.pacotes, d.entregues, d.pontos.length]).toEqual([1, 1, 1]);
   });
 
+  // Luan, 04/12: a rota da tarde (AT…E6KZP) baixou como "(2)04-12-2026 Luan….xlsx", o mesmo nome da da manhã
+  // (AT…E5O8G). Sem entrega ainda, saía dos números do dia como "repetida". No banco, 15 dias com o mesmo nome e AT
+  // diferentes até 04/12: o "(1)" do celular é quase sempre a segunda rota do dia, não a mesma aberta de novo.
+  it('a segunda rota do dia, com outro AT e o mesmo nome de arquivo, não é repetida', () => {
+    const rotas = [
+      {id: 'manha', motorista: 'Teste', at_id: 'AT20261019AAAAA', arquivo: '19-10-2026 Teste Da Silva.xlsx', criado_em: '2026-10-19T09:00:00Z'},
+      {id: 'tarde', motorista: 'Teste', at_id: 'AT20261019BBBBB', arquivo: '(2)19-10-2026 Teste Da Silva.xlsx', criado_em: '2026-10-19T15:00:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|' + r.id.length, endereco: 'Rua Teste', entregue_em: r.id === 'manha' ? antes(300) : null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Teste']});
+    expect(d.paraConferir).toEqual([]);
+    expect(d.linhas.map(l => l.id).sort()).toEqual(['manha', 'tarde']);
+  });
+  it('o mesmo AT aberto de novo é repetida, com qualquer nome de arquivo', () => {
+    const rotas = [
+      {id: 'primeira', motorista: 'Teste', at_id: 'AT20261019AAAAA', arquivo: '19-10-2026 Teste Da Silva.xlsx', criado_em: '2026-10-19T09:00:00Z'},
+      {id: 'de-novo', motorista: 'Teste', at_id: 'AT20261019AAAAA', arquivo: 'DOC-20261019-WA0003.xlsx', criado_em: '2026-10-19T10:00:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: r.id === 'primeira' ? antes(30) : null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Teste']});
+    expect(d.paraConferir.map(l => [l.id, l.suspeita])).toEqual([['de-novo', {tipo: 'repetida', por: 'at'}]]);
+  });
+
   it('a parada sem pino por fazer entra uma vez por endereço; a entregue e a de rota para conferir, não', () => {
     const rotas = [{id: 'a', motorista: 'Teste', arquivo: null}, {id: 'b', motorista: 'Admin', arquivo: '01-01-2026 x.xlsx', doAdmin: true}];
     const p = (rota_id: string, chave_lugar: string | null, endereco: string, entregue_em: string | null = null, lat: number | null = null) =>

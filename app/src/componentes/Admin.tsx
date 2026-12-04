@@ -852,23 +852,26 @@ function ParadasSemLocal({lista, recarregar}: {lista: SemLocal[]; recarregar: ()
 const entre = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
 const aspas = (xs: string[]) => entre(xs.map(x => `"${x}"`));
 
-// O título diz o que o nome do arquivo tem, não de quem a planilha é: o nome é a única pista.
+// O título diz o que o nome do arquivo tem, não de quem a planilha é. Na repetida com AT, é o AT que diz.
 function tituloDaSuspeita(s: Suspeita): string {
   if (s.tipo === 'outro dia') return `Data ${s.dia} no nome do arquivo`;
-  if (s.tipo === 'repetida') return 'Mesmo nome de arquivo de outra rota de hoje';
+  if (s.tipo === 'repetida') return s.por === 'at' ? 'A mesma rota (mesmo AT) aberta de novo hoje' : 'Mesmo nome de arquivo de outra rota de hoje';
   return s.nomes.length === 1 ? `${aspas(s.palavras)} no nome do arquivo` : 'Nome de outro motorista no nome do arquivo';
 }
 
-// O que se sabe e o que não se achou, separados. A comparação é só pelo nome do arquivo: não diz que
+// O que se sabe e o que não se achou, separados. Fora da repetida com AT, a comparação é só pelo nome do arquivo: não diz que
 // a lista é a mesma, nem quem a abriu, nem que as contas se misturaram.
 function explicacaoDaRota(r: ParaConferir): string[] {
   const s = r.suspeita;
   const quando = (p: {criado_em: string | null; entregues: number}) =>
     `${p.criado_em ? `, aberta às ${hora(p.criado_em)}` : ''}, com ${p.entregues ? `${p.entregues} entrega(s)` : 'nenhuma entrega'}`;
   if (s.tipo === 'outro dia') return [`O nome do arquivo tem a data ${s.dia}, e não a de hoje.`];
-  if (s.tipo === 'repetida') return [r.parecida
-    ? `Outra rota de hoje tem o mesmo nome de arquivo: a da conta de ${r.parecida.motorista}${quando(r.parecida)}.`
-    : 'Outra rota de hoje tem o mesmo nome de arquivo.', 'A comparação é só pelo nome do arquivo.'];
+  if (s.tipo === 'repetida') return s.por === 'at' ? [r.parecida
+    ? `Outra rota de hoje tem o mesmo número de rota (AT): a da conta de ${r.parecida.motorista}${quando(r.parecida)}.`
+    : 'Outra rota de hoje tem o mesmo número de rota (AT).']
+    : [r.parecida
+      ? `Outra rota de hoje tem o mesmo nome de arquivo: a da conta de ${r.parecida.motorista}${quando(r.parecida)}.`
+      : 'Outra rota de hoje tem o mesmo nome de arquivo.', 'A comparação é só pelo nome do arquivo: esta rota não tem o número (AT).'];
   if (s.nomes.length > 1) return [s.palavras.length > 1
     ? `O nome do arquivo tem ${aspas(s.palavras)}, de motoristas diferentes: não dá para dizer de qual é.`
     : `O nome do arquivo tem ${aspas(s.palavras)}, primeiro nome de mais de um motorista (${entre(s.nomes)}): não dá para dizer de qual é.`,

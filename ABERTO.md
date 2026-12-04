@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 25/11/2026.
+Atualizado em 04/12/2026.
 
 ## O que vem agora
 
@@ -153,6 +153,20 @@ Fora da lista:
 - "Falha viva" guarda os defeitos conhecidos sem conserto decidido;
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
+
+## A segunda rota do dia tomada por repetida (04/12, dono: "corridas que são diferentes mas estão iguais e pedindo pra conferir"): na branch `segunda-rota-do-dia`
+
+- **O que aconteceu:** a rota da tarde do Luan (outro AT, 56 pacotes) chegou como "(2)04-12-2026 Luan….xlsx". O
+  painel do dia tira o "(n)" do nome e a deu como "repetida" até a primeira entrega: ficou fora dos números e em
+  "Rotas para conferir", com o "Apagar rota".
+- **Medido no banco:** 15 dias com o mesmo nome de arquivo e AT diferentes (11 eram a segunda rota do mesmo motorista)
+  e 47 com o mesmo AT (de fato a mesma rota).
+- **Feito:** com o AT nas duas rotas, a comparação é pelo AT; sem ele, pelo nome, como antes.
+- Testado: 2 de unidade e 1 e2e. Os dois de unidade e o e2e falham no código de antes.
+- **Visto e sem conserto:** a disputa de 30 m. A `marcas_em_conferencia` já esconde a marca que ficou a até 30 m da
+  porta. A passagem sozinha só aparece quando mudaria a porta.
+- **Para o dono decidir:** Curva do Rio I, 1003. A porta é a da lanchonete, dedução pelo nome em 02/12 e depois
+  no ponto da entrega do Pedro. A marca do Luan de 04/12 ("perto da Josinha bolo") está a 128 m dela.
 
 ## A faixa presa numa curva de longe (01/12, print do dono: "6,2 km, vire à direita" com a porta a 20 m): publicado em 01/12 (#82)
 
