@@ -13,6 +13,8 @@ export interface RotaDoDia {
   arquivo: string | null;
   criado_em?: string;
   motorista_id?: string;
+  // o número da rota na Shopee (AT…): o mesmo é a mesma lista; outro é outra rota, com qualquer nome de arquivo
+  at_id?: string | null;
   // na conta de quem administra entra planilha dos outros de propósito
   doAdmin?: boolean;
 }
@@ -66,9 +68,10 @@ export interface LinhaDoDia extends RotaDoDia {
 // "outro motorista" diz só o que o nome do arquivo tem: as palavras que batem com o primeiro nome
 // de algum motorista e quem tem esse primeiro nome. Mais de uma pessoa possível é ambíguo, e a tela
 // diz isso em vez de escolher uma (antes ficava a primeira da lista).
-export type Suspeita = {tipo: 'outro dia'; dia: string} | {tipo: 'outro motorista'; palavras: string[]; nomes: string[]} | {tipo: 'repetida'};
+export type Suspeita = {tipo: 'outro dia'; dia: string} | {tipo: 'outro motorista'; palavras: string[]; nomes: string[]} | {tipo: 'repetida'; por: 'at' | 'nome'};
 
-// Outra rota de hoje com o mesmo nome de arquivo. É só o nome: não prova que a lista é a mesma.
+// Outra rota de hoje que é a mesma: pelo AT quando as duas o têm; sem ele, só pelo nome do arquivo, que não prova
+// que a lista é a mesma.
 export interface Parecida {
   motorista: string;
   criado_em: string | null;
@@ -152,9 +155,14 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
       ...situacaoDaRota(ps.length, entregues.length, ultima, agora)};
   });
   const hoje = hojeEmMaceio(agora);
+  // Com o AT nas duas, ele decide: o "(1)" e o "(2)" que o celular põe no nome são quase sempre a segunda rota do
+  // dia (Luan, 04/12, à tarde: outro AT, 56 pacotes, fora dos números como "repetida"), e a mesma lista pode
+  // chegar com outro nome ("DOC-…-WA0010.xlsx" do WhatsApp). O nome fica para a rota sem AT.
+  const mesmaPlanilha = (l: LinhaDoDia, o: LinhaDoDia) => o.id !== l.id && (l.at_id && o.at_id ? l.at_id === o.at_id
+    : !!o.arquivo && !!l.arquivo && nomeDaPlanilha(o.arquivo) === nomeDaPlanilha(l.arquivo));
   // a que fica é a que tem entrega; sem entrega nas duas, a primeira enviada
-  const repetida = (l: LinhaDoDia) => !!l.arquivo && !l.entregues && todas.some(o => o.id !== l.id && !!o.arquivo
-    && nomeDaPlanilha(o.arquivo) === nomeDaPlanilha(l.arquivo!) && (o.entregues > 0 || (o.criado_em || '') < (l.criado_em || '')));
+  const repetida = (l: LinhaDoDia) => !l.entregues && todas.some(o => mesmaPlanilha(l, o) && (o.entregues > 0 || (o.criado_em || '') < (l.criado_em || '')));
+  // a de outro motorista se procura pelo nome, que é o que a tela diz ter comparado
   const mesmoNome = (l: LinhaDoDia, o: LinhaDoDia) => o.id !== l.id && !!o.arquivo && !!l.arquivo && nomeDaPlanilha(o.arquivo) === nomeDaPlanilha(l.arquivo);
   const resumo = (o: LinhaDoDia): Parecida => ({motorista: o.motorista, criado_em: o.criado_em ?? null, entregues: o.entregues});
   const parecidaCom = (l: LinhaDoDia, s: Suspeita): Parecida | null | undefined => {
@@ -165,7 +173,7 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
       return o ? resumo(o) : null;
     }
     if (s.tipo === 'repetida') {
-      const o = todas.filter(o => mesmoNome(l, o)).sort((a, b) => b.entregues - a.entregues || (a.criado_em || '').localeCompare(b.criado_em || ''))[0];
+      const o = todas.filter(o => mesmaPlanilha(l, o)).sort((a, b) => b.entregues - a.entregues || (a.criado_em || '').localeCompare(b.criado_em || ''))[0];
       return o ? resumo(o) : null;
     }
     return undefined;
@@ -173,7 +181,7 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
   const paraConferir: ParaConferir[] = [];
   const linhas: LinhaDoDia[] = [];
   for (const l of todas) {
-    const s = suspeitaDaRota(l.arquivo, hoje, l.motorista, motoristas, !!l.doAdmin, l.entregues) ?? (repetida(l) ? {tipo: 'repetida' as const} : null);
+    const s = suspeitaDaRota(l.arquivo, hoje, l.motorista, motoristas, !!l.doAdmin, l.entregues) ?? (repetida(l) ? {tipo: 'repetida' as const, por: todas.some(o => mesmaPlanilha(l, o) && !!l.at_id && !!o.at_id) ? 'at' as const : 'nome' as const} : null);
     if (!s) { linhas.push(l); continue; }
     const parecida = parecidaCom(l, s);
     paraConferir.push({...l, suspeita: s, ...(parecida !== undefined ? {parecida} : {}),

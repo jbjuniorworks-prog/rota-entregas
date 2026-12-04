@@ -246,6 +246,27 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       await expect(item.getByRole('button')).toHaveText(['Ver no mapa', 'Apagar rota']);
     });
 
+    // Luan, 04/12: a rota da tarde chegou como "(2)…", outro AT, e sumiu dos números do dia até a primeira entrega
+    test('a segunda rota do dia, com outro AT, fica nas rotas de hoje; o mesmo AT aberto de novo vai para conferir', async ({page, nuvem}) => {
+      const manha = antes(400);
+      nuvem.tabelas = {
+        perfis: [LUAN],
+        rotas: [
+          {...rota('r-manha', LUAN, planilha('Luan Inventado Teste'), manha), at_id: 'AT20260101AAAAA'},
+          {...rota('r-tarde', LUAN, '(2)' + planilha('Luan Inventado Teste'), antes(60)), at_id: 'AT20260101BBBBB'},
+          {...rota('r-zap', LUAN, 'DOC-20260101-WA0003.xlsx', antes(50)), at_id: 'AT20260101AAAAA'},
+        ],
+        pacotes: [pacote('r-manha', 1, {entregue_em: antes(300)}), pacote('r-tarde', 2), pacote('r-zap', 1)],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('[data-rota-hoje="r-tarde"]')).toHaveCount(1);
+      await expect(page.locator('[data-para-conferir="r-tarde"]')).toHaveCount(0);
+      const zap = page.locator('[data-para-conferir="r-zap"]');
+      await expect(zap).toContainText('A mesma rota (mesmo AT) aberta de novo hoje');
+      await expect(zap.locator('[data-explicacao]')).toHaveText([`Outra rota de hoje tem o mesmo número de rota (AT): a da conta de Luan, aberta às ${horaDe(manha)}, com 1 entrega(s).`]);
+    });
+
     test('sem a mesma planilha na outra conta, diz que não encontrou', async ({page, nuvem}) => {
       doPrint(nuvem);
       nuvem.tabelas.rotas[0].arquivo = planilha('Outro Nome Inventado');
