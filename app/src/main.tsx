@@ -5,6 +5,7 @@ import * as A from './acoes';
 import {Cabecalho} from './componentes/comuns';
 import {TelaEntrar} from './componentes/Conta';
 import {MenuMais} from './componentes/MenuMais';
+import {PerguntaDaPorta} from './componentes/PerguntaDaPorta';
 import {TelaAreas, TelaCelular, TelaSaida} from './componentes/TelaAjustes';
 import {TelaRelato} from './componentes/TelaRelato';
 import {TelaConferir} from './componentes/TelaConferir';
@@ -165,6 +166,7 @@ function App() {
       {ui.tela === 'admin' && <Suspense fallback={<div className="info">Abrindo…</div>}><TelaAdmin /></Suspense>}
     </div>
     {ui.menu && <MenuMais />}
+    <PerguntaDaPorta />
   </div>;
 }
 
