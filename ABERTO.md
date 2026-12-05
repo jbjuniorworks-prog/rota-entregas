@@ -154,7 +154,21 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Porta errada: só esta entrada ou o endereço todo (05/12, dono: "não foi lido o resto do endereço da pessoa pra diferenciar dos pinos verificados"): na branch `qual-porta`
+## O mapa do Admin travando (05/12, dono: "na página de admin está travando o mapa das entregas"): na branch `gps-fora-da-rota`
+
+- **Causa, medida:** desde 27/11 o GPS fica ligado em qualquer tela, e cada leitura redesenhava o app inteiro. No
+  Admin, isso redesenhava centenas de endereços e os pinos do dia. Com o volume de 05/12 (472 pacotes do dia) e o
+  processador 4x mais lento, 15 s com o GPS andando deram 15 travadas e 2,5 s parados. Com o GPS parado, nenhuma.
+- **Feito:** fora da Rota, a leitura do GPS fica guardada sem redesenhar a tela. A bolinha só existe na Rota, e a
+  troca de tela já redesenha com a leitura mais nova. Medido depois: nenhuma travada, e arrastar o mapa caiu de
+  1,9 s para 0,75 s.
+- Testado: 1 e2e (`gps-fora-da-rota.spec.ts`). Falha no código de antes (4 redesenhos em 4 leituras). Na Rota nada
+  muda: os testes da faixa e da bolinha passam com e sem a linha. Não visto no celular.
+- **Sem conserto ainda:** a demora para abrir o Admin (5 a 7,5 s no processador lento). Candidatas: 330 marcas
+  pendentes antigas que a `marcas_em_conferencia` recalcula a cada abertura (algumas de outubro), os pinos do dia
+  como elementos da página, e as consultas em paralelo. Medir cada uma antes de mexer.
+
+## Porta errada: só esta entrada ou o endereço todo (05/12, dono: "não foi lido o resto do endereço da pessoa pra diferenciar dos pinos verificados"): publicado em 05/12 (#98)
 
 - **O que acontecia:** a porta verificada do número era de outro cliente. O "Porta errada? Estou aqui" só trocava a do
   número, e na conta de motorista isso vira disputa no Admin. O "Outra porta deste número? Separar aqui" não foi
