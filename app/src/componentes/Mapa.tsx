@@ -187,8 +187,12 @@ interface NoMapa {
   lng: number;
 }
 
+// quantas vezes o mapa redesenhou, para o teste ver o que redesenha a tela (gps-fora-da-rota.spec.ts)
+let redesenhos = 0;
+
 export default function Mapa() {
   const {e, ui} = useLoja();
+  redesenhos++;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const camadaFundo = useRef<L.LayerGroup | null>(null);
@@ -397,6 +401,7 @@ export default function Mapa() {
       // girar à mão sem os dois dedos, e quanto o mapa está girado na tela agora
       girarAMao: (g: number) => { loja.ui.giroManual = g; loja.mudou(false); },
       giroNaTela: () => animacao.naTela,
+      redesenhos: () => redesenhos,
       // os traços da linha da rota que estão desenhados
       linhaDaRota: () => {
         const tracos: [number, number][][] = [];

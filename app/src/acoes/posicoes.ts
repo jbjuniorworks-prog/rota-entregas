@@ -903,7 +903,11 @@ export function seguirMinhaPosicao(): () => void {
       ui.cartaoDesde = r.desde;
       if (r.fechar) { ui.cartaoTrocouEm = Date.now(); irPara('rota'); return; }
     }
-    loja.mudou(false);
+    // A bolinha, a linha a partir dele e o seguir só existem na Rota. Nas outras telas a leitura fica
+    // guardada sem redesenhar: no Admin, cada uma redesenhava centenas de endereços e os pinos do dia
+    // (dono, 05/12: "está travando o mapa das entregas"). Voltando para a Rota, a troca de tela já
+    // redesenha com a leitura mais nova.
+    if (ui.tela === 'rota') loja.mudou(false);
   }, () => {}, {enableHighAccuracy: true, maximumAge: 5000, timeout: 20000});
   return () => { navigator.geolocation.clearWatch(vigia); marcarNoCaminho('fora'); };
 }
