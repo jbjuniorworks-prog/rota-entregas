@@ -217,7 +217,8 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
         onClick={() => A.contar('maps-varios')} target="_blank" rel="noopener">Maps com as próximas {paradasDoTrecho}</a>
     </div>}
     {/* Na porta verificada, o conserto fica no cartão (dono, 25/11): por Conferir endereços eram
-        seis toques e uma busca digitada. A pergunta de podeMexer segura o toque errado. */}
+        seis toques e uma busca digitada. A pergunta dele segura o toque errado; com complemento e
+        longe da porta, ela é "qual porta" (acoes/posicoes.ts, estouAqui). */}
     {confirmada && <button className="link" data-acao="porta-errada" data-ids={abertas[0].id} onClick={() => { A.contar('porta-errada'); A.estouAqui(abertas[0]); }}>Porta errada? Estou aqui</button>}
     {/* outro cliente no mesmo número (dono, 01/12): a porta do complemento, sem mexer na do número */}
     {confirmada && abertas.length === 1 && !abertas[0].separada && complementoDaParada(abertas[0].texto, abertas[0].bairro, loja.e.cidade)

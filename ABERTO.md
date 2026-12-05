@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 04/12/2026.
+Atualizado em 05/12/2026.
 
 ## O que vem agora
 
@@ -153,6 +153,27 @@ Fora da lista:
 - "Falha viva" guarda os defeitos conhecidos sem conserto decidido;
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
+
+## Porta errada: só esta entrada ou o endereço todo (05/12, dono: "não foi lido o resto do endereço da pessoa pra diferenciar dos pinos verificados"): na branch `qual-porta`
+
+- **O que acontecia:** a porta verificada do número era de outro cliente. O "Porta errada? Estou aqui" só trocava a do
+  número, e na conta de motorista isso vira disputa no Admin. O "Outra porta deste número? Separar aqui" não foi
+  usado nenhuma vez.
+- **Medido antes:** regra pelo GPS (13/70 certas), texto parecido (2/5) e aviso "confira o complemento" (5 certos em
+  41, perde 185 de 190) foram recusados. O "Porta errada" foi tocado 46 vezes desde 25/11.
+- **Feito:** na porta verificada, com complemento e a mais de 30 m dela, o botão pergunta "Qual porta você está
+  marcando?": "Só '…' fica aqui" (a porta do complemento, sem disputa: a chave CEP|número|complemento não tem porta
+  verificada) ou "O endereço todo é aqui" (o caminho de antes). Sem complemento, perto da porta ou a mais de 3 km:
+  como antes. Visual levado ao grupo antes. Contas `porta-so-desta` e `porta-do-endereco-todo`.
+- Testado: 6 e2e (`qual-porta.spec.ts`). Os 4 da pergunta falham no código de antes; duas sabotagens (responder
+  "só esta" com a do número, e tirar a régua dos 30 m) fazem falhar o teste de cada uma. Não visto no celular.
+- **Item futuro:** o link "Outra porta deste número? Separar aqui" ficou repetido; tirar depois de ler as contas.
+- **Curva do Rio I, 1003, decidido com os dados:** são dois clientes. "Proximo lanchonete da josinha" (Pedro, 02/12,
+  "Portão grande branco") e "Perto d josinha bolo cs decaro" (Luan, 04/12, "final da rua"), 128 m um do outro. O
+  Definir de 04/12 levou a porta do número para o do Luan. Conserto proposto: porta separada para o do Pedro.
+- **Visto, sem conserto (João, áudio no grupo):** ao arrumar um pino até 25 m de outra entrega marcada, o "Pôr esta no
+  mesmo ponto?" leva o pino para a coordenada exata da vizinha. Rua José da Vitória, 600, 03/12: duas vezes no ponto
+  do 530 em 40 s. Medir antes de mudar.
 
 ## A segunda rota do dia tomada por repetida (04/12, dono: "corridas que são diferentes mas estão iguais e pedindo pra conferir"): na branch `segunda-rota-do-dia`
 

@@ -752,26 +752,80 @@ export async function pedirLocalizacao(p: Parada) {
 // adiante. O "Porta errada? Estou aqui" trocava a porta do número para todos. Aqui, como o "Separar como outra
 // porta" do Admin: a entrada do complemento ganha a porta onde ele está, e a do número fica.
 export function outraPortaAqui(p: Parada) {
-  const cidade = e().cidade;
-  const complemento = complementoDaParada(p.texto, p.bairro, cidade);
+  const complemento = complementoDaParada(p.texto, p.bairro, e().cidade);
   if (!complemento) { status('Esta entrega não tem complemento: não há outra porta para separar.', 5000); return; }
-  const endereco = p.texto.split(',').slice(0, 2).join(',').trim();
   if (!confirm(`Separar como outra porta?
 
-A entrada "${complemento}" de ${endereco} passa a ter a porta onde você está. A porta verificada do número continua a mesma, para os outros clientes.`)) return;
+A entrada "${complemento}" de ${enderecoCurto(p)} passa a ter a porta onde você está. A porta verificada do número continua a mesma, para os outros clientes.`)) return;
+  comMinhaPosicao((lat, lng, precisao) => separarAqui(p, complemento, lat, lng, precisao, 'outra-porta-aqui'));
+}
+
+const enderecoCurto = (p: Parada) => p.texto.split(',').slice(0, 2).join(',').trim();
+
+// A porta do complemento onde ele está, pela chave CEP|número|complemento: a nuvem não tem porta verificada
+// nela, então a marca vale sem disputa, e a do número fica para os outros clientes. A próxima planilha com
+// esse complemento já chega separada (separarAsConhecidas).
+function separarAqui(p: Parada, complemento: string, lat: number, lng: number, precisao: number, botao: string) {
+  const margem = Math.round(precisao);
+  if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) { status('Porta não separada.', 3000); return; }
+  marcarSeparada(p, e().cidade);
+  contar(botao);
+  portaDaEntrega([p], lat, lng, precisao);
+  status(`Separada: a entrada "${complemento}" tem a porta dela, aqui. A porta de ${enderecoCurto(p)} continua a mesma para os outros clientes.`, 8000);
+}
+
+// Dono, 05/12: "não foi lido o resto do endereço da pessoa pra diferenciar dos pinos verificados". Na porta
+// verificada do número que era de outro cliente, o "Porta errada? Estou aqui" só sabia trocar a do número, e
+// com a conta de motorista isso vira disputa no Admin; o "Separar aqui" do cartão não foi usado nenhuma vez.
+// Na porta verificada, com complemento, a mais de 30 m dela (até ali a nuvem a trata como a mesma porta), ele
+// diz qual porta está marcando. Sem complemento, perto da porta, ou longe demais para ser a porta: como antes.
+export function estouAqui(p: Parada) {
+  const complemento = p.precisao === 'confirmado' && !p.separada && p.lat != null && p.lng != null
+    ? complementoDaParada(p.texto, p.bairro, e().cidade) : '';
+  if (!complemento) {
+    if (!podeMexer(p)) return;
+    comMinhaPosicao((lat, lng, precisao) => marcarNaPorta(p, lat, lng, precisao));
+    return;
+  }
   comMinhaPosicao((lat, lng, precisao) => {
-    const margem = Math.round(precisao);
-    if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) { status('Porta não separada.', 3000); return; }
-    marcarSeparada(p, cidade);
-    contar('outra-porta-aqui');
-    portaDaEntrega([p], lat, lng, precisao);
-    status(`Separada: a entrada "${complemento}" tem a porta dela, aqui. A do número não mudou.`, 6000);
+    if (loja.parada(p.id) !== p) return;
+    const metros = haversine(p as Ponto, {lat, lng});
+    if (longeDaPorta(p, {lat, lng})) { marcarNaPorta(p, lat, lng, precisao); return; }
+    if (metros <= MESMA_PORTA) {
+      if (podeMexer(p)) marcarNaPorta(p, lat, lng, precisao);
+      else status('');
+      return;
+    }
+    status('');
+    ui.qualPorta = {id: p.id, lat, lng, precisao, metros: Math.round(metros), complemento};
+    loja.mudou(false);
   });
 }
 
-export function estouAqui(p: Parada) {
-  if (!podeMexer(p)) return;
-  comMinhaPosicao((lat, lng, precisao) => marcarNaPorta(p, lat, lng, precisao));
+function respondeuQualPorta() {
+  const q = ui.qualPorta;
+  ui.qualPorta = null;
+  const p = q && loja.parada(q.id);
+  if (!p) loja.mudou(false);
+  return q && p ? {q, p} : null;
+}
+
+export function soEstaPortaAqui() {
+  const r = respondeuQualPorta();
+  if (r) separarAqui(r.p, r.q.complemento, r.q.lat, r.q.lng, r.q.precisao, 'porta-so-desta');
+}
+
+// O caminho de antes, sem a pergunta do podeMexer: a resposta já foi esta.
+export function enderecoTodoAqui() {
+  const r = respondeuQualPorta();
+  if (!r) return;
+  contar('porta-do-endereco-todo');
+  marcarNaPorta(r.p, r.q.lat, r.q.lng, r.q.precisao);
+}
+
+export function cancelarQualPorta() {
+  ui.qualPorta = null;
+  status('Porta não alterada.', 3000);
 }
 
 // A porta vista por quem acabou de entregar nela. Correção e passagem saem da MESMA leitura, e é

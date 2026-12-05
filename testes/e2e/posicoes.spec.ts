@@ -275,7 +275,9 @@ test.describe('corrigir pela localização do motorista', () => {
     const antes = await page.evaluate(t => {
       const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
       const p = s.paradas.find((x: any) => x.texto.includes(t));
-      Object.assign(p, {precisao: 'confirmado', exibido: 'Endereço verificado: 2 entregas feitas aqui'});
+      // sem complemento: com ele, longe da porta, o "Estou aqui" pergunta qual porta (qual-porta.spec.ts)
+      const [rua, numero] = p.texto.split(',');
+      Object.assign(p, {precisao: 'confirmado', exibido: 'Endereço verificado: 2 entregas feitas aqui', texto: `${rua},${numero}`, bairro: ''});
       localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
       return {lat: p.lat, lng: p.lng};
     }, RUA_D);
@@ -284,11 +286,11 @@ test.describe('corrigir pela localização do motorista', () => {
     await aba(page, '2. Conferir');
     // a verificada fica recolhida no fim da lista (07/10)
     await page.locator('[data-grupo="verificadas"] summary').click();
-    const cartao = page.locator('[data-item]').filter({hasText: RUA_D});
+    const cartao = page.locator('[data-item]').filter({hasText: 'Rua D, 49'});
     const onde = () => page.evaluate(t => {
       const p = JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.texto.includes(t));
       return {lat: p.lat, lng: p.lng};
-    }, RUA_D);
+    }, 'Rua D, 49');
 
     await cartao.getByRole('button', {name: 'Estou aqui'}).click();
     // curta desde 25/11, para ser lida de capacete: o que muda e quem fica sabendo

@@ -246,6 +246,16 @@ details summary{font-weight:600;cursor:pointer;padding:8px 0}
 .item-menu:active{background:#f3f4f6}
 .item-menu.perigo{color:var(--bad)}
 .item-menu.separado{margin-top:10px;border-top:1px solid var(--bd);border-radius:0}
+/* "Qual porta você está marcando?" (componentes/PerguntaDaPorta.tsx) */
+.qual-porta{display:grid;gap:12px;padding:20px 16px calc(22px + env(safe-area-inset-bottom))}
+.qual-porta h2{margin:0;font-size:22px;line-height:1.25}
+.qual-porta p{margin:0;font-size:16px;color:var(--mut)}
+.qual-porta .resposta{display:grid;gap:2px;min-height:64px;padding:12px 14px;border:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px var(--bd);font:inherit;color:var(--tx);text-align:left;cursor:pointer}
+.qual-porta .resposta b{font-size:18px}
+.qual-porta .resposta span{font-size:14px;color:var(--mut)}
+.qual-porta .resposta.principal{background:#15803d;box-shadow:none;color:#fff}
+.qual-porta .resposta.principal span{color:#fff}
+.qual-porta .btn{min-height:48px}
 .grupo-menu{padding:14px 6px 2px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 /* as chaves de "Ajustes deste celular": o estado à vista */
 .chave{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 4px;border:0;border-bottom:1px solid var(--bd);background:none;font:inherit;color:var(--tx);text-align:left;cursor:pointer}
