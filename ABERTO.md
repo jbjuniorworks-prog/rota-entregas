@@ -154,6 +154,23 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## As próximas paradas na faixa da chegada (06/12, dono, na rua, com foto da faixa "Chegando P31 ×3": "mostrar também as próximas P que estão sendo seguidas, para o entregador já ver ou pegar os pacotes"): na branch `proximas-na-faixa`
+
+- **O que faz:** chegando, a faixa ganha a linha "Depois: P11 ×2 · P21", com as 2 paradas da Shopee seguintes na
+  ordem da rota. Só no "Chegando": no resto do caminho a faixa fica só com a curva. O dono escolheu 2 ("2 deve ta
+  bom"), olhando o desenho de antes e depois.
+- **A regra** (`depoisDaVez`, `logica/linhaQueFalta.ts`):
+  - um pino é uma parada na linha, como na etiqueta da chegada;
+  - a entregue e a deixada para depois não entram;
+  - a mesma parada da Shopee em pinos seguidos é uma só, com os pacotes somados: o print do app mostrou
+    "P11 · P11";
+  - uma entrega sem número da Shopee corta a linha ali, em vez de ser pulada calada.
+- **Limite:** a faixa só existe com o guia das curvas ligado. Quem desligou não vê a linha.
+- **Testado:** 7 testes de unidade e 2 e2e em `faixa-da-curva.spec.ts` (412×915). Cada regra foi sabotada e o
+  teste dela quebrou. Bateria: tipos, 920 de unidade, 522 e2e. As planilhas reais não rodaram: o
+  `planilhas-reais.spec.ts` não liga o GPS, e a faixa só aparece com ele.
+- **Falta:** ver na rua, num celular de verdade.
+
 ## O caminho gravado para a nuvem (05/12, dono: "parece que não serve de nada o gravando a rota lá, não mapeamos melhor, várias ruas que entramos não ganham desenho no mapa"): publicado em 06/12 (#102); 037 rodada pelo dono em 06/12 (conferido: a tabela responde, vazia, e a função recusa chamada sem conta)
 
 - **Causa:** o Teste do caminho (24/11) guardava os pontos só no celular, para medir bateria e cobertura. Nada

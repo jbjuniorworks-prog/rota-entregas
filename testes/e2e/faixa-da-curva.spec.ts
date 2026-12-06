@@ -63,6 +63,26 @@ test('a faixa mostra a curva até a próxima e, feita a curva, a chegada', async
   await expect(faixa(page).locator('[data-etiqueta]')).toHaveText(/^(P\d+|ADS)/);
 });
 
+// Dono, 06/12, na rua: chegando, ver as próximas paradas da Shopee para já pegar os pacotes delas.
+test('chegando, a faixa mostra as paradas seguintes na ordem da rota', async ({page, context}) => {
+  const {ate, curva} = await comAFaixa(page, context);
+  await context.setGeolocation({latitude: curva().lat, longitude: curva().lng, accuracy: 8});
+  await expect(faixa(page).locator('[data-frase]')).toHaveText('Chegando');
+  // a seguinte é a primeira da ordem depois da da vez que não está no mesmo pino que ela
+  const e = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!));
+  const ordem: string[] = e.rota.areas.flatMap((x: any) => x.ordem);
+  const ps = ordem.map(id => e.paradas.find((p: any) => p.id === id));
+  const seguinte = ps.slice(ordem.indexOf(ate.id) + 1).find((p: any) => !p.entregue && metros(p, ate) > 10);
+  const nome = seguinte.stop ? `P${seguinte.stop}` : 'ADS';
+  await expect(faixa(page).locator('[data-proximas]')).toHaveText(new RegExp(String.raw`^Depois: ${nome}( ×\d+)? · (P\d+|ADS)`));
+});
+
+test('longe da chegada, a faixa não mostra as paradas seguintes', async ({page, context}) => {
+  await comAFaixa(page, context);
+  await expect(faixa(page).locator('[data-frase]')).toHaveText('Av. Principal');
+  await expect(faixa(page).locator('[data-proximas]')).toHaveCount(0);
+});
+
 // Print de 01/12: "6,2 km, vire à direita" com a porta a 20 m. Com a tela apagada, o GPS não chegou perto
 // da curva; ele chega na porta por outro lado e a faixa ficava presa nela.
 test('chegou na porta sem o GPS ver a curva: a faixa diz que está chegando', async ({page, context}) => {

@@ -1,4 +1,6 @@
 import {haversine} from './geo';
+import {blocos} from './otimizacao';
+import {etiquetaDaParada, numerosDaShopee} from './paradasDaShopee';
 import type {Parada, Ponto, Rota} from './tipos';
 
 // Dono, 26/11, com a foto do mapa na rua: "pinos que foram feitos não precisam mais estar com
@@ -125,4 +127,24 @@ export function destinoDaVez(rota: Rota, parada: (id: string) => Parada | undefi
     return {id: p.id, area, trecho: null};
   }
   return caminhoDaProxima(rota, parada);
+}
+
+// As paradas da Shopee que vêm depois da da vez, na ordem da rota (dono, 06/12, na rua: chegando, já pegar os
+// pacotes das próximas). Um pino é uma parada na linha, como na faixa da chegada, e a mesma parada da Shopee em
+// pinos seguidos é uma só, com os pacotes somados: "P11 · P11" fazia parecer duas. Uma entrega sem número da
+// Shopee corta a lista ali: pular calado uma parada faria ele pegar os pacotes da errada.
+export function depoisDaVez(rota: Rota, parada: (id: string) => Parada | undefined, vez: string, n = 2): string[] {
+  const grupos: Parada[][] = [];
+  const qual = (ps: Parada[]) => numerosDaShopee(ps).join('+') + (ps.some(p => p.adicional) ? ' ADS' : '');
+  for (const ra of rota.areas) for (const b of blocos(ra.ordem, parada)) {
+    if (b.includes(vez)) continue;
+    const abertas = b.map(parada).filter((p): p is Parada => !!p && !p.entregue && !p.adiada);
+    if (!abertas.length) continue;
+    if (!etiquetaDaParada(abertas)) return grupos.map(etiquetaDaParada);
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && qual(ultimo) === qual(abertas)) { ultimo.push(...abertas); continue; }
+    if (grupos.length >= n) break;
+    grupos.push(abertas);
+  }
+  return grupos.map(etiquetaDaParada);
 }
