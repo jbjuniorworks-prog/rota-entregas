@@ -73,3 +73,45 @@ test('o pino tocado colado no alto do mapa desce até o balão caber', async ({p
   // o balão fica uns 36 px acima do topo do pino
   expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify(onde)}`).toBeGreaterThanOrEqual(onde.mapaTopo);
 });
+
+// No CI de 06/12 o cartão terminou de crescer depois de o pino já estar à vista, e o ajuste ao tamanho novo (que
+// mantém o meio) levou o pino para fora. Aqui o cartão cresce de propósito logo depois de abrir.
+test('o cartão que cresce depois de abrir não leva o pino tocado para trás dele', async ({page}) => {
+  await abrir(page);
+  await carregar(page, 'testes/planilhas/rota-d.xlsx');
+  await montar(page);
+  await garantirMapa(page);
+  const ps = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.filter((p: any) => p.lat != null));
+  await verNoMapa(page, ps[10].lat, ps[10].lng, 17);
+  await page.waitForTimeout(800);
+  const alvo = await page.evaluate(() => {
+    const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect(), cart = document.querySelector('[data-folha]')!.getBoundingClientRect();
+    const baixo = Math.min(cart.top, mapa.bottom), meio = mapa.top + (baixo - mapa.top) * 0.55;
+    const pinos = [...document.querySelectorAll('#map .leaflet-marker-icon .pino')].map(p => {
+      const r = p.getBoundingClientRect();
+      return {ids: (p as HTMLElement).dataset.ids!, y: r.top + r.height / 2, x: r.left + r.width / 2};
+    }).filter(p => p.x > 40 && p.x < innerWidth - 40 && p.y > meio && p.y < baixo - 30);
+    // o mais baixo: é o que o cartão crescendo alcança
+    return pinos.sort((a, b) => b.y - a.y)[0];
+  });
+  expect(alvo, 'a premissa: um pino abaixo do meio do mapa').toBeTruthy();
+  await page.locator(`#map .pino[data-ids="${alvo.ids}"]`).click();
+  await expect(page.locator('[data-folha="pino"]')).toBeVisible();
+  // o painel do cartão cresce 120 px logo depois de abrir, como o conteúdo chegando numa máquina lenta: o mapa
+  // encolhe por baixo e o ajuste ao tamanho novo leva o meio (e o pino) para cima e para baixo
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    const painel = document.getElementById('painel')!;
+    const h = painel.getBoundingClientRect().height;
+    painel.style.maxHeight = 'none';
+    painel.style.height = `${h + 120}px`;
+  });
+  await page.waitForTimeout(1000);
+  const onde = await page.evaluate(ids => {
+    const p = document.querySelector(`#map .pino[data-ids="${ids}"]`)!.getBoundingClientRect();
+    const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect(), cart = document.querySelector('[data-folha="pino"]')!.getBoundingClientRect();
+    return {topo: Math.round(p.top), base: Math.round(p.bottom), mapaTopo: Math.round(mapa.top), cartaoTopo: Math.round(cart.top)};
+  }, alvo.ids);
+  expect(onde.base, `o pino acima do cartão: ${JSON.stringify(onde)}`).toBeLessThanOrEqual(onde.cartaoTopo);
+  expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify(onde)}`).toBeGreaterThanOrEqual(onde.mapaTopo);
+});

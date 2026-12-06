@@ -73,6 +73,11 @@ function seguirAgora(): boolean {
 // Quanto do pino fica acima do ponto da entrega: o pino (30 px, a ponta no ponto) e o balão da parada em cima.
 const PINO_E_BALAO = 30 + BALAO_ACIMA;
 const FOLGA_DO_PINO = 8;
+// O cartão pode crescer depois do primeiro quadro (o conteúdo dele chegando, a máquina lenta: no CI de 06/12 o
+// ajuste ao tamanho novo, que mantém o meio, levou o pino 200 px para cima depois de ele já estar à vista). Até
+// este tempo depois de abrir, cada mudança de tamanho do mapa confere de novo.
+const CONFERIR_O_PINO_MS = 1500;
+let pinoParaMostrar: {chave: string; ate: number} | null = null;
 
 function mostrarPinoAberto(m: L.Map, chave: string) {
   const ui = loja.ui;
@@ -443,6 +448,7 @@ export default function Mapa() {
     const tamanho = new ResizeObserver(() => {
       if (giro.current != null) aplicarGiro(m, giro.current);
       if (div.current?.offsetWidth) m.invalidateSize();
+      if (pinoParaMostrar && Date.now() < pinoParaMostrar.ate) mostrarPinoAberto(m, pinoParaMostrar.chave);
     });
     tamanho.observe(div.current!);
     tamanho.observe(div.current!.parentElement!);
@@ -681,7 +687,8 @@ export default function Mapa() {
     const aberto = ui.pino ? ui.pino.join('+') : null;
     if (aberto !== pinoMostrado.current) {
       pinoMostrado.current = aberto;
-      if (aberto && giro.current == null) requestAnimationFrame(() => requestAnimationFrame(() => mostrarPinoAberto(m, aberto)));
+      pinoParaMostrar = aberto && giro.current == null ? {chave: aberto, ate: Date.now() + CONFERIR_O_PINO_MS} : null;
+      if (pinoParaMostrar) requestAnimationFrame(() => requestAnimationFrame(() => mostrarPinoAberto(m, aberto!)));
     }
     const voltou = seguir && !seguia.current;
     seguia.current = seguir;
