@@ -70,6 +70,29 @@ function seguirAgora(): boolean {
   return !!eu && ui.seguindo && ui.tela === 'rota' && !pausaDoSeguir() && eu.precisao <= SEGUIR_ATE_M;
 }
 
+// Quanto do pino fica acima do ponto da entrega: o pino (30 px, a ponta no ponto) e o balão da parada em cima.
+const PINO_E_BALAO = 30 + BALAO_ACIMA;
+const FOLGA_DO_PINO = 8;
+
+function mostrarPinoAberto(m: L.Map, chave: string) {
+  const ui = loja.ui;
+  if (!ui.pino || ui.pino.join('+') !== chave || ui.tela !== 'rota') return;
+  const p = loja.parada(ui.pino[0]);
+  if (p?.lat == null || p.lng == null) return;
+  m.invalidateSize({pan: false});
+  const caixa = m.getContainer().getBoundingClientRect();
+  const cartao = document.querySelector('[data-folha="pino"]')?.getBoundingClientRect();
+  const faixa = document.querySelector('.sob-o-topo')?.getBoundingClientRect();
+  const alto = Math.max(caixa.top, faixa && faixa.height ? faixa.bottom : caixa.top) + PINO_E_BALAO + FOLGA_DO_PINO;
+  const baixo = Math.min(caixa.bottom, cartao ? cartao.top : caixa.bottom) - FOLGA_DO_PINO;
+  const pt = m.latLngToContainerPoint([p.lat, p.lng]);
+  const y = caixa.top + pt.y, x = caixa.left + pt.x;
+  // pouco espaço entre a faixa e o cartão: fica embaixo, que é onde o pino toca o chão
+  const dy = y > baixo ? y - baixo : y < alto && baixo - alto > 0 ? y - alto : 0;
+  const dx = x < caixa.left + 30 ? x - caixa.left - 30 : x > caixa.right - 30 ? x - caixa.right + 30 : 0;
+  if (dx || dy) m.panBy([dx, dy], {animate: true, duration: 0.25});
+}
+
 // O número do grupo, no meio do círculo que ele desenhou: é a ordem em que a rota vai passar.
 const numeroDoGrupo = (n: number, cor: string) => L.divIcon({
   className: '', iconSize: [28, 28], iconAnchor: [14, 14],
@@ -239,6 +262,8 @@ export default function Mapa() {
   const linhaComGps = useRef(false);
   const enquadrado = useRef(0);
   const focado = useRef(0);
+  // o último pino aberto que já foi posto à vista (mostrarPinoAberto)
+  const pinoMostrado = useRef<string | null>(null);
   const marcado = useRef(0);
   const seguido = useRef<Leitura | null>(null);
   const suspeita = useRef<Leitura | null>(null);
@@ -649,6 +674,14 @@ export default function Mapa() {
       const p = loja.parada(ui.pino[0]);
       m.invalidateSize({pan: true});
       if (p?.lat != null && p.lng != null) m.setView([p.lat, p.lng], m.getZoom(), {animate: false});
+    }
+    // O pino tocado à vista, acima do cartão que ele abriu (visto no celular de teste, 05/12): o cartão sobe, o
+    // mapa encolhe mantendo o meio, e o pino tocado perto do pé ficava atrás do cartão; perto do alto, o balão
+    // ficava atrás da faixa da curva. Depois de o cartão assentar, o mapa anda só o que falta.
+    const aberto = ui.pino ? ui.pino.join('+') : null;
+    if (aberto !== pinoMostrado.current) {
+      pinoMostrado.current = aberto;
+      if (aberto && giro.current == null) requestAnimationFrame(() => requestAnimationFrame(() => mostrarPinoAberto(m, aberto)));
     }
     const voltou = seguir && !seguia.current;
     seguia.current = seguir;
