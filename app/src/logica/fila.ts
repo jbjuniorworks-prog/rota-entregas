@@ -88,6 +88,8 @@ export interface ClienteNuvem {
   comentarios(chaves: string[]): Promise<ComentarioDaNuvem[]>;
   relatar(id: string, texto: string, contexto: Record<string, unknown>): Promise<void>;
   registrarDesvio(id: string, quando: number, evitado: [number, number][], feito: [number, number][]): Promise<void>;
+  // um bloco do caminho gravado (037): [lat, lng, instante em ms, precisão em m]
+  registrarCaminho(id: string, pontos: [number, number, number, number][]): Promise<void>;
   marcarComercial(chave: string): Promise<void>;
   // `todas`: o admin tirando a marca de todos; senão, só a de quem manda
   tirarComercial(chave: string, todas: boolean): Promise<void>;

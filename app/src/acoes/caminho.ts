@@ -1,8 +1,11 @@
 import {devoAnotar, gastoDaBateria, resumirCaminho, type Gasto, type LeituraDaBateria, type MarcaDoCaminho, type PontoDoCaminho, type ResumoDoCaminho} from '../logica/caminho';
+import {ENVIAR_COM, guardarPonto, proximoBloco, tirarBloco, type PontoParaEnviar} from '../logica/caminhoNaNuvem';
+import {ErroNuvem} from '../logica/fila';
 import {CHAVES} from '../logica/guarda';
 import {guarda, loja, status} from '../loja';
 import * as G from '../servicos/caminhoGuardado';
-import {nuvem} from '../servicos/nuvem';
+import {clienteNuvem, nuvem} from '../servicos/nuvem';
+import {e} from './base';
 
 // O teste do caminho (dono, 24/11). Ver logica/caminho.ts. Ligado ou desligado vale para este
 // celular e esta conta (a chave vai junto na troca de conta). Começado, a bateria é lida a cada 5
@@ -32,6 +35,39 @@ export function anotarNoCaminho(eu: {lat: number; lng: number; precisao: number;
   if (!devoAnotar(ultimo, novo)) return;
   ultimo = novo;
   anota('pontos', novo);
+  // Para a nuvem, só com uma rota aberta (037): fora dela é a vida dele, não a entrega.
+  if (!e().paradas.length) return;
+  const fila = guardarPonto(paraEnviar(), [novo.lat, novo.lng, novo.t, novo.prec]);
+  guarda.gravar(CHAVES.caminhoParaEnviar, fila);
+  if (fila.length >= ENVIAR_COM) void enviarCaminho();
+}
+
+const paraEnviar = () => guarda.ler<PontoParaEnviar[]>(CHAVES.caminhoParaEnviar, []);
+export const caminhoParaEnviar = () => paraEnviar().length;
+
+// Os blocos guardados, um de cada vez. Sem sinal, ficam para a próxima; sem a 037 no banco, esperam ela; recusado
+// (conta desativada, bloco que o banco não aceita), o bloco sai calado, como a telemetria da busca: não é
+// trabalho dele, e repetir não muda a resposta.
+let enviandoCaminho = false;
+export async function enviarCaminho() {
+  if (enviandoCaminho) return;
+  enviandoCaminho = true;
+  try {
+    for (let vez = 0; vez < 20; vez++) {
+      const c = clienteNuvem();
+      const bloco = proximoBloco(paraEnviar());
+      if (!c || !bloco) return;
+      try {
+        await c.registrarCaminho(bloco.id, bloco.pontos);
+      } catch (err) {
+        if (!(err instanceof ErroNuvem) || err.deRede || err.ausente) return;
+      }
+      if (!c.vale()) return;
+      guarda.gravar(CHAVES.caminhoParaEnviar, tirarBloco(paraEnviar(), bloco.pontos));
+    }
+  } finally {
+    enviandoCaminho = false;
+  }
 }
 
 export function marcarNoCaminho(tipo: MarcaDoCaminho['tipo']) {
@@ -66,7 +102,14 @@ function desligarBateria() {
 
 // Na abertura do app.
 export function iniciarCaminho() {
-  document.addEventListener('visibilitychange', () => marcarNoCaminho(document.visibilityState === 'visible' ? 'visivel' : 'escondido'));
+  document.addEventListener('visibilitychange', () => {
+    marcarNoCaminho(document.visibilityState === 'visible' ? 'visivel' : 'escondido');
+    // saindo da tela (Waze, tela apagada) pode não voltar tão cedo: manda o que juntou
+    if (document.visibilityState === 'hidden') void enviarCaminho();
+  });
+  // o que ficou de outro dia ou de quando não havia sinal
+  setInterval(() => { if (paraEnviar().length) void enviarCaminho(); }, 5 * 60000);
+  void enviarCaminho();
   if (!testeDoCaminho()) return;
   G.tirarAntigos(conta(), Date.now() - GUARDA_DIAS * 86400e3).catch(() => {});
   ligarBateria();
@@ -86,7 +129,7 @@ export function trocarCaminho() {
   // a leitura na troca separa o tempo gravando do tempo sem gravar
   lerBateria();
   ligarBateria();
-  status(gravando ? 'Gravando o caminho neste celular. Use a Rota normalmente.' : 'Parou de gravar o caminho. A bateria continua sendo lida, para comparar.', 5000);
+  status(gravando ? 'Gravando o caminho. Com rota aberta, ele vai para a nuvem para achar as ruas que faltam no mapa.' : 'Parou de gravar o caminho. A bateria continua sendo lida, para comparar.', 5000);
   loja.mudou(false);
 }
 

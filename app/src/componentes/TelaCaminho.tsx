@@ -36,12 +36,13 @@ export function TelaCaminho() {
   return <>
     <Cabecalho titulo="Teste do caminho" sub="Fica só neste celular. Nada vai para a nuvem." />
     <div className="corpo" data-caminho>
-      <div className="info">Com a localização liberada, o GPS do app já fica ligado. Gravando, o app guarda neste celular o caminho que
-        o GPS lê, e a bateria a cada 5 minutos. Serve para ver quanto da rota o caminho cobre e quanta bateria vai embora.</div>
+      <div className="info">Com a localização liberada, o GPS do app já fica ligado. Gravando, o app guarda o caminho que o GPS lê, e a
+        bateria a cada 5 minutos. Com uma rota aberta, o caminho também vai para a nuvem, sem endereço nem cliente: cruzando os
+        caminhos de todos, aparecem as ruas onde vocês rodam e que o mapa não tem. Fora da rota, fica só neste celular.</div>
       <button className={`btn ${gravando ? 'contorno' : 'pri'} grande-btn`} data-gravar onClick={A.trocarCaminho}>
         {gravando ? 'Parar de gravar' : 'Gravar meu caminho'}</button>
-      {gravando && <div className="info" data-gravando>Gravando. Volte para a Rota e use o app normalmente: fora da Rota o GPS do
-        app fica desligado.</div>}
+      {gravando && <div className="info" data-gravando>Gravando. Volte para a Rota e use o app normalmente.{A.caminhoParaEnviar() > 0
+        ? ` ${A.caminhoParaEnviar()} pontos esperando a internet para ir para a nuvem.` : ''}</div>}
       <h2>Hoje</h2>
       {r === null ? <div className="info">Lendo…</div>
         : r === 'erro' ? <div className="info">Não consegui ler o teste neste celular.</div>
