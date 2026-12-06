@@ -82,7 +82,7 @@ export interface Ui {
   versaoNova: {id: string; quando: string} | null;
   // portas verificadas na nuvem depois da rota montada, que levariam pinos para outro lugar: a
   // barra de atualizar os pinos
-  pinosNovos: {resultados: PosicaoCompartilhada[]; entregas: number} | null;
+  pinosNovos: {resultados: PosicaoCompartilhada[]; entregas: number; separar?: string[]} | null;
   // o nome das ruas do dia onde o mapa mostra outro ou nenhum, e os trechos que ele não desenha
   nomesNoMapa: NomeNoMapa[];
   // o caminho até a próxima refeito de onde ele está, porque saiu da linha (acoes/desvio.ts)

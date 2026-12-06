@@ -1,4 +1,4 @@
-﻿import {aplicarCompartilhadas, separarAsQueMovem} from '../logica/compartilhadas';
+﻿import {aplicarCompartilhadas, separarAsQueMovem, type PosicaoCompartilhada} from '../logica/compartilhadas';
 import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
@@ -18,6 +18,7 @@ import type {Parada, PortaAntes, Ponto} from '../logica/tipos';
 import {guarda, loja, MINIMIZADO, status} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {clienteNuvem, nuvem} from '../servicos/nuvem';
+import type {ClienteNuvem} from '../logica/fila';
 import {contar, desatualizarRota, e, enviarFila, ESPERA_DA_PORTA, fila, memoria, ui} from './base';
 import {abrir, alturaAgora, irPara, voltar} from './navegacao';
 import {cartaoAoAndar} from '../logica/seguir';
@@ -97,22 +98,23 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
 // O mesmo para as entregas de complemento diferente do mesmo número, que a planilha não junta
 // (29/10): a que tem porta no seu complemento chega separada, e deixa a porta geral para as outras.
 const MESMA_PORTA = 30;
-export async function separarAsConhecidas(): Promise<number> {
-  const c = clienteNuvem();
-  if (!c) return 0;
-  const cidade = e().cidade;
+const doItem = (p: Parada, texto: string) => chaveDaParada({texto, bairro: p.bairro, separada: true}, e().cidade);
+const geral = (p: Parada) => chaveLugar(p.texto, p.bairro, e().cidade);
+const proprias = (p: Parada) => p.itens!.map(it => doItem(p, it.texto)).filter((k): k is string => !!k && k !== geral(p));
+const daSolta = (p: Parada) => { const k = doItem(p, p.texto); return k && k !== geral(p) ? k : null; };
+const juntada = (p: Parada) => (p.itens?.length || 0) > 1;
+
+// As abertas cujo complemento tem porta na nuvem: as juntadas, a separar em pacotes, e as soltas, a marcar como
+// separadas. `portas` são as dos complementos que separam. Sem rede, a exceção sobe.
+async function conhecidasParaSeparar(c: ClienteNuvem): Promise<{juntadas: Parada[]; sozinhas: Parada[]; portas: PosicaoCompartilhada[]}> {
+  const nada = {juntadas: [], sozinhas: [], portas: []};
   const abertas = e().paradas.filter(p => !p.entregue);
-  const juntadas = abertas.filter(p => (p.itens?.length || 0) > 1);
-  const soltas = abertas.filter(p => !p.separada && (p.itens?.length || 0) < 2);
-  const doItem = (p: Parada, texto: string) => chaveDaParada({texto, bairro: p.bairro, separada: true}, cidade);
-  const geral = (p: Parada) => chaveLugar(p.texto, p.bairro, cidade);
-  const proprias = (p: Parada) => p.itens!.map(it => doItem(p, it.texto)).filter((k): k is string => !!k && k !== geral(p));
-  const daSolta = (p: Parada) => { const k = doItem(p, p.texto); return k && k !== geral(p) ? k : null; };
+  const juntadas = abertas.filter(juntada);
+  const soltas = abertas.filter(p => !p.separada && !juntada(p));
   const chaves = [...new Set([...juntadas.flatMap(proprias), ...soltas.map(daSolta).filter((k): k is string => !!k)])];
-  if (!chaves.length) return 0;
+  if (!chaves.length) return nada;
   const gerais = [...new Set([...juntadas, ...soltas].map(geral).filter((k): k is string => !!k))];
-  let portas: Map<string, Ponto>;
-  try { portas = new Map((await c.posicoes([...chaves, ...gerais])).map(r => [r.chave_lugar, r as Ponto])); } catch { return 0; }
+  const portas = new Map((await c.posicoes([...chaves, ...gerais])).map(r => [r.chave_lugar, r]));
   // A porta do complemento no mesmo lugar que a do endereço não separa nada (dono, 23/11: 21 das 38
   // portas de complemento do banco; o condomínio arrumado apartamento por apartamento voltava em
   // pinos separados no mesmo ponto).
@@ -120,12 +122,35 @@ export async function separarAsConhecidas(): Promise<number> {
     const porta = k ? portas.get(k) : undefined, doEndereco = portas.get(geral(p) || '');
     return !!porta && (!doEndereco || haversine(porta, doEndereco) > MESMA_PORTA);
   };
-  const separar = juntadas.filter(p => proprias(p).some(k => separa(p, k)));
-  for (const p of separar) separarParada(e(), p);
-  const sozinhas = soltas.filter(p => separa(p, daSolta(p)));
-  for (const p of sozinhas) marcarSeparada(p, cidade);
-  if (separar.length || sozinhas.length) loja.mudou();
-  return separar.length + new Set(sozinhas.map(geral)).size;
+  const usadas = new Set<string>();
+  const separar = juntadas.filter(p => {
+    const ks = proprias(p).filter(k => separa(p, k));
+    for (const k of ks) usadas.add(k);
+    return ks.length > 0;
+  });
+  const sozinhas = soltas.filter(p => {
+    const k = daSolta(p);
+    if (!k || !separa(p, k)) return false;
+    usadas.add(k);
+    return true;
+  });
+  return {juntadas: separar, sozinhas, portas: [...usadas].map(k => portas.get(k)!)};
+}
+
+function separarConhecidas(juntadas: Parada[], sozinhas: Parada[]): number {
+  for (const p of juntadas) separarParada(e(), p);
+  for (const p of sozinhas) marcarSeparada(p, e().cidade);
+  return juntadas.length + new Set(sozinhas.map(geral)).size;
+}
+
+export async function separarAsConhecidas(): Promise<number> {
+  const c = clienteNuvem();
+  if (!c) return 0;
+  let s;
+  try { s = await conhecidasParaSeparar(c); } catch { return 0; }
+  const n = separarConhecidas(s.juntadas, s.sozinhas);
+  if (n) loja.mudou();
+  return n;
 }
 
 // As portas da nuvem só chegavam ao ler planilha, buscar ou entrar na conta. Em 13/10 o dono
@@ -147,7 +172,18 @@ export async function verPinosNovos() {
   try { resultados = await c.posicoes(chaves); } catch { return; }
   const {movem, ficam, entregas} = separarAsQueMovem(e().paradas, resultados, chaveDe);
   if (ficam.length) aplicarCompartilhadas(e().paradas, ficam, chaveDe);
-  ui.pinosNovos = movem.length ? {resultados: movem, entregas} : null;
+  // Dono, 06/12: a porta de um complemento separada depois da rota carregada (o Admin, ou outro motorista no
+  // "Só esta entrada") só chegava na planilha seguinte, e o pino ficava na porta do número, de outro cliente,
+  // a 3,4 km. Ela vem pela mesma barra: a entrega é separada e o pino vai para a porta dela quando ele toca em
+  // Atualizar. Só a porta verificada, ou a dele: é o que a barra promete.
+  let sep: Awaited<ReturnType<typeof conhecidasParaSeparar>> = {juntadas: [], sozinhas: [], portas: []};
+  try { sep = await conhecidasParaSeparar(c); } catch {}
+  const firmes = new Set(sep.portas.filter(r => r.situacao === 'confirmado' || r.minha).map(r => r.chave_lugar));
+  const separar = [...sep.juntadas.filter(p => proprias(p).some(k => firmes.has(k))), ...sep.sozinhas.filter(p => firmes.has(daSolta(p)!))];
+  ui.pinosNovos = movem.length || separar.length ? {
+    resultados: [...movem, ...sep.portas.filter(r => firmes.has(r.chave_lugar))], entregas: entregas + separar.length,
+    separar: separar.map(p => p.id),
+  } : null;
   loja.mudou(ficam.length > 0);
 }
 
@@ -177,6 +213,9 @@ export function atualizarPinos() {
   const novos = ui.pinosNovos;
   if (!novos) return;
   const chaveDe = (p: Parada) => chaveDaParada(p, e().cidade);
+  // separadas antes: a chave delas passa a ser a do complemento, que é a da porta nova
+  const aSeparar = (novos.separar || []).map(id => loja.parada(id)).filter((p): p is Parada => !!p && !p.entregue);
+  separarConhecidas(aSeparar.filter(juntada), aSeparar.filter(p => !juntada(p) && !p.separada));
   const r = aplicarCompartilhadas(e().paradas, novos.resultados, chaveDe);
   const movidas = r.confirmadas + r.minhas;
   ui.pinosNovos = null;

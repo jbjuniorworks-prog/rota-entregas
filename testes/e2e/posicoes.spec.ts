@@ -871,4 +871,47 @@ test.describe('porta verificada depois da rota montada', () => {
     await expect.poll(async () => (await flores(page)).precisao).toBe('confirmado');
     await expect(page.locator('[data-pinos-novos]')).toHaveCount(0);
   });
+
+  // Dono, 06/12: às 07:05 a porta de um cliente ganhou chave própria (CEP|número|complemento), longe da porta do número,
+  // que é de outro cliente. A rota dele foi carregada às 05:50, e a separação só acontecia ao ler a planilha: o
+  // Atualizar perguntava só pela chave do número, e o pino dele ficou na porta do outro cliente, a 3,4 km.
+  test('a porta do complemento que aparece depois da rota montada chega pelo Atualizar, separada', async ({page, nuvem}) => {
+    const GERAL = '49000199|49';
+    const ruaD = () => page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.texto.startsWith('Rua D, 49')));
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const antes = await ruaD();
+    const LONGE = {lat: +(antes.lat + 0.02).toFixed(6), lng: antes.lng};
+    // a do número onde o pino já está; a do complemento a 2,2 km
+    nuvem.rpc = {posicoes: (corpo: {chaves: string[]}) => corpo.chaves.flatMap(k =>
+      k === GERAL ? [{chave_lugar: k, lat: antes.lat, lng: antes.lng, situacao: 'confirmado', motoristas: 1, fonte: 'correcao', minha: false}]
+      : k.startsWith(GERAL + '|') ? [{chave_lugar: k, ...LONGE, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false}] : [])};
+    await voltarParaOApp(page, 2);
+    const barra = page.locator('[data-pinos-novos]');
+    await expect(barra).toContainText('Endereço verificado na nuvem para 1 entrega');
+    expect(await ruaD(), 'antes do toque nada muda').toMatchObject({lat: antes.lat, lng: antes.lng});
+    await barra.getByRole('button', {name: 'Atualizar'}).click();
+    await expect(barra).toHaveCount(0);
+    expect(await ruaD()).toMatchObject({...LONGE, precisao: 'confirmado', separada: true});
+  });
+
+  // A barra diz "endereço verificado: o pino vai para lá". A marca de um motorista que ninguém confirmou não é isso.
+  test('a porta do complemento sem verificação não abre a barra', async ({page, nuvem}) => {
+    const GERAL = '49000199|49';
+    const ruaD = () => page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.texto.startsWith('Rua D, 49')));
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const antes = await ruaD();
+    let perguntou = false;
+    nuvem.rpc = {posicoes: (corpo: {chaves: string[]}) => corpo.chaves.flatMap(k =>
+      k === GERAL ? [{chave_lugar: k, lat: antes.lat, lng: antes.lng, situacao: 'confirmado', motoristas: 1, fonte: 'correcao', minha: false}]
+      : k.startsWith(GERAL + '|') ? (perguntou = true, [{chave_lugar: k, lat: antes.lat + 0.02, lng: antes.lng, situacao: 'sugestao', motoristas: 1, fonte: 'correcao', minha: false}]) : [])};
+    await voltarParaOApp(page, 2);
+    await expect.poll(() => perguntou, 'a chave do complemento foi perguntada').toBe(true);
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-pinos-novos]')).toHaveCount(0);
+    expect(await ruaD()).toMatchObject({lat: antes.lat, lng: antes.lng});
+  });
 });
