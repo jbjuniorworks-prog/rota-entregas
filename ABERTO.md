@@ -154,6 +154,24 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O caminho gravado para a nuvem (05/12, dono: "parece que não serve de nada o gravando a rota lá, não mapeamos melhor, várias ruas que entramos não ganham desenho no mapa"): na branch `caminho-na-nuvem`; a 037 espera o dono
+
+- **Causa:** o Teste do caminho (24/11) guardava os pontos só no celular, para medir bateria e cobertura. Nada
+  chegava à nuvem, então nada podia ensinar o mapa. Os desvios (036) chegam, mas são poucos e só onde a linha foi
+  largada: 95% dos pontos deles caem em rua de carro do OpenStreetMap, e as faltas somam 7 lugares e 686 m.
+- **Feito:** com "gravando" ligado e uma rota aberta, os pontos vão para a tabela `caminhos` (037) pelo
+  `registrar_caminho`, em blocos de até 360 pontos (uma hora andando). Ficam guardados no celular até a nuvem
+  receber: sem sinal ou sem a 037 no banco, esperam; o bloco recusado sai. Manda ao juntar 30 pontos, ao sair da
+  tela e a cada 5 minutos. Sem rota aberta, nada vai. Só [lat, lng, instante, precisão]: nem endereço, nem cliente.
+- **Limite conhecido:** se o bloco chega ao banco mas a resposta se perde e, antes do reenvio, entram pontos novos,
+  o reenvio leva outro id e os primeiros pontos ficam duas vezes. Para achar ruas, repetido não muda o resultado.
+- Testado: 5 testes de unidade (`caminhoNaNuvem.test.ts`) e 3 e2e novos em `caminho.spec.ts`. "Com a rota aberta"
+  falha sem a regra da rota; "sem a 037" falha tratando o banco sem a função como recusa; a unidade do `tirarBloco`
+  falha sem a conferência do começo da fila. Não visto no celular nem contra o banco de verdade (a 037 não rodou).
+- **Falta:** o dono rodar a 037; avisar no grupo que o caminho vai para a nuvem com "gravando" ligado e rota aberta;
+  depois de alguns dias, a ferramenta que cruza caminhos e desvios com as ruas do OpenStreetMap, e com ela decidir
+  entre desenhar as ruas que faltam no app e mandar a lista para o OpenStreetMap.
+
 ## Pinos juntos que só se separavam segurando a pinça (05/12, dono: "os pinos juntos ... só libera se segurar a tela no max"): na branch `zoom-alem-das-casas`
 
 - **Causa, medida:** o zoom parava no 19, o último do OpenStreetMap. Ali os pinos a menos de uns 7 m (24 px) ainda
