@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O caminho gravado para a nuvem (05/12, dono: "parece que não serve de nada o gravando a rota lá, não mapeamos melhor, várias ruas que entramos não ganham desenho no mapa"): na branch `caminho-na-nuvem`; a 037 espera o dono
+## O caminho gravado para a nuvem (05/12, dono: "parece que não serve de nada o gravando a rota lá, não mapeamos melhor, várias ruas que entramos não ganham desenho no mapa"): publicado em 06/12 (#102); 037 rodada pelo dono em 06/12 (conferido: a tabela responde, vazia, e a função recusa chamada sem conta)
 
 - **Causa:** o Teste do caminho (24/11) guardava os pontos só no celular, para medir bateria e cobertura. Nada
   chegava à nuvem, então nada podia ensinar o mapa. Os desvios (036) chegam, mas são poucos e só onde a linha foi
@@ -167,8 +167,8 @@ Fora da lista:
   o reenvio leva outro id e os primeiros pontos ficam duas vezes. Para achar ruas, repetido não muda o resultado.
 - Testado: 5 testes de unidade (`caminhoNaNuvem.test.ts`) e 3 e2e novos em `caminho.spec.ts`. "Com a rota aberta"
   falha sem a regra da rota; "sem a 037" falha tratando o banco sem a função como recusa; a unidade do `tirarBloco`
-  falha sem a conferência do começo da fila. Não visto no celular nem contra o banco de verdade (a 037 não rodou).
-- **Falta:** o dono rodar a 037; avisar no grupo que o caminho vai para a nuvem com "gravando" ligado e rota aberta;
+  falha sem a conferência do começo da fila. Não visto no celular, e nenhum caminho de verdade chegou ainda.
+- **Falta:** avisar no grupo que o caminho vai para a nuvem com "gravando" ligado e rota aberta;
   depois de alguns dias, a ferramenta que cruza caminhos e desvios com as ruas do OpenStreetMap, e com ela decidir
   entre desenhar as ruas que faltam no app e mandar a lista para o OpenStreetMap.
 
