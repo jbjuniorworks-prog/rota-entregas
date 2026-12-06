@@ -39,6 +39,8 @@ export const CHAVES = {
   somPerto: 'rota-entregas-som-perto',
   gaiola: 'rota-entregas-gaiola',
   caminho: 'rota-entregas-caminho',
+  // os pontos do caminho com rota aberta, esperando a nuvem (037)
+  caminhoParaEnviar: 'rota-entregas-caminho-para-enviar',
   guiaDasCurvas: 'rota-entregas-guia-das-curvas',
   mapaGira: 'rota-entregas-mapa-gira',
 } as const;
