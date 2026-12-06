@@ -154,6 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Pinos juntos que só se separavam segurando a pinça (05/12, dono: "os pinos juntos ... só libera se segurar a tela no max"): na branch `zoom-alem-das-casas`
+
+- **Causa, medida:** o zoom parava no 19, o último do OpenStreetMap. Ali os pinos a menos de uns 7 m (24 px) ainda
+  se cobrem e viram um pino com a lista. Segurando a pinça além do máximo eles se separavam, e soltando o mapa
+  voltava ao 19. Nas 91 planilhas reais: 182 pinos juntavam endereços diferentes em pontos diferentes no 19 (2 por
+  rota), metade a menos de 6 m.
+- **Feito:** o mapa vai até o 21, com o desenho do 19 ampliado (`maxNativeZoom`). A regra das casas (15/11) continua
+  valendo do 19 para cima. Medido, pinos assim por zoom: 182 no 19, 91 no 20, 51 no 21, 39 no 22, 36 no 24. Os que
+  sobram estão no mesmo ponto ou a menos de 2 m: a lista do pino.
+- Testado: 3 e2e em `leque.spec.ts`. "Casas a 4 m" falha no código de antes (o mapa parava no 19). "Casas a 9 m"
+  falha com a regra das casas só no máximo novo. "O desenho do 19" falha sem o `maxNativeZoom` (pedia o 21, que o
+  OpenStreetMap não tem). As duas pinças de `mapa.spec.ts` passaram a ir além do 21. Planilhas reais antes e depois:
+  iguais no 17 e no 19 (fora 1 e 2 pinos em milhares, variação da medição); a reprodução mede também o 21.
+- **Ideias, sem fazer:** o número da casa no balão a partir do 20; as ruas da prefeitura desenhadas por cima no 20 e
+  21 (medir a cobertura antes).
+
 ## O mapa do Admin travando (05/12, dono: "na página de admin está travando o mapa das entregas"): na branch `gps-fora-da-rota`
 
 - **Causa, medida:** desde 27/11 o GPS fica ligado em qualquer tela, e cada leitura redesenhava o app inteiro. No
