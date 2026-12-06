@@ -70,6 +70,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .procurar-entrega input{flex:1;min-width:0}
 .etiqueta-parada{flex:none;font-weight:800;font-size:15px;background:#111827;color:#fff;border-radius:6px;padding:1px 6px}
 .faixa .depois{grid-column:1/-1;font-size:15px;font-weight:600;opacity:.9}
+.faixa .proximas{grid-column:1/-1;font-size:17px;font-weight:700;margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.3)}
 /* abaixo de onde a faixa termina, medido (FaixaDaCurva): com o nome da rua em duas linhas, a 360 px, a faixa
    passava dos 110 px fixos e cobria o + (varredura de 30/11) */
 #app:has(.faixa) .leaflet-top.leaflet-left{top:var(--faixa-baixo,110px)}

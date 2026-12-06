@@ -1,4 +1,4 @@
-import {aPartirDeMim, linhaAteAProxima, type ParadaDaLinha, destinoDaVez} from './linhaQueFalta';
+import {aPartirDeMim, depoisDaVez, linhaAteAProxima, type ParadaDaLinha, destinoDaVez} from './linhaQueFalta';
 import type {Parada, Rota} from './tipos';
 
 // Uma rua reta, de oeste para leste, com um ponto a cada ~55 m (0,0005 grau).
@@ -103,5 +103,54 @@ describe('para onde a navegação leva (Ir até aqui)', () => {
   it('o escolhido entregue volta para a próxima da rota', () => {
     const feito = (id: string) => (id === 'c' ? {...ps.c, entregue: true} : ps[id]);
     expect(destinoDaVez(rota, feito, 'c')?.id).toBe('a');
+  });
+});
+
+// Dono, 06/12, na rua: chegando, ver as próximas paradas da Shopee para já pegar os pacotes delas.
+describe('as paradas depois da da vez', () => {
+  // uma parada a cada ~110 m, cada uma com o seu número da Shopee
+  const p = (id: string, k: number, stop: string | null, extra: Partial<Parada> = {}) =>
+    ({id, area: 'x', lat: -10.9 - k * 0.001, lng: -37.0, entregue: false, stop, ...extra}) as Parada;
+  const com = (lista: Parada[], ordens: string[][]) => {
+    const ps = new Map(lista.map(x => [x.id, x]));
+    const rota = {areas: ordens.map((ordem, i) => ({id: `a${i}`, ordem, linha: null}))} as unknown as Rota;
+    return (vez: string) => depoisDaVez(rota, id => ps.get(id), vez);
+  };
+
+  it('as duas seguintes na ordem da rota, com os pacotes quando são mais de um', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '2'), p('c', 2, '3', {unidades: 2}), p('d', 3, '4')], [['a', 'b', 'c', 'd']]);
+    expect(depois('a')).toEqual(['P2', 'P3 ×2']);
+  });
+
+  it('a entregue e a deixada para depois não entram', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '2', {entregue: true}), p('c', 2, '3', {adiada: true}), p('d', 3, '4'), p('e', 4, '5')],
+      [['a', 'b', 'c', 'd', 'e']]);
+    expect(depois('a')).toEqual(['P4', 'P5']);
+  });
+
+  it('entregas no mesmo ponto são um pino, e uma parada na linha', () => {
+    const b2 = {...p('b2', 1, '7'), lat: -10.901, lng: -37.00002};
+    const depois = com([p('a', 0, '1'), p('b', 1, '6'), b2, p('c', 2, '8')], [['a', 'b', 'b2', 'c']]);
+    expect(depois('a')).toEqual(['P6+7 ×2', 'P8']);
+  });
+
+  it('acabando a área, segue na próxima', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '2'), p('c', 2, '3')], [['a', 'b'], ['c']]);
+    expect(depois('a')).toEqual(['P2', 'P3']);
+  });
+
+  it('indo a um pino fora da ordem, as seguintes são as primeiras que faltam', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '2'), p('c', 2, '3'), p('d', 3, '4')], [['a', 'b', 'c', 'd']]);
+    expect(depois('c')).toEqual(['P1', 'P2']);
+  });
+
+  it('a mesma parada da Shopee em pinos seguidos é uma só, com os pacotes somados', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '11'), p('c', 2, '11'), p('d', 3, '12')], [['a', 'b', 'c', 'd']]);
+    expect(depois('a')).toEqual(['P11 ×2', 'P12']);
+  });
+
+  it('uma entrega sem número da Shopee corta a linha ali, para não pular uma parada calada', () => {
+    const depois = com([p('a', 0, '1'), p('b', 1, '2'), p('c', 2, null), p('d', 3, '4')], [['a', 'b', 'c', 'd']]);
+    expect(depois('a')).toEqual(['P2']);
   });
 });

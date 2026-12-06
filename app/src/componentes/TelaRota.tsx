@@ -7,7 +7,7 @@ import {agruparPorEndereco, blocos, fmtKm, fmtMin, linkMaps, linkMapsVarios, lin
 import {resumoDoDia} from '../logica/diaNovo';
 import {etiquetaDaParada, numerosDaShopee, paradasDaShopee, textoDasParadas} from '../logica/paradasDaShopee';
 import {avisoDeAproximar, pinosDoDia} from '../logica/pinos';
-import {destinoDaVez} from '../logica/linhaQueFalta';
+import {depoisDaVez, destinoDaVez} from '../logica/linhaQueFalta';
 import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
@@ -100,6 +100,9 @@ export function FaixaDaCurva() {
   const ra = e.rota.areas.find(a => a.ordem.includes(m.para));
   const bloco = ra ? blocos(ra.ordem, loja.parada).find(b => b.includes(m.para)) || [m.para] : [m.para];
   const etiqueta = etiquetaDaParada(bloco.map(loja.parada).filter((p): p is Parada => !!p && !p.entregue));
+  // e as duas seguintes, para já pegar os pacotes delas (dono, 06/12)
+  const chegando = v.agora.tipo === 'arrive' && !!etiqueta;
+  const depois = chegando ? depoisDaVez(e.rota, loja.parada, m.para) : [];
   return <div className="faixa" data-faixa role="status" ref={caixa}>
     <div className="seta" aria-hidden>{t.seta}</div>
     <div className="txt">
@@ -107,8 +110,9 @@ export function FaixaDaCurva() {
       <div className="rua" data-frase>{v.agora.rua && v.agora.tipo !== 'arrive' ? v.agora.rua : t.frase}</div>
       {v.agora.rua && v.agora.tipo !== 'arrive' && <div className="frase">{t.frase}</div>}
       {/* chegando: de qual parada pegar os pacotes (dono, 28/11) */}
-      {v.agora.tipo === 'arrive' && etiqueta && <div className="metros" data-etiqueta>{etiqueta}</div>}
+      {chegando && <div className="metros" data-etiqueta>{etiqueta}</div>}
     </div>
+    {depois.length > 0 && <div className="proximas" data-proximas>Depois: {depois.join(' · ')}</div>}
     {v.depois && <div className="depois" data-depois>Depois, {v.depois.tipo === 'arrive' ? 'chegada' : <span aria-hidden>{textoDaManobra(v.depois).seta}</span>}</div>}
   </div>;
 }
