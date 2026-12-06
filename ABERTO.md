@@ -168,11 +168,15 @@ Fora da lista:
 - Testado: 5 testes de unidade (`caminhoNaNuvem.test.ts`) e 3 e2e novos em `caminho.spec.ts`. "Com a rota aberta"
   falha sem a regra da rota; "sem a 037" falha tratando o banco sem a função como recusa; a unidade do `tirarBloco`
   falha sem a conferência do começo da fila. Não visto no celular, e nenhum caminho de verdade chegou ainda.
+- **Corrigido depois de publicar:** o título da tela ainda dizia "Fica só neste celular. Nada vai para a nuvem." Agora
+  diz que, com rota aberta, o caminho vai para a nuvem. 1 e2e, que falha com o título antigo.
+- **Teste frágil, sem conserto ainda:** os testes do caminho partem da hora real e adiantam o relógio até uns 25 min;
+  rodados entre 23:35 e meia-noite, os pontos caem em dois dias e 3 falham. Fixar a hora de começo.
 - **Falta:** avisar no grupo que o caminho vai para a nuvem com "gravando" ligado e rota aberta;
   depois de alguns dias, a ferramenta que cruza caminhos e desvios com as ruas do OpenStreetMap, e com ela decidir
   entre desenhar as ruas que faltam no app e mandar a lista para o OpenStreetMap.
 
-## O pino tocado atrás do cartão (05/12, visto no celular de teste, na varredura pedida pelo dono): na branch `pino-a-vista`
+## O pino tocado atrás do cartão (05/12, visto no celular de teste, na varredura pedida pelo dono): publicado em 06/12 (#101)
 
 - **O que acontecia:** o cartão do pino sobe, o mapa encolhe mantendo o meio, e o pino tocado perto do pé do mapa
   ficava atrás do cartão. Perto do alto, o pino e o balão da parada saíam por cima da tela (ou, navegando, ficavam

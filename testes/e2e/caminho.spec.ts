@@ -21,6 +21,18 @@ test.describe('o teste do caminho', () => {
     await garantirMapa(page);
   }
 
+  // Desde 06/12 (#102) o caminho com rota aberta vai para a nuvem; o título da tela continuou dizendo "Nada vai para a
+  // nuvem", e uma tela que mente sobre o que manda é pior que nenhuma.
+  test('o título da tela diz o que vai para a nuvem', async ({page}) => {
+    await abrir(page);
+    await menu(page, 'Ajustes deste celular');
+    await page.getByRole('button', {name: 'Teste do caminho'}).click();
+    const titulo = page.locator('.cabecalho');
+    await expect(titulo).toContainText('Teste do caminho');
+    await expect(titulo).not.toContainText('Nada vai para a nuvem');
+    await expect(titulo).toContainText('Com rota aberta, o caminho vai para a nuvem');
+  });
+
   async function ligar(page: Page) {
     await menu(page, 'Ajustes deste celular');
     await page.getByRole('button', {name: 'Teste do caminho'}).click();
