@@ -3,6 +3,10 @@ import {mesmaPortaPeloNome, mesmoEndereco} from './texto';
 import type {Parada, Ponto} from './tipos';
 
 export const PIXELS_JUNTOS = 38;
+// Do 19 (o último do OpenStreetMap, 0,29 m por pixel) para cima, só junta o mesmo endereço e os que se cobrem. O mapa
+// vai até o ZOOM_MAXIMO com o desenho do 19 ampliado, onde os que se cobrem no 19 (até uns 7 m) se separam.
+export const ZOOM_DAS_CASAS = 19;
+export const ZOOM_MAXIMO = 21;
 
 export interface Pilha {
   ps: Parada[];
@@ -27,7 +31,7 @@ const mesmoLugar = (a: Parada, b: Parada) => haversine(a as Ponto, b as Ponto) <
 // que a planilha punha na porta do Mercure: entregues, eles entraram na pilha dos entregues do
 // 1623, e o pino foi desenhado 40 m acima. Desfazendo, voltava; entregando de novo, sumia.
 //
-// No zoom máximo (`soMesmoLugar`), juntar pelo desenho já não tira bagunça da tela: esconde casa.
+// Do zoom 19 para cima (`soMesmoLugar`), juntar pelo desenho já não tira bagunça da tela: esconde casa.
 // Os 38 px dão uns 11 m ali, e duas casas uma em frente à outra, a 8 m, viravam um pino que nenhum
 // zoom separava (dono, 15/11: "pra arrumar é um saco"). No histórico, 11,5% dos endereços ficavam
 // presos num pino dividido. Ali só junta o mesmo endereço, e as que se cobrem abrem em leque.
@@ -94,7 +98,7 @@ export function avisoDeAproximar(pendentes: Parada[]): string | null {
 // e a lista com as paradas da Shopee (ListaDoPino).
 //
 // Mais perto que isto, nos dois sentidos, o pino de um cobre o do outro (o pino tem 30 px) e o dedo acerta o de
-// cima. No zoom máximo (0,29 m por pixel) são uns 7 m: as duas casas uma em frente à outra, a 8 m (15/11),
+// cima. No zoom 19 (0,29 m por pixel) são uns 7 m; no 21, o máximo, uns 2 m: as duas casas uma em frente à outra, a 8 m (15/11),
 // continuam com um pino cada.
 export const SE_COBREM = 24;
 

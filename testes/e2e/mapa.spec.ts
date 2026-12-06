@@ -519,6 +519,8 @@ test.describe('o seguir com os dedos', () => {
 test.describe('a pinça além do zoom máximo', () => {
   const NA_ROTA = {latitude: -10.9605, longitude: -37.0455, accuracy: 10};
   test.use({viewport: {width: 412, height: 915}, hasTouch: true, isMobile: true, permissions: ['geolocation'], geolocation: NA_ROTA});
+  // o máximo do mapa (05/12: 21, o desenho do 19 ampliado)
+  const MAXIMO = 21;
   const zoomAgora = (page) => page.evaluate(() => (window as any).rotaTeste.zoomAtual() as number);
   // Os pinos cuja ponta (o pé do ícone) não cai no ponto da entrega que ele desenha, a primeira da
   // pilha. Os que estão fora da tela também contam: o Leaflet os mantém no lugar do mesmo jeito.
@@ -552,7 +554,7 @@ test.describe('a pinça além do zoom máximo', () => {
   // a volta do mapa acabou: no máximo de novo, sem animação, e passado o prazo de 250 ms com que o
   // Leaflet encerra a animação quando o navegador não avisa
   const voltou = async (page) => {
-    await expect.poll(() => zoomAgora(page)).toBe(19);
+    await expect.poll(() => zoomAgora(page)).toBe(MAXIMO);
     await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
     await page.waitForTimeout(400);
   };
@@ -563,12 +565,12 @@ test.describe('a pinça além do zoom máximo', () => {
     await carregar(page, 'testes/planilhas/rota-d.xlsx');
     await garantirMapa(page);
     const [p] = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.filter((q: any) => q.lat != null));
-    await verNoMapa(page, p.lat, p.lng, 19);
+    await verNoMapa(page, p.lat, p.lng, MAXIMO);
     expect((await foraDoLugar(page)).fora, 'antes da pinça, no lugar').toBe(0);
     const caixa = (await page.locator('#map').boundingBox())!;
     // a volta nem sempre cai no mesmo caminho do Leaflet: três pinças seguidas, como no vídeo
     for (let vez = 1; vez <= 3; vez++) {
-      expect(await pincarAlemDoMaximo(page, caixa.x + caixa.width / 2, caixa.y + 250), 'a pinça passou do máximo').toBeGreaterThan(19.5);
+      expect(await pincarAlemDoMaximo(page, caixa.x + caixa.width / 2, caixa.y + 250), 'a pinça passou do máximo').toBeGreaterThan(MAXIMO + 0.5);
       await voltou(page);
       const r = await foraDoLugar(page);
       expect(r.pinos).toBeGreaterThan(0);
@@ -581,11 +583,11 @@ test.describe('a pinça além do zoom máximo', () => {
     await carregar(page, ROTA_A);
     await montar(page);
     await expect(page.locator('#btnEu')).toHaveAttribute('aria-pressed', 'true');
-    await page.evaluate(() => (window as any).rotaTeste.zoom(19));
+    await page.evaluate(z => (window as any).rotaTeste.zoom(z), MAXIMO);
     await voltou(page);
     expect((await foraDoLugar(page)).fora, 'antes da pinça, no lugar').toBe(0);
     const caixa = (await page.locator('#map').boundingBox())!;
-    expect(await pincarAlemDoMaximo(page, caixa.x + caixa.width / 2, caixa.y + 250), 'a pinça passou do máximo').toBeGreaterThan(19.5);
+    expect(await pincarAlemDoMaximo(page, caixa.x + caixa.width / 2, caixa.y + 250), 'a pinça passou do máximo').toBeGreaterThan(MAXIMO + 0.5);
     await voltou(page);
     await expect(page.locator('#btnEu')).toHaveAttribute('aria-pressed', 'true');
     const r = await foraDoLugar(page);

@@ -6,7 +6,7 @@ import {escolhidasValidas, letraDoPino} from '../logica/escolha';
 import {coresDosGrupos, gruposValidos, type Grupo} from '../logica/grupos';
 import {aPartirDeMim, destinoDaVez} from '../logica/linhaQueFalta';
 import {emendar, rotulosNaTela, type NomeNoMapa} from '../logica/nomesNoMapa';
-import {BALAO_ACIMA, baloesQueCabem, empilhar, juntarAsQueSeCobrem, type LadoDoBalao} from '../logica/pinos';
+import {BALAO_ACIMA, baloesQueCabem, empilhar, juntarAsQueSeCobrem, ZOOM_DAS_CASAS, ZOOM_MAXIMO, type LadoDoBalao} from '../logica/pinos';
 import {ondeNaRota, rotuloDe} from '../logica/rotulo';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {ehComercial} from '../logica/comerciais';
@@ -263,7 +263,9 @@ export default function Mapa() {
     // continuam de 1 em 1) e os pinos acompanham a animação. O `zoomend` lá embaixo continua pondo cada um no
     // seu ponto no fim (14/11).
     const m = L.map(div.current!, {zoomSnap: 0, zoomDelta: 1}).setView([-15.8, -47.9], 4);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
+    // O mapa vai além do 19 do OpenStreetMap, com o desenho do 19 ampliado: lá os pinos a menos de uns 7 m ainda se
+    // cobriam, e só se separavam segurando a pinça além do máximo (dono, 05/12: "só libera se segurar a tela no max").
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
     // o trecho que o mapa não tem vai por baixo da linha da rota, como as ruas do mapa
     m.createPane('tracos').style.zIndex = '350';
     camadaTracos.current = L.layerGroup().addTo(m);
@@ -459,8 +461,8 @@ export default function Mapa() {
       .sort((a, b) => a.i - b.i)[0]?.p;
 
     const z = m.getZoom();
-    // no zoom máximo, casa diferente não divide pino (logica/pinos.ts)
-    const noMaximo = z >= m.getMaxZoom();
+    // do zoom das casas para cima, casa diferente não divide pino (logica/pinos.ts)
+    const noMaximo = z >= ZOOM_DAS_CASAS;
     // os que se cobrem, um pino só: o toque abre a lista (logica/pinos.ts, juntarAsQueSeCobrem)
     const pilhas = juntarAsQueSeCobrem(empilhar(comLocal, q => m.project([q.lat, q.lng], z), q => ondeNaRota(q.id) ?? 1e6, noMaximo, q => q.id === alvo?.id));
     const chaveDe = (g: {ps: {id: string}[]}) => g.ps.map(x => x.id).join('+');

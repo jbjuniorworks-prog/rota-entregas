@@ -78,6 +78,8 @@ for (const [nome, arqs] of casos) test(`@real ${nome}`, async ({page}) => {
     const pts = e.paradas.filter((p: any) => p.lat != null).filter((_: any, i: number) => i % 5 === 0);
     res.z17 = await medir(page, 17, pts);
     res.z19 = await medir(page, 19, pts);
+    // o máximo desde 05/12, com o desenho do 19 ampliado
+    res.z21 = await medir(page, 21, pts);
     // o cartão dos pinos de várias entregas, no zoom 17
     let cartoes = 0, cartaoRuim = 0;
     for (const p of pts) {
