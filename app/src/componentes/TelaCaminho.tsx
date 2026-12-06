@@ -34,7 +34,7 @@ export function TelaCaminho() {
   }, [vez, comecado, gravando]);
   const h = r && r !== 'erro' ? r.hoje : null;
   return <>
-    <Cabecalho titulo="Teste do caminho" sub="Fica só neste celular. Nada vai para a nuvem." />
+    <Cabecalho titulo="Teste do caminho" sub="Com rota aberta, o caminho vai para a nuvem, sem endereço nem cliente." />
     <div className="corpo" data-caminho>
       <div className="info">Com a localização liberada, o GPS do app já fica ligado. Gravando, o app guarda o caminho que o GPS lê, e a
         bateria a cada 5 minutos. Com uma rota aberta, o caminho também vai para a nuvem, sem endereço nem cliente: cruzando os
