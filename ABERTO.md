@@ -161,8 +161,13 @@ Fora da lista:
   atrás da faixa da curva).
 - **Feito:** depois de o cartão assentar, o mapa anda só o que falta para o pino e o balão caberem entre o alto do
   mapa (ou a faixa) e o cartão. Com o mapa girado fica como estava (o giro já volta no pino, 28/11).
-- Testado: 2 e2e (`pino-a-vista.spec.ts`), um no pé e um no alto. Os dois falham sem o conserto (o pino em 492 px
-  com o cartão em 439; o topo do pino em -8 px). Planilhas reais: 802 cartões abertos, nenhum ruim, como antes.
+- **Também:** o cartão que termina de crescer depois de o pino estar à vista. Por 1,5 s depois de abrir, cada mudança
+  de tamanho do mapa confere de novo. E a lista de um pino com 5 ou mais paradas, que deixa uns 130 px de mapa: com
+  um aviso na faixa de cima (sem sinal, por exemplo) não cabe o pino com o balão, e o pino ficava acima da tela. Agora
+  vai para logo acima do cartão, venha de cima ou de baixo. Foi o que o CI pegou duas vezes (o pino em -111 px).
+- Testado: 4 e2e (`pino-a-vista.spec.ts`): no pé, no alto, o cartão que cresce depois, e a lista com o aviso em
+  cima. Cada um falha sem a sua parte do conserto (o pino em 492 px com o cartão em 439; o topo do pino em -8 px;
+  118 px atrás do cartão; -135 px). Planilhas reais: 802 cartões abertos, nenhum ruim, como antes.
 
 ## Pinos juntos que só se separavam segurando a pinça (05/12, dono: "os pinos juntos ... só libera se segurar a tela no max"): publicado em 06/12 (#100)
 

@@ -92,8 +92,10 @@ function mostrarPinoAberto(m: L.Map, chave: string) {
   const baixo = Math.min(caixa.bottom, cartao ? cartao.top : caixa.bottom) - FOLGA_DO_PINO;
   const pt = m.latLngToContainerPoint([p.lat, p.lng]);
   const y = caixa.top + pt.y, x = caixa.left + pt.x;
-  // pouco espaço entre a faixa e o cartão: fica embaixo, que é onde o pino toca o chão
-  const dy = y > baixo ? y - baixo : y < alto && baixo - alto > 0 ? y - alto : 0;
+  // pouco espaço entre a faixa e o cartão (a lista de um pino com muitas paradas deixa 130 px de mapa, e o aviso de
+  // cima pode cobrir quase tudo): fica embaixo, que é onde o pino toca o chão, venha ele de cima ou de baixo
+  const cabe = baixo - alto > 0;
+  const dy = y > baixo ? y - baixo : y < alto ? (cabe ? y - alto : y - baixo) : 0;
   const dx = x < caixa.left + 30 ? x - caixa.left - 30 : x > caixa.right - 30 ? x - caixa.right + 30 : 0;
   if (dx || dy) m.panBy([dx, dy], {animate: true, duration: 0.25});
 }

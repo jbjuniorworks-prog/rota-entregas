@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import {abrir, carregar, expect, garantirMapa, montar, test, verNoMapa} from './apoio';
 
 // Visto no celular de teste, 05/12: tocando num pino perto do pé do mapa, o cartão do pino sobe, o mapa encolhe
@@ -36,59 +37,72 @@ test('o pino tocado perto do pé do mapa continua à vista acima do cartão', as
 });
 
 // O outro lado: tocado colado no alto do mapa, o balão da parada ficava cortado em cima (ou, navegando, atrás da
-// faixa da curva). Ele desce até o pino e o balão caberem.
-test('o pino tocado colado no alto do mapa desce até o balão caber', async ({page}) => {
+// faixa da curva). Ele desce até o pino e o balão caberem. Com várias paradas no pino o cartão é a lista, que
+// ocupa até 80% da tela e deixa um mapa de 130 px; com um aviso na faixa de cima, o pino ia para 111 px acima da
+// tela (CI de 06/12).
+async function tocarColadoNoAlto(page: Page, varias: boolean, comFaixa = false) {
   await abrir(page);
   await carregar(page, 'testes/planilhas/rota-d.xlsx');
   await montar(page);
   await garantirMapa(page);
-  const ps = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.filter((p: any) => p.lat != null));
-  let alvo: {ids: string} | undefined;
-  for (const q of ps.slice(0, 30)) {
-    // põe esta parada a 55 px do alto do mapa (o pino logo abaixo do alto, o balão cortado): o meio do mapa vai
-    // para o sul o que falta, no zoom 17
-    const altura = await page.evaluate(() => document.querySelector('#map')!.getBoundingClientRect().height);
-    const grausPorPixel = 360 / (256 * 2 ** 17) * Math.cos(q.lat * Math.PI / 180);
-    await page.evaluate(({lat, lng}) => (window as any).rotaTeste.irPara(lat, lng, 17), {lat: q.lat - (altura / 2 - 55) * grausPorPixel, lng: q.lng});
-    await page.waitForTimeout(500);
-    alvo = await page.evaluate(id => {
-      const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect();
-      const el = [...document.querySelectorAll('#map .leaflet-marker-icon .pino')].find(p => (p as HTMLElement).dataset.ids!.split('+').includes(id));
-      if (!el) return undefined;
-      const r = el.getBoundingClientRect();
-      const ok = r.top > mapa.top && r.top < mapa.top + 50 && r.left > 100 && r.right < innerWidth - 100;
-      return ok ? {ids: (el as HTMLElement).dataset.ids!} : undefined;
-    }, q.id);
-    if (alvo) break;
+  // várias paradas num pino só aparecem de longe: no 17, nesta rota, nenhum pino junta duas; no 14, cinco ou mais,
+  // que dão a lista mais alta que metade da tela
+  const z = varias ? 14 : 17;
+  const ps: {id: string; lat: number; lng: number}[] = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.filter((p: any) => p.lat != null));
+  // um pino do tipo pedido, achado em volta de algumas paradas
+  let id: string | undefined;
+  for (const q of ps.slice(0, 40)) {
+    await verNoMapa(page, q.lat, q.lng, z);
+    id = await page.evaluate(varias => {
+      const el = [...document.querySelectorAll('#map .leaflet-marker-icon .pino')].find(p => (p as HTMLElement).dataset.ids!.split('+').length >= 5 === varias && (varias || !(p as HTMLElement).dataset.ids!.includes('+')));
+      return (el as HTMLElement | undefined)?.dataset.ids!.split('+')[0];
+    }, varias);
+    if (id) break;
   }
-  expect(alvo, 'a premissa: um pino colado no alto do mapa').toBeTruthy();
-  // o caminho do pino quadro a quadro, para a mensagem de erro dizer quando ele saiu (só falhava no CI)
-  await page.evaluate(ids => {
-    const w = window as any, t00 = performance.now();
-    let t0 = Infinity;
-    w.__trilha = [];
-    addEventListener('pointerdown', () => { t0 = performance.now(); w.__trilha.push(['toque', Math.round(t0 - t00)]); }, {capture: true, once: true});
-    const passo = () => {
-      const p = document.querySelector(`#map .pino[data-ids="${ids}"]`)?.getBoundingClientRect();
-      const m = document.querySelector('.mapwrap')!.getBoundingClientRect(), pn = document.getElementById('painel')!;
-      w.__trilha.push([Math.round(performance.now() - (t0 === Infinity ? t00 : t0)), p ? Math.round(p.top) : null, Math.round(m.bottom), pn.className + '|' + document.getElementById('app')!.className]);
-      if (performance.now() - t0 < 1500) requestAnimationFrame(passo);
-      else w.__trilha.push(['fim']);
-    };
-    passo();
-  }, alvo!.ids);
-  await page.locator(`#map .pino[data-ids="${alvo!.ids}"]`).click({timeout: 5000});
+  expect(id, `a premissa: um pino com ${varias ? 'várias paradas' : 'uma parada'}`).toBeTruthy();
+  const q = ps.find(p => p.id === id)!;
+  // a parada a 55 px do alto do mapa: o meio do mapa vai para o sul o que falta
+  const altura = await page.evaluate(() => document.querySelector('#map')!.getBoundingClientRect().height);
+  const grausPorPixel = 360 / (256 * 2 ** z) * Math.cos(q.lat * Math.PI / 180);
+  await verNoMapa(page, q.lat - (altura / 2 - 55) * grausPorPixel, q.lng, z);
+  const ids = await page.evaluate(id => {
+    const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect();
+    const el = [...document.querySelectorAll('#map .leaflet-marker-icon .pino')].find(p => (p as HTMLElement).dataset.ids!.split('+').includes(id));
+    const r = el?.getBoundingClientRect();
+    return r && r.top > mapa.top - 10 && r.top < mapa.top + 60 ? (el as HTMLElement).dataset.ids! : undefined;
+  }, id!);
+  expect(ids, 'a premissa: o pino colado no alto do mapa').toBeTruthy();
+  expect(ids!.split('+').length >= 5, 'a premissa: o tipo de pino continua o mesmo').toBe(varias);
+  // um aviso que fica na faixa de cima depois do toque (como o de sem sinal): com a lista alta, entre ele e o cartão
+  // não cabe o pino com o balão, e o pino ficava onde o mapa encolhido o deixou, acima da tela
+  if (comFaixa) await page.evaluate(() => {
+    const aviso = document.createElement('div');
+    aviso.style.height = '59px';
+    document.querySelector('.sob-o-topo')!.prepend(aviso);
+  });
+  await page.locator(`#map .pino[data-ids="${ids}"]`).click({timeout: 5000});
   await expect(page.locator('[data-folha="pino"]')).toBeVisible();
-  await page.waitForTimeout(1600);
+  await expect(page.locator('[data-lista-do-pino]')).toHaveCount(varias ? 1 : 0);
+  await page.waitForTimeout(800);
   const onde = await page.evaluate(ids => {
     const p = document.querySelector(`#map .pino[data-ids="${ids}"]`)!.getBoundingClientRect();
-    const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect();
-    return {topo: Math.round(p.top), mapaTopo: Math.round(mapa.top), lista: !!document.querySelector('[data-lista-do-pino]')};
-  }, alvo!.ids);
-  // [ms, topo do pino, pé do mapa, classes], só os quadros em que algo mudou
-  const trilha = await page.evaluate(() => (window as any).__trilha.filter((q: any[], i: number, a: any[][]) => !i || q[1] !== a[i - 1][1] || q[2] !== a[i - 1][2] || q[3] !== a[i - 1][3]));
+    const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect(), cart = document.querySelector('[data-folha="pino"]')!.getBoundingClientRect();
+    return {topo: Math.round(p.top), base: Math.round(p.bottom), mapaTopo: Math.round(mapa.top), cartaoTopo: Math.round(cart.top)};
+  }, ids!);
+  return onde;
+}
+
+test('o pino tocado colado no alto do mapa desce até o balão caber', async ({page}) => {
+  const onde = await tocarColadoNoAlto(page, false);
   // o balão fica uns 36 px acima do topo do pino
-  expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify({...onde, ids: alvo!.ids, trilha})}`).toBeGreaterThanOrEqual(onde.mapaTopo);
+  expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify(onde)}`).toBeGreaterThanOrEqual(onde.mapaTopo);
+});
+
+test('o pino de várias paradas colado no alto continua à vista acima da lista que ele abre', async ({page}) => {
+  const onde = await tocarColadoNoAlto(page, true, true);
+  // a lista deixa pouco mapa: o pino inteiro à vista, mesmo que o balão não caiba
+  expect(onde.topo, `o pino abaixo do alto do mapa: ${JSON.stringify(onde)}`).toBeGreaterThanOrEqual(onde.mapaTopo);
+  expect(onde.base, `o pino acima da lista: ${JSON.stringify(onde)}`).toBeLessThanOrEqual(onde.cartaoTopo);
 });
 
 // No CI de 06/12 o cartão terminou de crescer depois de o pino já estar à vista, e o ajuste ao tamanho novo (que
