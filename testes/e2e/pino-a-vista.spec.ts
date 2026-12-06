@@ -62,16 +62,33 @@ test('o pino tocado colado no alto do mapa desce até o balão caber', async ({p
     if (alvo) break;
   }
   expect(alvo, 'a premissa: um pino colado no alto do mapa').toBeTruthy();
+  // o caminho do pino quadro a quadro, para a mensagem de erro dizer quando ele saiu (só falhava no CI)
+  await page.evaluate(ids => {
+    const w = window as any, t00 = performance.now();
+    let t0 = Infinity;
+    w.__trilha = [];
+    addEventListener('pointerdown', () => { t0 = performance.now(); w.__trilha.push(['toque', Math.round(t0 - t00)]); }, {capture: true, once: true});
+    const passo = () => {
+      const p = document.querySelector(`#map .pino[data-ids="${ids}"]`)?.getBoundingClientRect();
+      const m = document.querySelector('.mapwrap')!.getBoundingClientRect(), pn = document.getElementById('painel')!;
+      w.__trilha.push([Math.round(performance.now() - (t0 === Infinity ? t00 : t0)), p ? Math.round(p.top) : null, Math.round(m.bottom), pn.className + '|' + document.getElementById('app')!.className]);
+      if (performance.now() - t0 < 1500) requestAnimationFrame(passo);
+      else w.__trilha.push(['fim']);
+    };
+    passo();
+  }, alvo!.ids);
   await page.locator(`#map .pino[data-ids="${alvo!.ids}"]`).click({timeout: 5000});
   await expect(page.locator('[data-folha="pino"]')).toBeVisible();
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1600);
   const onde = await page.evaluate(ids => {
     const p = document.querySelector(`#map .pino[data-ids="${ids}"]`)!.getBoundingClientRect();
     const mapa = document.querySelector('.mapwrap')!.getBoundingClientRect();
-    return {topo: Math.round(p.top), mapaTopo: Math.round(mapa.top)};
+    return {topo: Math.round(p.top), mapaTopo: Math.round(mapa.top), lista: !!document.querySelector('[data-lista-do-pino]')};
   }, alvo!.ids);
+  // [ms, topo do pino, pé do mapa, classes], só os quadros em que algo mudou
+  const trilha = await page.evaluate(() => (window as any).__trilha.filter((q: any[], i: number, a: any[][]) => !i || q[1] !== a[i - 1][1] || q[2] !== a[i - 1][2] || q[3] !== a[i - 1][3]));
   // o balão fica uns 36 px acima do topo do pino
-  expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify(onde)}`).toBeGreaterThanOrEqual(onde.mapaTopo);
+  expect(onde.topo - 36, `o balão dentro do mapa: ${JSON.stringify({...onde, ids: alvo!.ids, trilha})}`).toBeGreaterThanOrEqual(onde.mapaTopo);
 });
 
 // No CI de 06/12 o cartão terminou de crescer depois de o pino já estar à vista, e o ajuste ao tamanho novo (que
