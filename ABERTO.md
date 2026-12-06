@@ -154,6 +154,32 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A porta de um complemento que não chegava, e a marca de longe na porta do número (06/12, dono, na rua: "confirma, não pode acontecer essas coisas"): na branch `porta-do-complemento-de-longe`
+
+- **O caso:** um número com dois clientes. A porta verificada do número era de um, e o outro ganhou porta própria
+  (CEP|número|complemento) às 07:05, pelo Admin. A rota do dono tinha sido carregada às 05:50. O pino dele ficou na
+  porta do outro cliente, a 3,4 km. Na porta certa, o "Pôr o pino aqui" gravou a marca na porta do número, e a do
+  outro cliente mudou junto. Arrumado na nuvem a mão no mesmo dia, com cópia das linhas.
+- **Duas falhas, dois commits:**
+  - A separação pelo complemento só acontecia ao ler a planilha (`separarAsConhecidas`). Agora o `verPinosNovos`
+    também pergunta pelas chaves dos complementos, com a mesma regra (a porta a mais de 30 m da do número). A
+    verificada, ou a do próprio motorista, entra na barra do Atualizar, que separa a entrega e leva o pino. A marca
+    que ninguém confirmou não abre a barra.
+  - A mais de 3 km da porta verificada, o "Pôr o pino aqui" só perguntava "Mudar a porta verificada?". Com
+    complemento, ele agora mostra a pergunta "Qual porta você está marcando?", como de perto. "O endereço todo é aqui",
+    de longe, põe o pino direto, sem voltar ao aviso de longe demais.
+- **Testado:** 4 e2e novos em `posicoes.spec.ts` e `qual-porta.spec.ts` (412×915). Três falharam antes do conserto.
+  O quarto guarda a regra da marca sem verificação, que já não abria a barra antes. Cada regra foi sabotada, e o
+  teste dela quebrou. Bateria: tipos, 920 de unidade, 526 e2e.
+- **Planilhas reais:** 144 rodadas na `main` e na branch, com os mesmos contadores de problema (0 erro, 0 leque,
+  34 pinos sem a parada, 0 toque errado, 0 balão sobre balão, 0 cartão ruim). Em 13 rodadas, um pino visível a mais
+  ou a menos num zoom, nos dois sentidos. A rodada usa a nuvem simulada vazia, sem porta nenhuma: o código novo
+  não acha o que separar, e a diferença é de uma rodada para outra.
+- **No celular de teste** (build local, endereço inventado, portas respondidas no próprio celular, nada gravado na
+  nuvem): a barra apareceu e o Atualizar levou o pino à porta do complemento (0 m). A 3,4 km, "Porta errada" e depois
+  "Pôr o pino aqui" mostraram a pergunta. O estado do celular foi reposto, e a fila ficou igual.
+- **Falta:** ver na rua.
+
 ## As próximas paradas na faixa da chegada (06/12, dono, na rua, com foto da faixa "Chegando P31 ×3": "mostrar também as próximas P que estão sendo seguidas, para o entregador já ver ou pegar os pacotes"): na branch `proximas-na-faixa`
 
 - **O que faz:** chegando, a faixa ganha a linha "Depois: P11 ×2 · P21", com as 2 paradas da Shopee seguintes na

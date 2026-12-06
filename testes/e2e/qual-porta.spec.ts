@@ -118,3 +118,36 @@ test('perto da porta verificada: a pergunta de antes', async ({page, context}) =
   expect(caixas[0]).toMatch(/^Mudar a porta verificada de /);
   await expect(page.locator(PERGUNTA)).toHaveCount(0);
 });
+
+// Dono, 06/12, na rua: o pino era a porta verificada de outro cliente do mesmo número, a 3,4 km. Longe assim o
+// "Porta errada" oferece o "Pôr o pino aqui", e esse botão só perguntava "Mudar a porta verificada?": a marca dele
+// foi para a porta do número e levou junto a do outro cliente. Com complemento, ele pergunta qual porta, como perto.
+async function deLonge(page: Page, context: any) {
+  const caixas: string[] = [];
+  page.on('dialog', d => { caixas.push(d.message()); void d.accept(); });
+  const r = await naPortaVerificada(page, context, {metros: 3400});
+  await page.locator(`${PINO} [data-acao="porta-errada"]`).click();
+  await page.locator('#status [data-extra]').filter({hasText: 'Pôr o pino aqui'}).click();
+  return {...r, caixas};
+}
+
+test('a 3,4 km da porta verificada, com complemento: o "Pôr o pino aqui" pergunta qual porta', async ({page, context, nuvem}) => {
+  const {alvo, gps, caixas} = await deLonge(page, context);
+  const pergunta = page.locator(PERGUNTA);
+  await expect(pergunta).toBeVisible();
+  await expect(pergunta).toContainText('Você está a 3,4 km da porta verificada de ');
+  expect(caixas, 'sem o "Mudar a porta verificada?" do navegador').toEqual([]);
+  await pergunta.locator('[data-so-esta]').click();
+  await expect.poll(() => dela(page, alvo.id)).toMatchObject({lat: gps.lat, lng: gps.lng, separada: true});
+  await expect.poll(() => correcoes(nuvem).length, {timeout: 20_000}).toBeGreaterThan(0);
+  expect(correcoes(nuvem).every((c: any) => c.chave_lugar.endsWith('|casa de esquina azul')), JSON.stringify(correcoes(nuvem))).toBe(true);
+});
+
+// A resposta "o endereço todo" de longe põe o pino ali, sem voltar para o aviso de longe demais.
+test('a 3,4 km, "O endereço todo é aqui": o pino vai para onde ele está, na porta do número', async ({page, context, nuvem}) => {
+  const {alvo, gps} = await deLonge(page, context);
+  await page.locator(`${PERGUNTA} [data-endereco-todo]`).click();
+  await expect.poll(() => dela(page, alvo.id)).toMatchObject({lat: gps.lat, lng: gps.lng, separada: false});
+  await expect.poll(() => correcoes(nuvem).length, {timeout: 20_000}).toBeGreaterThan(0);
+  expect(correcoes(nuvem).some((c: any) => c.chave_lugar.includes('casa de esquina azul')), JSON.stringify(correcoes(nuvem))).toBe(false);
+});
