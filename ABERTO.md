@@ -154,7 +154,17 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Pinos juntos que só se separavam segurando a pinça (05/12, dono: "os pinos juntos ... só libera se segurar a tela no max"): na branch `zoom-alem-das-casas`
+## O pino tocado atrás do cartão (05/12, visto no celular de teste, na varredura pedida pelo dono): na branch `pino-a-vista`
+
+- **O que acontecia:** o cartão do pino sobe, o mapa encolhe mantendo o meio, e o pino tocado perto do pé do mapa
+  ficava atrás do cartão. Perto do alto, o pino e o balão da parada saíam por cima da tela (ou, navegando, ficavam
+  atrás da faixa da curva).
+- **Feito:** depois de o cartão assentar, o mapa anda só o que falta para o pino e o balão caberem entre o alto do
+  mapa (ou a faixa) e o cartão. Com o mapa girado fica como estava (o giro já volta no pino, 28/11).
+- Testado: 2 e2e (`pino-a-vista.spec.ts`), um no pé e um no alto. Os dois falham sem o conserto (o pino em 492 px
+  com o cartão em 439; o topo do pino em -8 px). Planilhas reais: 802 cartões abertos, nenhum ruim, como antes.
+
+## Pinos juntos que só se separavam segurando a pinça (05/12, dono: "os pinos juntos ... só libera se segurar a tela no max"): publicado em 06/12 (#100)
 
 - **Causa, medida:** o zoom parava no 19, o último do OpenStreetMap. Ali os pinos a menos de uns 7 m (24 px) ainda
   se cobrem e viram um pino com a lista. Segurando a pinça além do máximo eles se separavam, e soltando o mapa
@@ -170,7 +180,7 @@ Fora da lista:
 - **Ideias, sem fazer:** o número da casa no balão a partir do 20; as ruas da prefeitura desenhadas por cima no 20 e
   21 (medir a cobertura antes).
 
-## O mapa do Admin travando (05/12, dono: "na página de admin está travando o mapa das entregas"): na branch `gps-fora-da-rota`
+## O mapa do Admin travando (05/12, dono: "na página de admin está travando o mapa das entregas"): publicado em 05/12 (#99)
 
 - **Causa, medida:** desde 27/11 o GPS fica ligado em qualquer tela, e cada leitura redesenhava o app inteiro. No
   Admin, isso redesenhava centenas de endereços e os pinos do dia. Com o volume de 05/12 (472 pacotes do dia) e o
