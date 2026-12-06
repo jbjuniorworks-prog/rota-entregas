@@ -16,10 +16,15 @@ test.describe.configure({mode: 'parallel'});
 const D = (process.env.PLANILHAS || '').split(String.fromCharCode(92)).join('/').replace(/[/]?$/, '/');
 const SAIDA = 'test-results/planilhas-reais.jsonl';
 const todas = process.env.PLANILHAS ? readdirSync(D).filter(f => /\.xlsx$/i.test(f) && !/romaneio/i.test(f)).sort() : [];
+// Os nomes são "AAAA-MM-DD Nome.xlsx", e a segunda rota do mesmo motorista no dia "AAAA-MM-DD Nome - rota 2.xlsx"
+// (pasta organizada em 06/12). O nome que vem da Shopee, "DD-MM-AAAA Nome.xlsx", com "(1)" na frente na segunda
+// rota, também serve.
 const dia = (f: string) => f.replace(/^\(1\)/, '').slice(0, 10);
-// juntas: uma de cada motorista no dia (o "(1)" é a mesma planilha baixada de novo)
-const juntos = Object.entries(todas.filter(f => !todas.includes(f.replace(/^\(1\)/, '')) || !f.startsWith('(1)')).reduce((m: Record<string, string[]>, f) => ((m[dia(f)] ||= []).push(f), m), {})).filter(([, fs]) => fs.length > 1);
-const casos: [string, string[]][] = [...todas.map((f, i) => [`${String(i).padStart(3, '0')} ${dia(f)} ${f.replace(/^\(1\)/, '').split(' ')[1] || ''}${f.startsWith('(1)') ? ' (1)' : ''}`, [f]] as [string, string[]]), ...juntos.map(([d, fs]) => [d + ' JUNTAS(' + fs.length + ')', fs] as [string, string[]])];
+const segundaRota = (f: string) => f.startsWith('(1)') || / - rota \d+\.xlsx$/i.test(f);
+// juntas: a primeira rota de cada motorista no dia. A segunda é outra rota, da tarde, com outras entregas (medido em
+// 06/12: nenhuma linha em comum com a da manhã), e não roda junto com a primeira.
+const juntos = Object.entries(todas.filter(f => !segundaRota(f)).reduce((m: Record<string, string[]>, f) => ((m[dia(f)] ||= []).push(f), m), {})).filter(([, fs]) => fs.length > 1);
+const casos: [string, string[]][] = [...todas.map((f, i) => [`${String(i).padStart(3, '0')} ${dia(f)} ${f.replace(/^\(1\)/, '').split(' ')[1] || ''}${segundaRota(f) ? ' (rota 2)' : ''}`, [f]] as [string, string[]]), ...juntos.map(([d, fs]) => [d + ' JUNTAS(' + fs.length + ')', fs] as [string, string[]])];
 
 async function medir(page: Page, z: number, pts: any[]) {
   const r = {pinos: new Set<string>(), leque: new Set<string>(), semParada: new Set<string>(), errado: new Set<string>(), sobre: new Set<string>()};
