@@ -169,7 +169,10 @@ Fora da lista:
 - **Testado:** 7 testes de unidade e 2 e2e em `faixa-da-curva.spec.ts` (412×915). Cada regra foi sabotada e o
   teste dela quebrou. Bateria: tipos, 920 de unidade, 522 e2e. As planilhas reais não rodaram: o
   `planilhas-reais.spec.ts` não liga o GPS, e a faixa só aparece com ele.
-- **Falta:** ver na rua, num celular de verdade.
+- **No celular de teste** (06/12, build local, rota de teste de 80 paradas): o GPS simulado andou pela linha da rota
+  até a porta, com a nuvem bloqueada (a fila de envio ficou igual). Chegando na P31 a faixa mostrou
+  "Depois: P31 · P21 ×2": o pino seguinte é outro pino da mesma P31.
+- **Falta:** ver na rua, com GPS de verdade.
 
 ## O caminho gravado para a nuvem (05/12, dono: "parece que não serve de nada o gravando a rota lá, não mapeamos melhor, várias ruas que entramos não ganham desenho no mapa"): publicado em 06/12 (#102); 037 rodada pelo dono em 06/12 (conferido: a tabela responde, vazia, e a função recusa chamada sem conta)
 
