@@ -706,7 +706,13 @@ export const PINO_AQUI = 'Pôr o pino aqui';
 export const ARRUMAR_DE_LONGE = `Se você está na porta desta entrega, toque em "${PINO_AQUI}".`;
 
 export function porOPinoAqui(p: Parada, lat: number, lng: number, precisao: number) {
-  if (!loja.parada(p.id) || !podeMexer(p)) return;
+  if (!loja.parada(p.id)) return;
+  // Dono, 06/12: a porta verificada do número era de outro cliente, a 3,4 km, e este botão só perguntava "Mudar a
+  // porta verificada?". A marca dele foi para a porta do número e levou junto a do outro cliente. Com complemento,
+  // a mesma pergunta de perto: qual porta ele está marcando.
+  const complemento = complementoNaVerificada(p);
+  if (complemento) { perguntarQualPorta(p, lat, lng, precisao, complemento); return; }
+  if (!podeMexer(p)) return;
   const curto = p.texto.split(',').slice(0, 2).join(',');
   const longe = p.lat != null && p.lng != null ? ` O pino está a ${(haversine(p as Ponto, {lat, lng}) / 1000).toFixed(1).replace('.', ',')} km daqui.` : '';
   if (!confirm(`Pôr o pino de ${curto} aqui onde você está?${longe}
@@ -818,9 +824,17 @@ function separarAqui(p: Parada, complemento: string, lat: number, lng: number, p
 // com a conta de motorista isso vira disputa no Admin; o "Separar aqui" do cartão não foi usado nenhuma vez.
 // Na porta verificada, com complemento, a mais de 30 m dela (até ali a nuvem a trata como a mesma porta), ele
 // diz qual porta está marcando. Sem complemento, perto da porta, ou longe demais para ser a porta: como antes.
+const complementoNaVerificada = (p: Parada) => p.precisao === 'confirmado' && !p.separada && p.lat != null && p.lng != null
+  ? complementoDaParada(p.texto, p.bairro, e().cidade) : '';
+
+function perguntarQualPorta(p: Parada, lat: number, lng: number, precisao: number, complemento: string) {
+  status('');
+  ui.qualPorta = {id: p.id, lat, lng, precisao, metros: Math.round(haversine(p as Ponto, {lat, lng})), complemento};
+  loja.mudou(false);
+}
+
 export function estouAqui(p: Parada) {
-  const complemento = p.precisao === 'confirmado' && !p.separada && p.lat != null && p.lng != null
-    ? complementoDaParada(p.texto, p.bairro, e().cidade) : '';
+  const complemento = complementoNaVerificada(p);
   if (!complemento) {
     if (!podeMexer(p)) return;
     comMinhaPosicao((lat, lng, precisao) => marcarNaPorta(p, lat, lng, precisao));
@@ -835,9 +849,7 @@ export function estouAqui(p: Parada) {
       else status('');
       return;
     }
-    status('');
-    ui.qualPorta = {id: p.id, lat, lng, precisao, metros: Math.round(metros), complemento};
-    loja.mudou(false);
+    perguntarQualPorta(p, lat, lng, precisao, complemento);
   });
 }
 
@@ -859,7 +871,10 @@ export function enderecoTodoAqui() {
   const r = respondeuQualPorta();
   if (!r) return;
   contar('porta-do-endereco-todo');
-  marcarNaPorta(r.p, r.q.lat, r.q.lng, r.q.precisao);
+  // De longe a pergunta veio do "Pôr o pino aqui": ele já disse que está na porta, e o marcarNaPorta voltaria ao
+  // aviso de longe demais.
+  if (longeDaPorta(r.p, r.q)) corrigirPosicao(r.p, r.q.lat, r.q.lng, 'Local definido', `Sua localização na porta (±${Math.round(r.q.precisao)} m)`);
+  else marcarNaPorta(r.p, r.q.lat, r.q.lng, r.q.precisao);
 }
 
 export function cancelarQualPorta() {
