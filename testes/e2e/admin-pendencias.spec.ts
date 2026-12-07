@@ -1,4 +1,4 @@
-import {test, expect, abrir, menu, type NuvemFalsa} from './apoio';
+import {test, expect, abrir, clicarMapa, menu, type NuvemFalsa} from './apoio';
 
 // Print do dono de 08/11: o cartão "Esperando você" dizia 1, a linha embaixo dizia "Nada esperando
 // você", o cartão não levava a lugar nenhum, e a rota para conferir só tinha "Apagar rota".
@@ -353,6 +353,42 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       const px = await page.evaluate(([lat, lng]) => (window as any).rotaTeste.pixel(lat, lng), [alvo.lat, alvo.lng]);
       await page.mouse.click(caixa.x + px.x, caixa.y + px.y);
       await expect(page.locator('.leaflet-popup-content')).toHaveText(/^Luan · Rua Inventada, \d+ · entregue$/);
+    });
+
+    // Dono, 07/12: a revisão que eu fazia por script, na tela, só com a nuvem. O número 1 tem dois clientes: o da
+    // borracharia já tem a porta dele, longe; o de hoje, da casa azul, ainda usa a porta do número.
+    test('revisar a rota mostra a entrada que pode ser de outro cliente e a que não tem porta; marcar grava na porta da entrada', async ({page, nuvem}) => {
+      const PORTA = {lat: -10.95, lng: -37.07}, LONGE = {lat: -10.98, lng: -37.07};
+      const daRota = (i: number, complemento: string, extra = {}) => pacote('r-luan', i, {endereco: `Rua Inventada, ${i}${complemento}`, cep: '49000-100', parada: i, precisao: 'planilha', ...extra});
+      nuvem.tabelas = {
+        perfis: [LUAN],
+        rotas: [rota('r-luan', LUAN, planilha('Luan Inventado'), ABERTA_LUAN)],
+        pacotes: [daRota(1, ', Casa azul'), daRota(2, ''), daRota(3, ''), daRota(4, '', {entregue_em: antes(20)}),
+          {...pacote('r-velha', 1), endereco: 'Rua Inventada, 1, Borracharia', cep: '49000-100', entregue_em: '2026-11-20T12:00:00Z'}],
+      };
+      nuvem.rpc = {posicoes: (c: {chaves: string[]}) => [
+        {chave_lugar: '49000100|1', ...PORTA, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao'},
+        {chave_lugar: '49000100|1|borracharia', ...LONGE, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao'},
+        {chave_lugar: '49000100|3', ...PORTA, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao'},
+      ].filter(r => c.chaves.includes(r.chave_lugar))};
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-revisar="r-luan"]').click();
+      const revisao = page.locator('[data-revisao="r-luan"]');
+      await expect(revisao).toContainText('2 endereço(s) a conferir nas 3 entregas que faltam.');
+      const outro = revisao.locator('[data-revisao-motivo="outro-cliente"] [data-revisar-item]');
+      await expect(outro).toHaveCount(1);
+      await expect(outro).toContainText('P1 · Rua Inventada, 1, Casa azul');
+      await expect(outro).toContainText('"borracharia", a 3,3 km da porta do número. Esta ("casa azul") ainda usa a porta do número.');
+      await expect(revisao.locator('[data-revisao-motivo="sem-porta"] [data-revisar-item]')).toContainText('P2 · Rua Inventada, 2');
+      await expect(revisao.locator('[data-revisar-item]'), 'a 3 tem porta, a 4 já foi entregue').toHaveCount(2);
+
+      page.on('dialog', d => d.accept());
+      await outro.getByRole('button', {name: 'Marcar a porta desta entrada'}).click();
+      await clicarMapa(page, -10.96, -37.06);
+      const gravados = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo);
+      await expect.poll(gravados).toHaveLength(1);
+      expect(gravados()[0], 'na porta da entrada, não na do número').toMatchObject({chave_lugar: '49000100|1|casa azul', lat: -10.96, lng: -37.06});
     });
 
     test('seção vazia e o histórico começam fechados, e o que pede ação vem antes', async ({page, nuvem}) => {
