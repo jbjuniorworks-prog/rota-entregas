@@ -311,6 +311,27 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       await expect(page.locator('.mapwrap .pino')).toHaveCount(3);
     });
 
+    // dono, 07/12: "clicando enquanto eles fazem: o mapa só mostrar a rota clicada e os que foram entregues"
+    test('o nome do motorista em Rotas de hoje mostra só a rota dele, com as entregues, e o Atualizar mantém ela', async ({page, nuvem}) => {
+      const feita = antes(30);
+      nuvem.tabelas = {
+        perfis: [LUAN, PEDRO],
+        rotas: [rota('r-luan', LUAN, planilha('Luan Inventado Teste'), ABERTA_LUAN), rota('r-pedro', PEDRO, planilha('Pedro Inventado Teste'), ABERTA_PEDRO)],
+        pacotes: [...[1, 2, 3].map(i => pacote('r-luan', i, i === 1 ? {entregue_em: feita} : {})), ...[1, 2, 3, 4].map(i => pacote('r-pedro', i + 10, i <= 2 ? {entregue_em: feita} : {}))],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('.mapwrap .pino')).toHaveCount(7);
+      await page.locator('[data-rota-no-mapa="r-pedro"]').click();
+      await expect(page.locator('.mapwrap .pino')).toHaveCount(4);
+      await expect(page.locator('.mapwrap .pino', {hasText: '✓'})).toHaveCount(2);
+      await page.getByRole('button', {name: '↻ Atualizar'}).click();
+      await expect(page.getByRole('button', {name: '↻ Atualizar'})).toBeEnabled();
+      await expect(page.locator('.mapwrap .pino')).toHaveCount(4);
+      await page.locator('[data-dia-no-mapa]').click();
+      await expect(page.locator('.mapwrap .pino')).toHaveCount(7);
+    });
+
     test('seção vazia e o histórico começam fechados, e o que pede ação vem antes', async ({page, nuvem}) => {
       doPrint(nuvem);
       nuvem.tabelas.correcoes = [{id: 1, chave_lugar: '49000300|30', lat: -10.93, lng: -37.07, criado_em: antes(60), motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}}];

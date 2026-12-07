@@ -93,7 +93,7 @@ export function TelaAdmin() {
         // O mapa do Admin abre no dia, e o Atualizar refaz o dia, enquanto ele não pediu outra coisa. Dia
         // sem posição nenhuma não abre: o "Nada com posição para mostrar" a cada carga apagava o aviso
         // de quem tinha acabado de agir (o encerrar a conferência, no teste do GitHub de 19/10).
-        if (!('erro' in d) && d.pontos.length && (!loja.ui.marcas || loja.ui.marcas.vez === vezDoDia)) verDiaNoMapa(d, coresDe(ms));
+        if (!('erro' in d) && d.pontos.length && (!loja.ui.marcas || loja.ui.marcas.vez === vezDoDia)) verDiaNoMapa(d, coresDe(ms), rotaNoMapa);
         // sem as rotas, o dia também é erro: antes ficava vazio, e o "Esperando você" contava para sempre
       }, err => { falha(err); if (atual()) setDia({erro: (err as Error).message}); }),
       pRotas.then(Adm.contarRotas).then(r => { if (atual()) setRotas(r); }, falha),
@@ -110,7 +110,8 @@ export function TelaAdmin() {
     ]);
     if (atual()) setLendo(false);
   };
-  useEffect(() => { carregar(); }, []);
+  // aberto de novo, o Admin volta a mostrar o dia de todos; só o Atualizar mantém o motorista escolhido
+  useEffect(() => { rotaNoMapa = undefined; carregar(); }, []);
   const nConferir = Array.isArray(conferencia) ? contarConferencia(conferencia) : 0;
   // o número da aba acompanha o que ele acabou de confirmar, aprovar ou apagar
   useEffect(() => {
@@ -278,7 +279,10 @@ function RotasDeHoje({dia, corDe}: {dia: Dia | {erro: string} | null; corDe: (id
       <thead><tr><th>Motorista</th><th>Entregues</th><th>Verificados</th><th>Última</th><th>Situação</th></tr></thead>
       <tbody>{dia.linhas.map(l => <Fragment key={l.id}>
         <tr data-rota-hoje={l.id}>
-          <td><b>{l.motorista}</b><div className="achado">{l.arquivo || 'sem arquivo'}</div></td>
+          {/* dono, 07/12: "clicando enquanto eles fazem: o mapa só mostrar a rota clicada e os que foram entregues" */}
+          <td>{dia && !('erro' in dia) && dia.pontos.some(p => p.rota_id === l.id)
+            ? <button className="link nome-no-mapa" data-rota-no-mapa={l.id} onClick={() => verDiaNoMapa(dia, corDe, l.id)}><b>{l.motorista}</b></button>
+            : <b>{l.motorista}</b>}<div className="achado">{l.arquivo || 'sem arquivo'}</div></td>
           <td>{l.entregues}/{l.pacotes}{l.pacotes > 0 && <div className="barra"><i style={{width: `${Math.round(100 * l.entregues / l.pacotes)}%`}} /></div>}</td>
           {/* o porquê dos que faltam, num toque (dono, 29/10) */}
           <td>{l.entregues > 0
@@ -875,11 +879,15 @@ function MarcadasPorMotorista({lista, visto, ...doLugar}: {lista: Adm.LugarCorri
 // por fazer com a inicial dele em cinza, num pino só por endereço. Não é ao vivo: o celular só manda
 // a posição na entrega. Guarda qual desenho é o do dia, para o Atualizar trocar só ele.
 let vezDoDia = -1;
-function verDiaNoMapa(dia: Dia, corDe: (id: string) => string) {
+// a rota de um motorista que ele escolheu ver: o Atualizar redesenha ela, e não o dia todo
+let rotaNoMapa: string | undefined;
+// Sem `soRota`, o dia de todos; com ela, só a rota daquele motorista: as entregues com a cor dele e ✓, as que faltam em cinza.
+function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string) {
   const cor = new Map(dia.linhas.map(l => [l.id, corDe(l.motorista_id || '')]));
   const nome = new Map(dia.linhas.map(l => [l.id, l.motorista]));
   const um = new Map<string, Marca & {feitos: number; total: number}>();
   for (const p of dia.pontos) {
+    if (soRota && p.rota_id !== soRota) continue;
     const k = p.rota_id + '|' + (p.chave_lugar ?? p.endereco);
     const m = um.get(k) || {lat: p.lat!, lng: p.lng!, rotulo: '', texto: '', cor: '', feitos: 0, total: 0};
     m.total++;
@@ -891,6 +899,7 @@ function verDiaNoMapa(dia: Dia, corDe: (id: string) => string) {
   }
   mostrarNoMapa([...um.values()].map(({feitos, total, ...m}) => m));
   vezDoDia = loja.ui.marcas?.vez ?? -1;
+  rotaNoMapa = soRota && um.size ? soRota : undefined;
 }
 
 function ParadasSemLocal({lista, recarregar}: {lista: SemLocal[]; recarregar: () => void}) {
