@@ -210,6 +210,28 @@ const iconeDeMim = (rumo: number | null) => L.divIcon({
 });
 
 
+// Muitos pontos do Admin (dono, 07/12: "o mapa que mostra todas as entregas fica travando no celular"). No celular
+// de teste, as 147 entregas de 3 rotas como pinos derrubavam a pinça para 22 quadros por segundo, contra 81 sem
+// eles: cada pino é um elemento com sombra e giro, e com o dia todo na tela eram todos de uma vez. Acima de
+// PONTOS_EM_PINO viram bolinhas desenhadas numa camada só, com o rótulo dentro, e o toque abre o mesmo balão.
+// Poucos (o histórico de um endereço, uma marca) continuam pinos.
+export const PONTOS_EM_PINO = 40;
+const RAIO_DO_PONTO = 10;
+const PontoDesenhado = (L.CircleMarker as any).extend({
+  _updatePath(this: any) {
+    this._renderer._updateCircle(this);
+    const texto: string = this.options.texto, ctx: CanvasRenderingContext2D | undefined = this._renderer._ctx;
+    if (!texto || !ctx || this._empty()) return;
+    ctx.save();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 11px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(texto, this._point.x, this._point.y + .5, RAIO_DO_PONTO * 2 - 4);
+    ctx.restore();
+  },
+});
+
 interface NoMapa {
   mk: L.Marker;
   sig: string;
@@ -226,6 +248,8 @@ export default function Mapa() {
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const camadaFundo = useRef<L.LayerGroup | null>(null);
+  // os pontos do Admin quando são muitos, desenhados (PONTOS_EM_PINO); tolerância de dedo no toque
+  const desenhoDosPontos = useRef<L.Canvas | null>(null);
   const camadaLinha = useRef<L.LayerGroup | null>(null);
   const camadaPinos = useRef<L.LayerGroup | null>(null);
   const camadaEu = useRef<L.LayerGroup | null>(null);
@@ -303,6 +327,7 @@ export default function Mapa() {
     camadaTracos.current = L.layerGroup().addTo(m);
     camadaLinha.current = L.layerGroup().addTo(m);
     camadaFundo.current = L.layerGroup().addTo(m);
+    desenhoDosPontos.current = L.canvas({padding: .5, tolerance: 8});
     camadaPinos.current = L.layerGroup().addTo(m);
     camadaLacos.current = L.layerGroup().addTo(m);
     camadaNomes.current = L.layerGroup().addTo(m);
@@ -436,6 +461,12 @@ export default function Mapa() {
       girarAMao: (g: number) => { loja.ui.giroManual = g; loja.mudou(false); },
       giroNaTela: () => animacao.naTela,
       redesenhos: () => redesenhos,
+      // os pontos do Admin desenhados na camada só deles (PONTOS_EM_PINO), sem elemento na página
+      pontosDesenhados: () => {
+        const r: {lat: number; lng: number; rotulo: string}[] = [];
+        camadaFundo.current?.eachLayer(l => { if (l instanceof PontoDesenhado) r.push({...(l as any).getLatLng(), rotulo: (l as any).options.texto}); });
+        return r.map(x => ({lat: x.lat, lng: x.lng, rotulo: x.rotulo}));
+      },
       // os traços da linha da rota que estão desenhados
       linhaDaRota: () => {
         const tracos: [number, number][][] = [];
@@ -617,7 +648,11 @@ export default function Mapa() {
         fundoFeito.current = sigFundo;
         fundo.clearLayers();
         if (e.fim) L.marker([e.fim.lat, e.fim.lng], {icon: icone('F', '#111827')}).bindPopup('Terminar perto de: ' + esc(e.fim.exibido)).addTo(fundo);
-        if (marcasAdmin) for (const x of marcasAdmin.pontos) {
+        if (marcasAdmin && marcasAdmin.pontos.length > PONTOS_EM_PINO) for (const x of marcasAdmin.pontos) {
+          new PontoDesenhado([x.lat, x.lng], {renderer: desenhoDosPontos.current, radius: RAIO_DO_PONTO, color: '#fff', weight: 2,
+            fillColor: x.cor, fillOpacity: 1, texto: x.rotulo}).bindPopup(esc(x.texto)).addTo(fundo);
+        }
+        else if (marcasAdmin) for (const x of marcasAdmin.pontos) {
           L.marker([x.lat, x.lng], {icon: icone(x.rotulo, x.cor), zIndexOffset: 1000}).bindPopup(esc(x.texto)).addTo(fundo);
         }
       }

@@ -154,6 +154,13 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O mapa do dia que travava no celular (07/12, dono: "o mapa que mostra todas as entregas fica travando no celular"): na branch `mapa-do-dia-leve`
+
+- Medido no celular de teste com as 3 rotas do dia (147 pontos): a pinça a 22 quadros/s, com travadas de até 0,4 s.
+  Escondendo só os pinos, 81/s; as imagens do mapa e a lista do Admin não mudavam nada.
+- Acima de 40 pontos, o mapa do Admin desenha bolinhas numa camada só (canvas), com a inicial ou o ✓ dentro e o mesmo
+  balão no toque. Depois: 79/s, nenhum quadro acima de 50 ms, toque abrindo o balão.
+- Ainda trava um pouco o primeiro arraste numa área nova (as imagens das ruas chegando); não mexido.
 ## A rota de um motorista no mapa do Admin (07/12, dono: "ao clicar, o mapa só mostrar a rota clicada e os que foram entregues"): na branch `rota-de-um-no-mapa`
 
 - Em "Rotas de hoje", o nome do motorista é um botão: o mapa mostra só a rota dele, as entregues na cor dele com ✓ e as

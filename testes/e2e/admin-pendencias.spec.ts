@@ -332,6 +332,29 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       await expect(page.locator('.mapwrap .pino')).toHaveCount(7);
     });
 
+    // Dono, 07/12: "o mapa que mostra todas as entregas fica travando no celular". Com o dia todo como pinos, a pinça
+    // caía para 22 quadros por segundo no celular de teste; acima de 40 pontos eles viram bolinhas desenhadas.
+    test('com muitas entregas no dia, o mapa desenha pontos em vez de pinos, e o toque num deles abre o balão', async ({page, nuvem}) => {
+      nuvem.tabelas = {
+        perfis: [LUAN, PEDRO],
+        rotas: [rota('r-luan', LUAN, planilha('Luan Inventado'), ABERTA_LUAN), rota('r-pedro', PEDRO, planilha('Pedro Inventado'), ABERTA_PEDRO)],
+        pacotes: [...Array.from({length: 30}, (_, i) => pacote('r-luan', i + 1, i < 10 ? {entregue_em: antes(30)} : {})),
+          ...Array.from({length: 20}, (_, i) => pacote('r-pedro', i + 101))],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-dia-no-mapa]').click();
+      const pontos = () => page.evaluate(() => (window as any).rotaTeste.pontosDesenhados() as {lat: number; lng: number; rotulo: string}[]);
+      await expect.poll(async () => (await pontos()).length).toBe(50);
+      await expect(page.locator('.mapwrap .pino'), 'nenhum pino de elemento: são os que travavam').toHaveCount(0);
+      expect((await pontos()).filter(p => p.rotulo === '✓')).toHaveLength(10);
+      const alvo = (await pontos()).find(p => p.rotulo === '✓')!;
+      const caixa = (await page.locator('#map').boundingBox())!;
+      const px = await page.evaluate(([lat, lng]) => (window as any).rotaTeste.pixel(lat, lng), [alvo.lat, alvo.lng]);
+      await page.mouse.click(caixa.x + px.x, caixa.y + px.y);
+      await expect(page.locator('.leaflet-popup-content')).toHaveText(/^Luan · Rua Inventada, \d+ · entregue$/);
+    });
+
     test('seção vazia e o histórico começam fechados, e o que pede ação vem antes', async ({page, nuvem}) => {
       doPrint(nuvem);
       nuvem.tabelas.correcoes = [{id: 1, chave_lugar: '49000300|30', lat: -10.93, lng: -37.07, criado_em: antes(60), motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}}];
