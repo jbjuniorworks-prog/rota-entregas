@@ -6,7 +6,7 @@ import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
 import type {RelatoDaNuvem} from '../logica/relatos';
-import type {DadosDoHistorico} from '../logica/historicoDoLugar';
+import {chavesDasEntradas, type DadosDoHistorico} from '../logica/historicoDoLugar';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
 
@@ -464,19 +464,22 @@ export async function historicoDoLugar(chave: string, cidade: string, porta: {la
     s.from('correcoes').select(camposMarca).eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
     s.from('correcoes').select(camposMarca).like('chave_lugar', like(chave) + '|%').order('criado_em', {ascending: false}).limit(300),
     s.from('observacoes').select('lat, lng, motorista_id, criado_em, precisao_m, pendente, recusada').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
-    s.from('pacotes').select('rota_id, endereco, bairro, entregue_em, lat, lng').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
+    s.from('pacotes').select('rota_id, endereco, bairro, cep, entregue_em, lat, lng').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
   ]);
   for (const r of [marcas, deComplemento, passagens, pacotes]) falhou(r.error);
   const todasAsMarcas = [...(marcas.data || []), ...(deComplemento.data || [])] as DadosDoHistorico['marcas'];
   const idsDeRota = [...new Set(((pacotes.data || []) as DadosDoHistorico['pacotes']).filter(p => p.entregue_em).map(p => p.rota_id))];
   const chaves = [chave, ...new Set(todasAsMarcas.map(m => m.chave_lugar).filter(k => k !== chave))];
-  const [rotas, perfis, comentarios] = await Promise.all([
+  const entradas = [...chavesDasEntradas(chave, cidade, (pacotes.data || []) as DadosDoHistorico['pacotes'], todasAsMarcas).keys()].slice(0, 500);
+  const [rotas, perfis, comentarios, portas] = await Promise.all([
     idsDeRota.length ? s.from('rotas').select('id, motorista_id, dia').in('id', idsDeRota) : Promise.resolve({data: [], error: null}),
     s.from('perfis').select('id, nome'),
     s.rpc('comentarios_dos_lugares', {chaves}),
+    entradas.length ? s.rpc('posicoes', {chaves: entradas}) : Promise.resolve({data: [], error: null}),
   ]);
   falhou(rotas.error);
   falhou(perfis.error);
+  falhou(portas.error);
   // sem a 034 os comentários não existem: o resto do histórico vale mesmo assim
   const coms = comentarios.error ? [] : ((comentarios.data || []) as {chave_lugar: string; texto: string; quando: string}[]);
   return {
@@ -486,7 +489,20 @@ export async function historicoDoLugar(chave: string, cidade: string, porta: {la
     rotas: (rotas.data || []) as DadosDoHistorico['rotas'],
     comentarios: coms.map(c => ({chave_lugar: c.chave_lugar, texto: c.texto, quando: c.quando})),
     nomes: Object.fromEntries(((perfis.data || []) as {id: string; nome: string}[]).map(p => [p.id, p.nome])),
+    portasDasEntradas: (portas.data || []) as NonNullable<DadosDoHistorico['portasDasEntradas']>,
   };
+}
+
+// Desfazer a separação de uma entrada (dono, 07/12): eu apagava por script as marcas da chave|complemento. A porta da
+// entrada também nasce das passagens do GPS, que o app não pode mexer: a 038 apaga as marcas e recusa as passagens.
+// Sem as duas, a `posicoes` não responde a entrada, e o celular deixa de separá-la.
+export async function desfazerSeparacao(chaveGeral: string, chaveDaEntrada: string): Promise<{marcas: number; passagens: number}> {
+  // nunca a porta do número: só uma chave que é ela mais o complemento (a 038 confere de novo)
+  if (!chaveDaEntrada.startsWith(chaveGeral + '|') || chaveDaEntrada.length <= chaveGeral.length + 1) throw new Error('não é a chave de uma entrada deste endereço');
+  const {data, error} = await cliente().rpc('desfazer_separacao', {geral: chaveGeral, entrada: chaveDaEntrada});
+  if (error) throw new Error(/desfazer_separacao/.test(error.message || '') ? 'falta rodar o supabase/038_desfazer_separacao.sql' : error.message);
+  const r = (data || {}) as {marcas?: number; passagens?: number};
+  return {marcas: r.marcas || 0, passagens: r.passagens || 0};
 }
 
 export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {
