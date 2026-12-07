@@ -354,6 +354,12 @@ Fora da lista:
 - A conferência virou ferramenta: `PLANILHAS=<pasta> npm run test:real` (`testes/e2e/planilhas-reais.spec.ts`, fora
   do `npm test`). Cada rodada vai para `test-results/planilhas-reais.jsonl`. No CLAUDE.md: rodar antes de publicar
   mudança no mapa ou no cartão, e a lista das regras de tela do dono com o teste de cada uma.
+- **Pasta organizada (06/12, dono: "renomeia pra ficarem certinhas na sequência de cada dia"):** os nomes viraram
+  "AAAA-MM-DD Nome.xlsx", e a segunda rota do motorista no dia "… - rota 2.xlsx" (pela hora do download). O "(1)" não
+  era a mesma planilha baixada de novo, como a ferramenta supunha: nos 7 casos, outra rota da tarde, sem nenhuma
+  linha em comum. As 2 cópias idênticas foram para `repetidas/`, e o de-para está em `renomeadas.csv` na pasta. A
+  ferramenta passou a juntar só a primeira rota de cada motorista: muda 3 dias (08/10 e 13/10 juntavam duas rotas ou
+  a mesma planilha duas vezes; 23/09 só tinha um motorista). Agora: 107 sozinhas e 34 dias juntos, 141 rodadas.
 
 - Rodado no computador, com as planilhas reais da pasta Planilhas do dono (fora do git): as 99 sozinhas e as do
   mesmo dia juntas (32 dias, de 2 a 4 planilhas). São 131 rodadas e 12.075 entregas.
