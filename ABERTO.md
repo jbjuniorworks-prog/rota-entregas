@@ -154,6 +154,19 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A planilha compartilhada que já saía rodando (07/12, dono: "toda vez que eu compartilho a rota com o app, ele já entra em rota, sem eu poder escolher melhor caminho ou sequência"): na branch `compartilhar-sem-montar`
+
+- **O caso:** pelo botão da planilha, e pelo Adicionar, o app para no cartão "Montar a rota pelo: Melhor caminho /
+  Sequência das entregas". Pelo Compartilhar do Android, `lerCompartilhado` chamava `montarRota()` no fim. A rota
+  saía na ordem guardada do dia anterior, e o mapa já seguia o GPS. Com rota na tela, ele a refazia sozinho.
+- **Agora:** a planilha compartilhada faz o mesmo que pelo botão. Sem rota, para no cartão de escolher. Com rota, ela
+  fica como está, e o aviso diz para tocar em "Refazer a rota". O que chega assim sem planilha (comanda, print, texto)
+  ainda refaz a rota que já está na tela. Sem rota, também para no cartão.
+- **Testado:** 2 e2e novos em `compartilhar-arquivo.spec.ts` (412×915). Os dois falharam antes do conserto: a rota
+  montada sozinha, e a ordem refeita com as paradas novas. Bateria: tipos, 920 de unidade, 528 e2e. As planilhas
+  reais não rodaram: elas entram pelo botão, que não mudou, e o mapa e o cartão também não mudaram.
+- **Falta:** ver no celular dele, compartilhando a planilha do WhatsApp.
+
 ## A porta de um complemento que não chegava, e a marca de longe na porta do número (06/12, dono, na rua: "confirma, não pode acontecer essas coisas"): na branch `porta-do-complemento-de-longe`
 
 - **O caso:** um número com dois clientes. A porta verificada do número era de um, e o outro ganhou porta própria
