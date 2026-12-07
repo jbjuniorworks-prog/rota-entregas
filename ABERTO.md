@@ -154,12 +154,23 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A porta de um complemento pelo Admin (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `porta-da-entrada`
+## A revisão da rota do dia no Admin (07/12, dono: "só com a nuvem"): na branch `revisao-da-rota`
+
+- "Revisar a rota" em cada linha de "Rotas de hoje" com entregas faltando: sem chave, número com outro cliente
+  separado, pino da planilha a mais de 10 km do CEP e primeira vez (sem porta). Cada um com mapa, histórico e marca
+  de admin (na entrada, quando é de outro cliente).
+- Medido em 7 dias (1270 endereços): 5 de "outro cliente" e 90 sem porta, contando as portas de hoje. A primeira
+  regra (complemento antigo diferente do de hoje) dava 31 em 145 e foi recusada.
+- Falta: a nuvem não guarda o ponto da Shopee, então não compara porta x Shopee. Se quiser, o celular passa a mandar
+  esse ponto (só vale para planilhas novas).
+- Celular de teste, só lendo: as 3 rotas de hoje revisadas em ~1,7 s cada, sem travar.
+
+## A porta de um complemento pelo Admin (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): publicado em 07/12 (#111); 038 rodada pelo dono em 07/12 (conferido: recusa quem não é admin)
 
 - Em "Ver histórico", "Entradas deste número": cada complemento das planilhas, se usa a porta do número ou tem a
   dela (distância e origem), com "Marcar/Mudar a porta desta entrada" e "Desfazer separação".
-- **Falta o dono rodar a `038_desfazer_separacao.sql`.** Sem ela, o desfazer avisa que falta a migração. A porta da
-  entrada também nasce das passagens do GPS, que o app não pode mexer; a 038 apaga as marcas e recusa as passagens.
+- A porta da entrada também nasce das passagens do GPS, que o app não pode mexer; a 038 apaga as marcas e recusa as
+  passagens.
 - Verificado: 4 testes de unidade e 1 e2e, cada um quebrado por sabotagem; no celular de teste, só lendo, o 107 dos
   Náufragos mostra a entrada do Jamed separada a 3,4 km e a outra na porta do número. O desfazer não foi rodado em
   produção.
