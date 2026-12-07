@@ -513,7 +513,17 @@ export type PortaDaRevisao = PortaDaNuvem & {chave_lugar: string; lat: number; l
 export async function revisaoDaRota(rotaId: string, cidade: string): Promise<{itens: ParaRevisar<PortaDaRevisao>[]; abertas: number}> {
   const s = cliente();
   const pacotes = await paginado<PacoteParaRevisar>((de, ate) => s.from('pacotes')
-    .select('chave_lugar, endereco, bairro, cep, lat, lng, precisao, entregue_em, parada').eq('rota_id', rotaId).order('id').range(de, ate));
+    .select('chave_lugar, endereco, bairro, cep, lat, lng, precisao, entregue_em, parada, linha').eq('rota_id', rotaId).order('id').range(de, ate));
+  return revisarPacotes(pacotes, rotaId, cidade);
+}
+
+// A planilha escolhida no Admin, antes de qualquer motorista abri-la: as entregas antigas são todas as da nuvem.
+export async function revisaoDaPlanilha(pacotes: PacoteParaRevisar[], cidade: string) {
+  return revisarPacotes(pacotes, null, cidade);
+}
+
+async function revisarPacotes(pacotes: PacoteParaRevisar[], rotaId: string | null, cidade: string): Promise<{itens: ParaRevisar<PortaDaRevisao>[]; abertas: number}> {
+  const s = cliente();
   const chaves = [...new Set(pacotes.map(p => p.chave_lugar).filter((k): k is string => !!k))];
   const antigas: EntregaAntiga[] = [];
   await Promise.all(pedacos(chaves, 100).map(async parte => {

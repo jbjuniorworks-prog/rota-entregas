@@ -391,6 +391,32 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       expect(gravados()[0], 'na porta da entrada, não na do número').toMatchObject({chave_lugar: '49000100|1|casa azul', lat: -10.96, lng: -37.06});
     });
 
+    // Dono, 07/12: "as 3 opções". A planilha escolhida no Admin, antes de qualquer motorista abrir: cada endereço contra
+    // as portas da nuvem e o ponto da Shopee. Portas inventadas: a da Avenida Central a 1,1 km do ponto da planilha.
+    test('revisar uma planilha escolhida no Admin mostra a porta longe do ponto da Shopee e a que não tem porta', async ({page, nuvem}) => {
+      const pontos: Record<string, [number, number]> = {'49000101|10': [-10.9600013, -37.0450013], '49000101|120': [-10.9610013, -37.0450013],
+        '49000102|300': [-10.9620013, -37.0440013], '49000103|1500': [-10.975, -37.0420013], '49000104|45': [-10.9580013, -37.0480013],
+        '49000105|77': [-10.9570013, -37.0430013], '49000199|49': [-10.8500013, -37.0745013], '49000106|900': [-10.9630013, -37.0470013]};
+      nuvem.tabelas = {perfis: [LUAN], rotas: [], pacotes: []};
+      nuvem.rpc = {posicoes: (c: {chaves: string[]}) => c.chaves.filter(k => pontos[k])
+        .map(k => ({chave_lugar: k, lat: pontos[k][0], lng: pontos[k][1], situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao'}))};
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Revisar uma planilha"]');
+      await secao.locator('summary').click();
+      await secao.locator('[data-revisar-planilha]').setInputFiles('testes/planilhas/rota-a.txt');
+      const revisao = secao.locator('[data-revisao="planilha"]');
+      const longe = revisao.locator('[data-revisao-motivo="longe-da-shopee"] [data-revisar-item]');
+      await expect(longe).toHaveCount(1);
+      await expect(longe).toContainText('P3 · Avenida Central, 1500');
+      await expect(longe).toContainText('A porta está a 1,1 km do ponto da Shopee');
+      await expect(revisao.locator('[data-revisao-motivo="sem-porta"] [data-revisar-item]')).toContainText('P7 · Alameda dos Coqueiros, 12');
+      await expect(revisao.locator('[data-revisar-item]'), 'as outras têm porta no ponto da planilha').toHaveCount(2);
+      await longe.getByRole('button', {name: 'Ver no mapa'}).click();
+      await expect(page.locator('.mapwrap .pino', {hasText: /^S$/}), 'o ponto da Shopee no mapa').toHaveCount(1);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^P$/})).toHaveCount(1);
+    });
+
     test('seção vazia e o histórico começam fechados, e o que pede ação vem antes', async ({page, nuvem}) => {
       doPrint(nuvem);
       nuvem.tabelas.correcoes = [{id: 1, chave_lugar: '49000300|30', lat: -10.93, lng: -37.07, criado_em: antes(60), motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}}];
