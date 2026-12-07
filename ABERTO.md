@@ -161,9 +161,13 @@ Fora da lista:
   de admin (na entrada, quando é de outro cliente).
 - Medido em 7 dias (1270 endereços): 5 de "outro cliente" e 90 sem porta, contando as portas de hoje. A primeira
   regra (complemento antigo diferente do de hoje) dava 31 em 145 e foi recusada.
-- Falta: a nuvem não guarda o ponto da Shopee, então não compara porta x Shopee. Se quiser, o celular passa a mandar
-  esse ponto (só vale para planilhas novas).
-- Celular de teste, só lendo: as 3 rotas de hoje revisadas em ~1,7 s cada, sem travar.
+- O ponto da Shopee: o celular passa a guardá-lo na coluna `linha` dos pacotes (antes, o `registrar_posicoes`
+  sobrescrevia `lat`/`lng` com o pino decidido). A revisão avisa a porta a mais de 500 m dele: 21 em 720 endereços
+  da semana de 01/12 (com 150 m seriam 72). Só vale para planilhas carregadas depois da publicação.
+- "Revisar uma planilha" no Admin: escolhe o arquivo e revisa contra as portas e o ponto da Shopee, antes de qualquer
+  motorista abrir.
+- Celular de teste, só lendo: as 3 rotas de hoje revisadas em ~1,7 s cada, e duas planilhas reais em ~1,1 s, sem
+  travar; a do Luan de 05/12 mostrou as 4 portas a mais de 500 m que a medição achou.
 
 ## A porta de um complemento pelo Admin (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): publicado em 07/12 (#111); 038 rodada pelo dono em 07/12 (conferido: recusa quem não é admin)
 
