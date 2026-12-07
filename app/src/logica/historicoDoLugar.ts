@@ -1,4 +1,6 @@
 import {haversine} from './geo';
+import {MESMA_PORTA, outraPorta} from './outraPorta';
+import type {PortaDaNuvem} from './triagem';
 import {complementoDaParada} from './texto';
 
 // O histórico de um endereço no Admin (dono, 07/12: "imagine o que você faz por trás para chegar nesses locais, só
@@ -29,6 +31,7 @@ export interface PacoteDoBanco {
   rota_id: string;
   endereco: string;
   bairro: string | null;
+  cep?: string | null;
   entregue_em: string | null;
   lat: number | null;
   lng: number | null;
@@ -44,6 +47,8 @@ export interface DadosDoHistorico {
   rotas: {id: string; motorista_id: string | null; dia: string}[];
   comentarios: {chave_lugar: string; texto: string; quando: string}[];
   nomes: Record<string, string>;
+  // a porta que os celulares recebem para cada entrada (chave|complemento), da `posicoes`
+  portasDasEntradas?: (Ponto & PortaDaNuvem & {chave_lugar: string})[];
 }
 
 export interface LinhaDaMarca {
@@ -81,6 +86,36 @@ export interface Historico {
   comentarios: {complemento: string; texto: string; quando: string}[];
   // complementos diferentes nas entregas deste número: pode ser mais de um cliente na mesma chave
   complementos: string[];
+  entradas: EntradaDoLugar[];
+}
+
+// Cada entrada do número (o complemento que a planilha escreveu) com a porta própria dela, se alguém separou.
+// Separada é como o celular decide (`conhecidasParaSeparar`): a porta da entrada existe e fica a mais de
+// MESMA_PORTA da porta do endereço.
+export interface EntradaDoLugar {
+  chave: string;
+  complemento: string;
+  pacotes: number;
+  porta: (Ponto & PortaDaNuvem) | null;
+  metros: number | null;
+  separada: boolean;
+}
+
+// As chaves das entradas como o celular as monta (`outraPorta`, de um pacote só), mais as que já têm marca gravada.
+export function chavesDasEntradas(chave: string, cidade: string, pacotes: PacoteDoBanco[], marcas: {chave_lugar: string}[]): Map<string, {complemento: string; pacotes: number}> {
+  const entradas = new Map<string, {complemento: string; pacotes: number}>();
+  for (const p of pacotes) {
+    const o = outraPorta([{endereco: p.endereco, bairro: p.bairro, cep: p.cep ?? null}], chave, cidade);
+    if (!('chave' in o)) continue;
+    const e = entradas.get(o.chave);
+    if (e) e.pacotes++;
+    else entradas.set(o.chave, {complemento: o.complemento, pacotes: 1});
+  }
+  for (const m of marcas) {
+    const c = doComplemento(chave, m.chave_lugar);
+    if (c && !entradas.has(m.chave_lugar)) entradas.set(m.chave_lugar, {complemento: c, pacotes: 0});
+  }
+  return entradas;
 }
 
 const metros = (a: Ponto | null, b: Ponto | null) => a && b ? Math.round(haversine(a, b)) : null;
@@ -113,5 +148,12 @@ export function montarHistorico(d: DadosDoHistorico): Historico {
   })).sort(maisNovo);
   const comentarios = d.comentarios.map(c => ({complemento: doComplemento(d.chave, c.chave_lugar), texto: c.texto, quando: c.quando})).sort(maisNovo);
   const complementos = [...new Set(entregas.map(e => e.complemento).filter(Boolean))];
-  return {marcas, entregas, passagens, comentarios, complementos};
+  const portas = new Map((d.portasDasEntradas || []).map(p => [p.chave_lugar, p]));
+  const entradas = [...chavesDasEntradas(d.chave, d.cidade, d.pacotes, d.marcas)].map(([chave, e]) => {
+    const p = portas.get(chave);
+    const porta = p ? {lat: p.lat, lng: p.lng, situacao: p.situacao, fonte: p.fonte, motoristas: p.motoristas, entregas: p.entregas} : null;
+    const m = metros(d.porta, porta);
+    return {chave, ...e, porta, metros: m, separada: !!porta && (m == null || m > MESMA_PORTA)};
+  }).sort((a, b) => Number(b.separada) - Number(a.separada) || b.pacotes - a.pacotes);
+  return {marcas, entregas, passagens, comentarios, complementos, entradas};
 }

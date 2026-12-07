@@ -154,6 +154,16 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A porta de um complemento pelo Admin (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `porta-da-entrada`
+
+- Em "Ver histórico", "Entradas deste número": cada complemento das planilhas, se usa a porta do número ou tem a
+  dela (distância e origem), com "Marcar/Mudar a porta desta entrada" e "Desfazer separação".
+- **Falta o dono rodar a `038_desfazer_separacao.sql`.** Sem ela, o desfazer avisa que falta a migração. A porta da
+  entrada também nasce das passagens do GPS, que o app não pode mexer; a 038 apaga as marcas e recusa as passagens.
+- Verificado: 4 testes de unidade e 1 e2e, cada um quebrado por sabotagem; no celular de teste, só lendo, o 107 dos
+  Náufragos mostra a entrada do Jamed separada a 3,4 km e a outra na porta do número. O desfazer não foi rodado em
+  produção.
+
 ## O mapa do dia que travava no celular (07/12, dono: "o mapa que mostra todas as entregas fica travando no celular"): na branch `mapa-do-dia-leve`
 
 - Medido no celular de teste com as 3 rotas do dia (147 pontos): a pinça a 22 quadros/s, com travadas de até 0,4 s.

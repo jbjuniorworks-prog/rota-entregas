@@ -950,6 +950,53 @@ test.describe('administrador', () => {
         [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2])).toBe('P');
     });
 
+    // 07/12, dono: "quero poder fazer tudo que você pode fazer por lá". A porta de um complemento e o desfazer da
+    // separação eram por script. Dados inventados: um número com dois clientes, um deles separado a 3,3 km.
+    test('as entradas do número: desfazer a separação chama a 038 e a entrada volta à porta do número; marcar grava na chave da entrada', async ({page, nuvem}) => {
+      const FLORES = '49000106|900', AZUL = FLORES + '|lado da loja azul', ZE = FLORES + '|borracharia do ze';
+      const PORTA = {lat: -10.963, lng: -37.047}, LONGE = {lat: -10.993, lng: -37.047};
+      nuvem.tabelas.perfis = [{id: 'm2', nome: 'Ana', papel: 'motorista', ativo: true}];
+      nuvem.tabelas.rotas = [{id: 'r2', motorista_id: 'm2', dia: '2026-12-06'}];
+      nuvem.tabelas.pacotes = [
+        {chave_lugar: FLORES, rota_id: 'r2', endereco: 'Rua das Flores, 900, Ao lado da loja azul', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: null, criado_em: '2026-12-06T08:00:00Z'},
+        {chave_lugar: FLORES, rota_id: 'r2', endereco: 'Rua das Flores, 900, Borracharia do Zé', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: null, criado_em: '2026-12-06T08:00:00Z'},
+      ];
+      nuvem.tabelas.correcoes = [{chave_lugar: AZUL, motorista_id: 'm2', criado_em: '2026-12-06T15:00:00Z', ...LONGE}];
+      let separada = true;
+      nuvem.rpc = {
+        posicoes: (c: {chaves: string[]}) => [
+          {chave_lugar: FLORES, ...PORTA, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao', minha: false},
+          ...(separada ? [{chave_lugar: AZUL, ...LONGE, situacao: 'sugestao', motoristas: 1, entregas: 0, fonte: 'correcao', minha: false}] : []),
+        ].filter(r => c.chaves.includes(r.chave_lugar)),
+        desfazer_separacao: () => { separada = false; return {marcas: 1, passagens: 2}; },
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Procurar um endereço"]');
+      await secao.getByLabel('Procurar um endereço').fill('flores 900');
+      await secao.getByRole('button', {name: 'Procurar'}).click();
+      const lugar = secao.locator(`[data-lugar-achado="${FLORES}"]`);
+      await lugar.getByRole('button', {name: 'Ver histórico'}).click();
+      const h = lugar.locator('[data-historico]');
+      const azul = h.locator('[data-entrada="lado da loja azul"]'), ze = h.locator('[data-entrada="borracharia do ze"]');
+      await expect(azul.locator('[data-situacao-entrada]')).toHaveText('Separada: porta própria a 3,3 km da porta do número (sugestão).');
+      await expect(ze.locator('[data-situacao-entrada]')).toHaveText('Usa a porta do número.');
+      await expect(ze.getByRole('button', {name: 'Desfazer separação'}), 'sem porta própria, nada a desfazer').toHaveCount(0);
+
+      page.on('dialog', d => d.accept());
+      await azul.getByRole('button', {name: 'Desfazer separação'}).click();
+      await expect(aviso(page)).toContainText('Separação desfeita: "lado da loja azul" volta a usar a porta do número.');
+      expect(nuvem.pedidos.filter(p => p.caminho === 'rpc/desfazer_separacao').map(p => p.corpo)).toEqual([{geral: FLORES, entrada: AZUL}]);
+      await expect(azul.locator('[data-situacao-entrada]'), 'leu de novo depois de desfazer').toHaveText('Usa a porta do número.');
+
+      const gravados = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo);
+      await ze.getByRole('button', {name: 'Marcar a porta desta entrada'}).click();
+      await expect(page.locator('[data-armado]')).toContainText('Rua das Flores, 900');
+      await clicarMapa(page, -10.98, -37.06);
+      await expect.poll(gravados).toHaveLength(1);
+      expect(gravados()[0]).toMatchObject({chave_lugar: ZE, lat: -10.98, lng: -37.06});
+    });
+
     // 15/10: um dos dois motoristas novos marcou duas portas erradas, e uma já apareceu verificada
     // para todos. Em conferência, o que ele marca ou entrega espera aqui (022).
     test('o motorista em conferência espera o admin: aprova um por um, as do pino de uma vez, apaga, e encerra a conferência', async ({page, nuvem}) => {

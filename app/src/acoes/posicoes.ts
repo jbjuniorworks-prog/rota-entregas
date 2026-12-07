@@ -10,6 +10,7 @@ import {hojeEmMaceio} from '../logica/painel';
 import {marcarPortasVerificadas, porQueNaoVerificou, type PacoteDaRota, type PortasDaRota} from '../logica/verificacao';
 import {chaveCidade, chaveDaParada, chaveLugar, chaveRua, complementoDaParada, decompor, linkCurtoDoMapa, mesmoEndereco, nomeDoLugar, posicaoColada} from '../logica/texto';
 import {entregaDoEndereco, marcarSeparada, separarParada} from '../logica/importar';
+import {MESMA_PORTA} from '../logica/outraPorta';
 import {CHAVES} from '../logica/guarda';
 import {localDeHoje} from '../logica/localGuardado';
 import {portaDesfazivel} from '../logica/desfazerPorta';
@@ -97,7 +98,6 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
 // segue a regra de sempre. Os condomínios não entram: ninguém separa apartamento por apartamento.
 // O mesmo para as entregas de complemento diferente do mesmo número, que a planilha não junta
 // (29/10): a que tem porta no seu complemento chega separada, e deixa a porta geral para as outras.
-const MESMA_PORTA = 30;
 const doItem = (p: Parada, texto: string) => chaveDaParada({texto, bairro: p.bairro, separada: true}, e().cidade);
 const geral = (p: Parada) => chaveLugar(p.texto, p.bairro, e().cidade);
 const proprias = (p: Parada) => p.itens!.map(it => doItem(p, it.texto)).filter((k): k is string => !!k && k !== geral(p));

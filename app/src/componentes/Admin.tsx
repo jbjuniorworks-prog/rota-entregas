@@ -3,7 +3,7 @@ import {haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
-import {montarHistorico, type Historico} from '../logica/historicoDoLugar';
+import {montarHistorico, type EntradaDoLugar, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
 import type {RelatoDaNuvem} from '../logica/relatos';
@@ -483,6 +483,9 @@ const daPorta = (m: number | null) => m == null ? 'sem porta para comparar' : `$
 const classeDaDistancia = (m: number | null) => m != null && m > LONGE_DA_PORTA_M ? 'achado longe' : 'achado';
 function HistoricoDoLugar({l}: {l: Adm.LugarAchado}) {
   const [h, setH] = useState<Historico | 'lendo' | {erro: string}>('lendo');
+  // depois de marcar ou desfazer uma entrada, lê de novo: a porta dela vem da `posicoes`, como no celular
+  const [vez, setVez] = useState(0);
+  const {ocupado, correr, fazendo} = useTrabalho();
   useEffect(() => {
     let vivo = true;
     const porta = l.porta ? {lat: l.porta.lat, lng: l.porta.lng} : null;
@@ -490,7 +493,7 @@ function HistoricoDoLugar({l}: {l: Adm.LugarAchado}) {
       d => { if (vivo) setH(montarHistorico(d)); },
       err => { if (vivo) setH({erro: navigator.onLine ? (err as Error).message : 'sem internet'}); });
     return () => { vivo = false; };
-  }, [l]);
+  }, [l, vez]);
   if (h === 'lendo') return <div className="info" data-historico>Lendo o histórico…</div>;
   if ('erro' in h) return <div className="aviso" data-historico>Não consegui ler o histórico: {h.erro}</div>;
   const nada = !h.marcas.length && !h.entregas.length && !h.passagens.length && !h.comentarios.length;
@@ -501,10 +504,41 @@ function HistoricoDoLugar({l}: {l: Adm.LugarAchado}) {
     ...h.passagens.map(o => ({...o.ponto, rotulo: 'G', texto: `GPS de ${o.quem}, ${dataHora(o.quando)}`, cor: '#6b7280'})),
     ...(l.porta ? [{lat: l.porta.lat, lng: l.porta.lng, rotulo: 'P', texto: `A porta de hoje · ${l.endereco}`, cor: '#16a34a'}] : []),
   ]);
+  // A porta de uma entrada (dono, 07/12): o que eu gravava por script como chave|complemento. A porta do número não muda.
+  const marcarEntrada = (e: EntradaDoLugar) => {
+    if (e.porta) mostrarNoMapa([{lat: e.porta.lat, lng: e.porta.lng, rotulo: 'P', texto: `A porta de "${e.complemento}" · ${l.endereco}`, cor: '#7c3aed'}]);
+    else if (window.innerWidth < 900) window.scrollTo(0, 0);
+    A.marcarLugar({endereco: `${l.endereco} (${e.complemento})`, gravar: async (lat, lng) => { await Adm.confirmarPosicao(e.chave, lat, lng); setVez(v => v + 1); }});
+  };
+  const desfazer = async (e: EntradaDoLugar) => {
+    if (!confirm(`Desfazer a separação de "${e.complemento}"?
+
+As marcas da porta desta entrada são apagadas e as passagens do GPS nela ficam recusadas. A entrega volta a usar a porta do número (${l.endereco}).
+
+Vale para as próximas planilhas. Quem já está com a rota aberta continua com o pino onde está.`)) return;
+    const r = await correr('desfazer' + e.chave, () => Adm.desfazerSeparacao(l.chave, e.chave),
+      `Separação desfeita: "${e.complemento}" volta a usar a porta do número.`);
+    if (r) setVez(v => v + 1);
+  };
+  const situacaoDaEntrada = (e: EntradaDoLugar) => !e.porta ? 'Usa a porta do número.'
+    : !e.separada ? 'Tem porta própria, mas no mesmo ponto da porta do número: não separa.'
+    : `Separada: porta própria${e.metros == null ? '' : ` a ${fmtKm(e.metros)} da porta do número`} (${origemDaPorta(e.porta).texto.toLowerCase()}).`;
   return <div className="historico" data-historico>
     {nada && <div className="info">Nada guardado neste endereço: nenhuma marca, entrega, passagem ou comentário.</div>}
     {h.complementos.length > 1 && <div className="aviso" data-complementos>
       Entregas com {h.complementos.length} complementos diferentes neste número: pode ser mais de um cliente na mesma porta.
+    </div>}
+    {h.entradas.length > 0 && <div data-historico-entradas>
+      <div className="orig">Entradas deste número ({h.entradas.length})</div>
+      <div className="info">Cada complemento que as planilhas trouxeram. A separada tem a porta dela, e o celular põe a entrega lá ao ler a planilha.</div>
+      {h.entradas.map(e => <div key={e.chave} className="item" data-entrada={e.complemento}>
+        <div><b>{e.complemento}</b>{e.pacotes ? ` · ${e.pacotes} pacote(s)` : ''}</div>
+        <div className={e.separada ? 'achado' : 'info'} data-situacao-entrada>{situacaoDaEntrada(e)}</div>
+        <div className="linha">
+          <button className="btn peq pri" data-marcar-entrada onClick={() => marcarEntrada(e)} disabled={!!ocupado}>{e.porta ? 'Mudar a porta desta entrada' : 'Marcar a porta desta entrada'}</button>
+          {e.porta && <button className="btn peq apagar" data-desfazer-separacao onClick={() => desfazer(e)} disabled={!!ocupado}>{fazendo('desfazer' + e.chave) ? 'Desfazendo…' : 'Desfazer separação'}</button>}
+        </div>
+      </div>)}
     </div>}
     {h.marcas.length > 0 && <div data-historico-marcas>
       <div className="orig">Marcas de porta ({h.marcas.length})</div>

@@ -8,6 +8,10 @@ import {chaveDaParada, chaveLugar, complementoDaParada} from './texto';
 //
 // A chave tem de ser a mesma que o celular monta: o texto do pacote é remontado como a planilha o
 // monta (`textoDaLinha`), e a chave sai de `chaveDaParada`, como a de uma parada separada.
+// A porta do complemento a menos disto da porta do endereço não separa nada (dono, 23/11: 21 das 38 portas de
+// complemento do banco estavam no mesmo ponto da geral).
+export const MESMA_PORTA = 30;
+
 export interface PacoteDaMarca {
   endereco: string;
   bairro: string | null;
