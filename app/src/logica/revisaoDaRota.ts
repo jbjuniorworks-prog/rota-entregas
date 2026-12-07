@@ -1,7 +1,9 @@
 import {distanciaAoCep, LONGE_DO_PROPRIO_CEP, type PortasDoCenso} from './longeDoCep';
 import {haversine} from './geo';
 import {MESMA_PORTA, outraPorta} from './outraPorta';
+import type {ItemPlanilha} from './planilha';
 import {DA_PLANILHA} from './rotulos';
+import {chaveLugar} from './texto';
 import type {Ponto, Precisao} from './tipos';
 
 // A revisão da rota do dia no Admin (dono, 07/12: "todo serviço que você faça pra mim, eu consiga fazer visualmente
@@ -14,6 +16,9 @@ import type {Ponto, Precisao} from './tipos';
 //   dela. Foi o 107 dos Náufragos (06/12): dois clientes no número, a 3,4 km um do outro. Comparar só o complemento
 //   da entrega antiga com o de hoje foi medido em 07/12 e recusado: 31 avisos em 145 endereços, quase todos grafias
 //   do mesmo lugar ("lot solares", "loteamento solares") ou apartamentos de condomínio.
+// - longe-da-shopee: a porta a mais de 500 m do ponto que a planilha deu. Uma das duas está errada: em 720 endereços
+//   da semana de 01/12, 21 passavam de 500 m (uns 2 por rota); com 150 m seriam 72, a maioria a Shopee errando numa
+//   porta já verificada. Só existe nas planilhas carregadas depois de 07/12, ou na planilha escolhida no Admin.
 // - longe-do-cep: sem porta, e o pino da planilha a mais de 10 km das portas do próprio CEP (longeDoCep.ts).
 // - sem-porta: primeira vez no endereço; o pino é o da planilha ou do censo (o da Shopee erra em ~20% delas, 04/12).
 
@@ -27,7 +32,11 @@ export interface PacoteParaRevisar {
   precisao: string | null;
   entregue_em: string | null;
   parada: number | null;
+  // o ponto da planilha (fila.ts, PacoteNuvem.linha)
+  linha?: {lat?: number; lng?: number} | null;
 }
+
+export const LONGE_DA_SHOPEE = 500;
 
 export interface EntregaAntiga {
   chave_lugar: string;
@@ -36,11 +45,12 @@ export interface EntregaAntiga {
   cep: string | null;
 }
 
-export type MotivoDaRevisao = 'sem-chave' | 'outro-cliente' | 'longe-do-cep' | 'sem-porta';
+export type MotivoDaRevisao = 'sem-chave' | 'outro-cliente' | 'longe-da-shopee' | 'longe-do-cep' | 'sem-porta';
 
 export const MOTIVOS_DA_REVISAO: Record<MotivoDaRevisao, string> = {
   'sem-chave': 'Sem número, ou sem CEP nem bairro: a porta não tem onde ser guardada',
   'outro-cliente': 'A porta do número pode ser de outro cliente',
+  'longe-da-shopee': 'A porta longe do ponto da Shopee',
   'longe-do-cep': 'Pino da planilha a mais de 10 km do próprio CEP',
   'sem-porta': 'Primeira vez: o pino é o da planilha',
 };
@@ -59,8 +69,9 @@ export interface ParaRevisar<P extends Ponto = Ponto> {
   porta: P | null;
   // outro-cliente: as outras entradas do número com porta própria, e a distância dela à porta do número
   outros: {complemento: string; metros: number}[];
-  // longe-do-cep: a distância do pino às portas do CEP
+  // longe-do-cep: a distância do pino às portas do CEP; longe-da-shopee: da porta ao ponto da planilha
   metros: number | null;
+  shopee: Ponto | null;
 }
 
 const daEntrada = (p: {endereco: string; bairro: string | null; cep: string | null}, chave: string, cidade: string) => {
@@ -98,14 +109,20 @@ export function revisarRota<P extends Ponto>(pacotes: PacoteParaRevisar[], porta
     }
     const pino = p.lat != null && p.lng != null ? {lat: p.lat, lng: p.lng} : null;
     const porta = (e.chave && portas.get(e.chave)) || (p.chave_lugar && portas.get(p.chave_lugar)) || null;
+    const shopee = p.linha && typeof p.linha.lat === 'number' && typeof p.linha.lng === 'number' ? {lat: p.linha.lat, lng: p.linha.lng} : null;
     const item: ParaRevisar<P> = {motivo: 'sem-porta', chave: p.chave_lugar, entrada: e.chave, complemento: e.complemento, endereco: p.endereco,
-      paradas: p.parada != null ? [p.parada] : [], pacotes: 1, pino, porta, outros: [], metros: null};
+      paradas: p.parada != null ? [p.parada] : [], pacotes: 1, pino, porta, outros: [], metros: null, shopee};
     if (!p.chave_lugar) item.motivo = 'sem-chave';
     else if (porta) {
       const outras = [...(separadas.get(p.chave_lugar) || new Map()).entries()].filter(([k]) => k !== e.chave).map(([, v]) => v);
-      if ((e.chave && portas.has(e.chave)) || !outras.length) continue;
-      item.motivo = 'outro-cliente';
-      item.outros = outras.slice(0, 3);
+      const longeDaShopee = shopee ? Math.round(haversine(porta, shopee)) : 0;
+      if (!(e.chave && portas.has(e.chave)) && outras.length) {
+        item.motivo = 'outro-cliente';
+        item.outros = outras.slice(0, 3);
+      } else if (longeDaShopee > LONGE_DA_SHOPEE) {
+        item.motivo = 'longe-da-shopee';
+        item.metros = longeDaShopee;
+      } else continue;
     } else {
       const metros = censo && p.cep && pino && DA_PLANILHA.has(p.precisao as Precisao) ? distanciaAoCep(pino, p.cep, censo) : null;
       if (metros != null && metros > LONGE_DO_PROPRIO_CEP) { item.motivo = 'longe-do-cep'; item.metros = Math.round(metros); }
@@ -129,4 +146,15 @@ export function chavesParaRevisar(pacotes: PacoteParaRevisar[], antigas: Entrega
     if (e.chave) chaves.add(e.chave);
   }
   return [...chaves];
+}
+
+// A planilha escolhida no Admin (dono, 07/12: "as 3 opções"): revisada antes de qualquer motorista abri-la. A chave é a
+// mesma que o celular manda (operacoesDaPlanilha, fila.ts), o pino é o da planilha e o ponto da Shopee também.
+export function pacotesDaPlanilha(itens: ItemPlanilha[], cidade: string): PacoteParaRevisar[] {
+  const inteiro = (v: unknown) => /^\d{1,6}$/.test(String(v ?? '').trim()) ? +String(v).trim() : null;
+  return itens.map(it => ({
+    chave_lugar: chaveLugar(it.texto, it.bairro, cidade), endereco: it.endereco || it.texto, bairro: it.bairro || null, cep: it.cep,
+    lat: it.lat, lng: it.lng, precisao: 'planilha', entregue_em: null, parada: inteiro(it.parada),
+    linha: it.lat != null && it.lng != null ? {lat: it.lat, lng: it.lng} : null,
+  }));
 }

@@ -1,5 +1,9 @@
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {revisarRota, type PacoteParaRevisar} from './revisaoDaRota';
+import XLSX from 'xlsx';
+import {operacoesDaPlanilha} from './fila';
+import {itensDaPlanilha} from './planilha';
+import {pacotesDaPlanilha, revisarRota, type PacoteParaRevisar} from './revisaoDaRota';
 
 // Dados inventados. O desenho do "outro cliente" é o do 107 dos Náufragos (06/12): dois clientes no mesmo número.
 const K = '49000100|107';
@@ -46,5 +50,23 @@ describe('a revisão da rota do dia', () => {
     ], new Map(), [], 'Aracaju', null);
     expect(abertas).toBe(4);
     expect(itens.map(i => [i.motivo, i.paradas, i.pacotes])).toEqual([['sem-chave', [9], 1], ['sem-porta', [2, 3], 3]]);
+  });
+
+  it('a porta a mais de 500 m do ponto da Shopee pede o olho; a 400 m, ou sem o ponto, não', () => {
+    const portas = new Map([[K, PORTA]]);
+    const so = (linha: PacoteParaRevisar['linha']) => revisarRota([pac('Rua A, 107', {parada: 7, linha})], portas, [], 'Aracaju', null).itens;
+    expect(so(LONGE).map(i => [i.motivo, i.paradas, i.metros, i.shopee])).toEqual([['longe-da-shopee', [7], 3336, LONGE]]);
+    expect(so({lat: PORTA.lat - 0.0036, lng: PORTA.lng})).toEqual([]);
+    expect(so(null)).toEqual([]);
+  });
+
+  it('a planilha escolhida no Admin tem as mesmas chaves que o celular manda, e o ponto dela como o da Shopee', () => {
+    const wb = XLSX.read(readFileSync('testes/planilhas/rota-a.txt'), {type: 'buffer'});
+    const itens = itensDaPlanilha(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: true}), 'rota-a.txt');
+    const doCelular = (operacoesDaPlanilha(itens, () => 'r', 'Aracaju')[0] as any).pacotes;
+    const daTela = pacotesDaPlanilha(itens, 'Aracaju');
+    expect(daTela.map(p => p.chave_lugar)).toEqual(doCelular.map((p: any) => p.chave_lugar));
+    expect(daTela.map(p => p.linha)).toEqual(doCelular.map((p: any) => p.linha));
+    expect(daTela.map(p => p.parada)).toEqual(doCelular.map((p: any) => p.parada));
   });
 });
