@@ -161,6 +161,12 @@ Fora da lista:
 - Acima de 40 pontos, o mapa do Admin desenha bolinhas numa camada só (canvas), com a inicial ou o ✓ dentro e o mesmo
   balão no toque. Depois: 79/s, nenhum quadro acima de 50 ms, toque abrindo o balão.
 - Ainda trava um pouco o primeiro arraste numa área nova (as imagens das ruas chegando); não mexido.
+## A rota de um motorista no mapa do Admin (07/12, dono: "ao clicar, o mapa só mostrar a rota clicada e os que foram entregues"): na branch `rota-de-um-no-mapa`
+
+- Em "Rotas de hoje", o nome do motorista é um botão: o mapa mostra só a rota dele, as entregues na cor dele com ✓ e as
+  que faltam em cinza. O "Atualizar" mantém a escolhida; "Ver o dia no mapa" volta a mostrar todas.
+- Verificado: e2e novo em `admin-pendencias.spec.ts`, que falha sem o filtro por rota e sem o Atualizar manter a escolhida.
+- Falta: ver no computador dele, com rotas de verdade, durante o dia.
 
 ## O histórico de um endereço no Admin (07/12, dono: "a ideia é que todo serviço que você faça pra mim, eu consiga fazer visualmente também"): na branch `historico-do-endereco`
 
