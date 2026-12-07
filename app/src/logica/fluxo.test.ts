@@ -335,6 +335,11 @@ describe('fila da nuvem', () => {
     expect(r.pacotes).toHaveLength(12);
     expect(r.pacotes[1]).toMatchObject({spx_tn: 'BRTESTA0002', sequencia: 1, parada: 1, chave_lugar: '49000101|120'});
   });
+  it('cada pacote leva o ponto da planilha à parte, que o pino decidido depois não sobrescreve', () => {
+    const r = ops[0] as any, item = A.find(i => i.tn === 'BRTESTA0002')!;
+    expect(item.lat).not.toBeNull();
+    expect(r.pacotes[1].linha).toEqual({lat: item.lat, lng: item.lng});
+  });
   it('envia na ordem, e a entrega usa o id da rota criada', async () => {
     const g = guardaNaMemoria(), f = criarFila(g, () => 'uuid-1'), {c, chamadas} = servidor();
     f.enfileirar(...ops, {tipo: 'entregue', rota: 'ATTESTE0001', tns: ['BRTESTA0002'], quando: '2026-09-18T12:00:00Z'});
