@@ -383,6 +383,7 @@ async function lerCompartilhado() {
     return;
   }
   try {
+    const tinhaRota = !!e().rota;
     const {planilhas, outros} = await separarPlanilhas(files);
     const daPlanilha = planilhas.length ? await importarPlanilhas(planilhas) : null;
     const lidos = outros.length ? await lerArquivos(outros, m => status(m), (await corretorDeNomes(e().cidade)).corrigir) : null;
@@ -403,11 +404,18 @@ async function lerCompartilhado() {
       return;
     }
     const {novas, repetidas} = adicionarLinhas(e(), linhas, lidas);
-    status(daPlanilha ? resumoPlanilha(daPlanilha) : `${novas} parada(s) nova(s)${repetidas ? `, ${repetidas} já existia(m)` : ''}. Buscando no mapa…`);
+    // A planilha que chega pelo Compartilhar faz o mesmo que pelo botão dela: para no cartão de escolher
+    // melhor caminho ou sequência, ou, com a rota na tela, deixa ela lá até ele tocar em Refazer (dono, 07/12:
+    // "já entra em rota, sem eu poder escolher"). O resto que chega assim (comanda, print, texto) entra numa
+    // rota já montada e a refaz, como antes; sem rota, também para no cartão.
+    const resumo = daPlanilha ? resumoPlanilha(daPlanilha) + (tinhaRota ? ' A rota de agora continua na tela: toque em "Refazer a rota" para as novas entrarem na sequência.' : '') : '';
+    status(resumo || `${novas} parada(s) nova(s)${repetidas ? `, ${repetidas} já existia(m)` : ''}. Buscando no mapa…`, daPlanilha ? 12000 : undefined);
     irPara('rota');
-    await buscarPendentes('', origemDe([...(planilhas.length ? ['planilha' as const] : []), ...outros.map(tipoDoArquivo),
+    ui.enquadrar++;
+    await buscarPendentes(resumo, origemDe([...(planilhas.length ? ['planilha' as const] : []), ...outros.map(tipoDoArquivo),
       ...(texto.trim() ? ['colada' as const] : [])]) || 'colada');
-    await montarRota();
+    if (tinhaRota && !daPlanilha) await montarRota();
+    else loja.mudou();
     // por último, para o "Rota pronta" não cobrir o complemento que ficou de fora
     if (daComanda) status(daComanda, 20000);
     oferecerLocalGuardado();
