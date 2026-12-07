@@ -48,4 +48,42 @@ describe('o histórico de um endereço', () => {
     const h = montarHistorico(dados({porta: null, passagens: [{motorista_id: 'm9', criado_em: '2026-12-01T10:00:00Z', precisao_m: 12, recusada: true, ...LONGE}]}));
     expect(h.passagens).toEqual([{quem: 'Conta apagada', quando: '2026-12-01T10:00:00Z', metros: null, precisao: 12, estado: 'recusada', ponto: LONGE}]);
   });
+
+  // A porta de um complemento pelo Admin (dono, 07/12). A chave da entrada tem de ser a que o celular monta.
+  describe('as entradas do número', () => {
+    const pac = (endereco: string, extra = {}) => ({rota_id: 'r1', endereco, bairro: 'Centro', cep: '49000-100', entregue_em: null, lat: null, lng: null, ...extra});
+    const AZUL = CHAVE + '|lado da loja azul';
+
+    it('cada complemento é uma entrada; a que tem porta longe da do número está separada', () => {
+      const h = montarHistorico(dados({
+        pacotes: [pac('Rua A, 107, Ao lado da loja azul'), pac('Rua A, 107, Ao lado da loja azul'), pac('Rua A, 107, Borracharia do Zé')],
+        portasDasEntradas: [{chave_lugar: AZUL, situacao: 'confirmado', fonte: 'admin', ...LONGE}],
+      }));
+      expect(h.entradas.map(e => [e.chave, e.complemento, e.pacotes, e.metros, e.separada])).toEqual([
+        [AZUL, 'lado da loja azul', 2, 3336, true],
+        [CHAVE + '|borracharia do ze', 'borracharia do ze', 1, null, false],
+      ]);
+    });
+
+    it('a porta da entrada no mesmo ponto da porta do número não separa, como no celular', () => {
+      const h = montarHistorico(dados({
+        pacotes: [pac('Rua A, 107, Ao lado da loja azul')],
+        portasDasEntradas: [{chave_lugar: AZUL, situacao: 'sugestao', lat: PORTA.lat + 0.0001, lng: PORTA.lng}],
+      }));
+      expect(h.entradas.map(e => [e.metros, e.separada])).toEqual([[11, false]]);
+    });
+
+    it('a entrada que só tem marca, sem pacote, também aparece para poder ser desfeita', () => {
+      const h = montarHistorico(dados({
+        marcas: [{chave_lugar: AZUL, motorista_id: 'm1', criado_em: '2026-12-06T15:00:00Z', ...LONGE}],
+        portasDasEntradas: [{chave_lugar: AZUL, situacao: 'sugestao', ...LONGE}],
+      }));
+      expect(h.entradas.map(e => [e.complemento, e.pacotes, e.separada])).toEqual([['lado da loja azul', 0, true]]);
+    });
+
+    it('sem complemento, ou de outro número, não é entrada', () => {
+      const h = montarHistorico(dados({pacotes: [pac('Rua A, 107'), pac('Rua A, 109, Casa azul')]}));
+      expect(h.entradas).toEqual([]);
+    });
+  });
 });
