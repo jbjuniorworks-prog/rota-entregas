@@ -86,7 +86,7 @@ test('chegar à Rota por outra tela não deixa um voltar à toa', async ({page})
 
 // Pelo Compartilhar do WhatsApp o app abre com ?compartilhado=1. Limpando a barra, o app apagava o
 // passo do voltar daquela entrada: fechar o menu depois avisava que ia sair do app. Com endereços
-// no compartilhado a rota é montada e o passo é refeito; o que ficava quebrado era o vazio.
+// no compartilhado o app vai para a Rota e o passo é refeito; o que ficava quebrado era o vazio.
 test('aberto pelo Compartilhar sem nada, o voltar continua funcionando', async ({page}) => {
   await abrir(page);
   await carregar(page, ROTA_A);
