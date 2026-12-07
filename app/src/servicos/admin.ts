@@ -6,6 +6,7 @@ import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
 import type {RelatoDaNuvem} from '../logica/relatos';
+import type {DadosDoHistorico} from '../logica/historicoDoLugar';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
 
@@ -450,6 +451,42 @@ export async function procurarLugares(busca: string): Promise<LugarAchado[]> {
   falhou(error);
   const porChave = new Map(((pos || []) as any[]).map(p => [p.chave_lugar as string, p]));
   return lugares.map(l => ({...l, porta: porChave.get(l.chave) || null}));
+}
+
+// O histórico de um endereço (07/12): o que eu, Claude, lia por script para achar o 107 dos Náufragos, agora na tela.
+// As marcas da chave e das portas próprias dos complementos dela (chave|complemento), as passagens, os pacotes
+// entregues com o endereço como a planilha escreveu, e os comentários. A porta é a que os celulares recebem.
+const like = (s: string) => s.replace(/[\\%_]/g, c => '\\' + c);
+export async function historicoDoLugar(chave: string, cidade: string, porta: {lat: number; lng: number} | null): Promise<DadosDoHistorico> {
+  const s = cliente();
+  const camposMarca = 'chave_lugar, lat, lng, motorista_id, criado_em, pendente, disputa';
+  const [marcas, deComplemento, passagens, pacotes] = await Promise.all([
+    s.from('correcoes').select(camposMarca).eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
+    s.from('correcoes').select(camposMarca).like('chave_lugar', like(chave) + '|%').order('criado_em', {ascending: false}).limit(300),
+    s.from('observacoes').select('lat, lng, motorista_id, criado_em, precisao_m, pendente, recusada').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
+    s.from('pacotes').select('rota_id, endereco, bairro, entregue_em, lat, lng').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
+  ]);
+  for (const r of [marcas, deComplemento, passagens, pacotes]) falhou(r.error);
+  const todasAsMarcas = [...(marcas.data || []), ...(deComplemento.data || [])] as DadosDoHistorico['marcas'];
+  const idsDeRota = [...new Set(((pacotes.data || []) as DadosDoHistorico['pacotes']).filter(p => p.entregue_em).map(p => p.rota_id))];
+  const chaves = [chave, ...new Set(todasAsMarcas.map(m => m.chave_lugar).filter(k => k !== chave))];
+  const [rotas, perfis, comentarios] = await Promise.all([
+    idsDeRota.length ? s.from('rotas').select('id, motorista_id, dia').in('id', idsDeRota) : Promise.resolve({data: [], error: null}),
+    s.from('perfis').select('id, nome'),
+    s.rpc('comentarios_dos_lugares', {chaves}),
+  ]);
+  falhou(rotas.error);
+  falhou(perfis.error);
+  // sem a 034 os comentários não existem: o resto do histórico vale mesmo assim
+  const coms = comentarios.error ? [] : ((comentarios.data || []) as {chave_lugar: string; texto: string; quando: string}[]);
+  return {
+    chave, cidade, porta, marcas: todasAsMarcas,
+    passagens: (passagens.data || []) as DadosDoHistorico['passagens'],
+    pacotes: (pacotes.data || []) as DadosDoHistorico['pacotes'],
+    rotas: (rotas.data || []) as DadosDoHistorico['rotas'],
+    comentarios: coms.map(c => ({chave_lugar: c.chave_lugar, texto: c.texto, quando: c.quando})),
+    nomes: Object.fromEntries(((perfis.data || []) as {id: string; nome: string}[]).map(p => [p.id, p.nome])),
+  };
 }
 
 export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {

@@ -50,6 +50,11 @@ function filtrar(linhas: Record<string, unknown>[], busca: URLSearchParams) {
     }
     const m = valor.match(/^(gte|gt|lte|lt)\.(.*)$/);
     if (m) saida = saida.filter(l => l[campo] != null && {gte: (c: number) => c >= 0, gt: (c: number) => c > 0, lte: (c: number) => c <= 0, lt: (c: number) => c < 0}[m[1] as 'gte'](comparar(l[campo], m[2])));
+    // o like de "a chave e as portas dos complementos dela" (chave|%); o ilike da busca continua passando tudo
+    if (valor.startsWith('like.')) {
+      const re = new RegExp('^' + valor.slice(5).split(/[%*]/).map(p => p.replace(/\\(.)/g, '$1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+      saida = saida.filter(l => re.test(String(l[campo] ?? '')));
+    }
     if (valor === 'is.null') saida = saida.filter(l => l[campo] == null);
     if (valor === 'not.is.null') saida = saida.filter(l => l[campo] != null);
   }
