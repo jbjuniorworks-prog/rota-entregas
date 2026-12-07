@@ -894,6 +894,62 @@ test.describe('administrador', () => {
       expect(gravados()[0].corpo).toMatchObject({chave_lugar: FLORES, lat: -10.97, lng: -37.05});
     });
 
+    // 07/12, dono: "imagine o que você faz por trás para chegar nesses locais, só que agora com um visual para mim".
+    // O desenho do 107 dos Náufragos (06/12), com dados inventados: a porta verificada é de um cliente (a entrega
+    // antiga, com o complemento dele), e outro cliente do mesmo número tem porta própria a 3,3 km.
+    test('o histórico de um endereço mostra cada marca, cada entrega com o complemento, as passagens e os comentários', async ({page, nuvem}) => {
+      const FLORES = '49000106|900', PORTA = {lat: -10.963, lng: -37.047}, LONGE = {lat: -10.993, lng: -37.047};
+      nuvem.tabelas.perfis = [{id: 'm1', nome: 'Pedro', papel: 'motorista', ativo: true}, {id: 'm2', nome: 'Ana', papel: 'motorista', ativo: true}];
+      nuvem.tabelas.rotas = [{id: 'r1', motorista_id: 'm1', dia: '2026-10-30'}, {id: 'r2', motorista_id: 'm2', dia: '2026-12-06'}];
+      nuvem.tabelas.pacotes = [
+        {chave_lugar: FLORES, rota_id: 'r1', endereco: 'Rua das Flores, 900, Borracharia do Zé', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: '2026-10-30T13:00:00Z', criado_em: '2026-10-30T08:00:00Z', ...PORTA},
+        {chave_lugar: FLORES, rota_id: 'r2', endereco: 'Rua das Flores, 900, Ao lado da loja azul', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: '2026-12-06T15:00:00Z', criado_em: '2026-12-06T08:00:00Z', ...LONGE},
+        {chave_lugar: '49000106|90', rota_id: 'r2', endereco: 'Rua das Flores, 90, Outra casa', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: '2026-12-06T15:10:00Z', criado_em: '2026-12-06T08:00:00Z', ...PORTA},
+      ];
+      nuvem.tabelas.correcoes = [
+        {chave_lugar: FLORES, motorista_id: 'm1', criado_em: '2026-10-30T13:00:00Z', pendente: false, ...PORTA},
+        {chave_lugar: FLORES + '|lado da loja azul', motorista_id: 'm2', criado_em: '2026-12-06T15:00:00Z', pendente: true, ...LONGE},
+        {chave_lugar: '49000106|90', motorista_id: 'm2', criado_em: '2026-12-06T15:10:00Z', ...PORTA},
+      ];
+      nuvem.tabelas.observacoes = [{chave_lugar: FLORES, motorista_id: 'm2', criado_em: '2026-12-06T15:00:30Z', precisao_m: 8, ...LONGE}];
+      nuvem.rpc = {
+        posicoes: [{chave_lugar: FLORES, ...PORTA, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao', minha: false}],
+        comentarios_dos_lugares: [{id: 1, chave_lugar: FLORES, texto: 'Portão de ferro', quando: '2026-11-02T10:00:00Z', minha: false}],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Procurar um endereço"]');
+      await secao.getByLabel('Procurar um endereço').fill('flores 900');
+      await secao.getByRole('button', {name: 'Procurar'}).click();
+      const lugar = secao.locator(`[data-lugar-achado="${FLORES}"]`);
+      await lugar.getByRole('button', {name: 'Ver histórico'}).click();
+      const h = lugar.locator('[data-historico]');
+
+      await expect(h.locator('[data-complementos]')).toContainText('2 complementos diferentes neste número');
+      const entregas = h.locator('[data-entrega]');
+      await expect(entregas).toHaveCount(2);
+      await expect(entregas.nth(0)).toContainText('Ana · lado da loja azul · pino a 3,3 km da porta de hoje');
+      await expect(entregas.nth(1)).toContainText('Pedro · borracharia do ze · pino a 0 m da porta de hoje');
+      const marcas = h.locator('[data-marca]');
+      await expect(marcas, 'a do número e a porta própria do complemento; a do 90 é outro número').toHaveCount(2);
+      await expect(marcas.nth(0)).toContainText('3,3 km da porta de hoje · porta própria de: lado da loja azul · esperando decisão');
+      await expect(marcas.nth(0)).toHaveClass(/longe/);
+      await expect(marcas.nth(1)).toContainText('Pedro');
+      await expect(marcas.nth(1)).not.toHaveClass(/longe/);
+      await expect(h.locator('[data-passagem]')).toContainText('Ana');
+      await expect(h.locator('[data-passagem]')).toContainText('GPS ±8 m');
+      await expect(h.locator('[data-comentario-historico]')).toContainText('Portão de ferro');
+
+      await h.getByRole('button', {name: 'Ver tudo no mapa'}).click();
+      // a porta, as duas marcas, as duas entregas e a passagem
+      await expect(page.locator('.leaflet-marker-icon')).toHaveCount(6);
+      // a porta de hoje fica por cima da marca e da entrega do mesmo ponto: no print, ela sumia debaixo delas
+      const p = page.locator('.leaflet-marker-icon', {hasText: /^P$/});
+      const caixa = (await p.boundingBox())!;
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.leaflet-marker-icon')?.textContent?.trim(),
+        [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2])).toBe('P');
+    });
+
     // 15/10: um dos dois motoristas novos marcou duas portas erradas, e uma já apareceu verificada
     // para todos. Em conferência, o que ele marca ou entrega espera aqui (022).
     test('o motorista em conferência espera o admin: aprova um por um, as do pino de uma vez, apaga, e encerra a conferência', async ({page, nuvem}) => {

@@ -154,6 +154,23 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O histórico de um endereço no Admin (07/12, dono: "a ideia é que todo serviço que você faça pra mim, eu consiga fazer visualmente também"): na branch `historico-do-endereco`
+
+- **Por quê:** no 107 dos Náufragos (06/12), o que mostrou que a porta verificada era de outro cliente foi a
+  entrega antiga naquela chave, com outro complemento. O "Procurar um endereço" só mostrava o resumo da porta
+  ("1 marcação e 1 entrega"). Eu achei isso por script, e o dono não tinha como ver.
+- **Agora:** cada endereço achado tem "Ver histórico". Ele mostra as marcas de porta, incluindo as portas próprias dos
+  complementos (chave|complemento). Mostra as entregas, com o dia, quem entregou e o complemento que a planilha
+  escreveu, e as passagens do GPS e os comentários. Cada linha traz a distância até a porta de hoje, em vermelho
+  acima de 100 m. Com dois complementos ou mais nas entregas, um aviso diz que pode ser mais de um cliente.
+  "Ver tudo no mapa" põe a porta e tudo isso no mapa. Não grava nada. Os comentários vêm sem o nome de quem
+  escreveu: a 034 não o entrega, e mostrar o nome pede migração.
+- **Testado:** 4 de unidade (`historicoDoLugar.test.ts`) e 1 e2e em `conta.spec.ts` (412×915), com dados
+  inventados no desenho do 107. Duas sabotagens quebraram o e2e: sem o complemento da planilha e sem as portas dos
+  complementos. A nuvem simulada passou a entender o filtro `like`.
+- **Falta:** ele usar no celular. Os outros itens da lista de 07/12 (porta de complemento pelo Admin, revisão da
+  rota do dia, link do Google, apagar com volta, mexer em marca antiga) vêm em PRs separados.
+
 ## A planilha compartilhada que já saía rodando (07/12, dono: "toda vez que eu compartilho a rota com o app, ele já entra em rota, sem eu poder escolher melhor caminho ou sequência"): na branch `compartilhar-sem-montar`
 
 - **O caso:** pelo botão da planilha, e pelo Adicionar, o app para no cartão "Montar a rota pelo: Melhor caminho /

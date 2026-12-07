@@ -3,6 +3,7 @@ import {haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
+import {montarHistorico, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
 import type {RelatoDaNuvem} from '../logica/relatos';
@@ -425,6 +426,7 @@ Vale para as próximas planilhas com esse complemento. A marca de ${g.nome} sai 
 function ProcurarLugar() {
   const [busca, setBusca] = useState('');
   const [estado, setEstado] = useState<'parado' | 'procurando' | {erro: string} | Adm.LugarAchado[]>('parado');
+  const [historico, setHistorico] = useState<string | null>(null);
   const procurar = async (texto: string) => {
     if (!texto.trim()) return;
     setEstado('procurando');
@@ -461,10 +463,71 @@ function ProcurarLugar() {
         <div className="linha">
           {l.porta && <button className="btn peq" onClick={() => verPorta(l)}>Ver no mapa</button>}
           <button className="btn peq pri" onClick={() => marcar(l)}>Marcar como admin</button>
+          <button className="btn peq" data-ver-historico aria-expanded={historico === l.chave}
+            onClick={() => setHistorico(h => h === l.chave ? null : l.chave)}>{historico === l.chave ? 'Fechar histórico' : 'Ver histórico'}</button>
         </div>
+        {historico === l.chave && <HistoricoDoLugar l={l} />}
       </div>;
     })}
   </details>;
+}
+
+// O que eu (Claude) lia por script para achar a porta de outro cliente (dono, 07/12): cada marca, cada entrega com o
+// complemento que a planilha escreveu, cada passagem e os comentários, com a distância até a porta de hoje.
+const LONGE_DA_PORTA_M = 100;
+const daPorta = (m: number | null) => m == null ? 'sem porta para comparar' : `${fmtKm(m)} da porta de hoje`;
+const classeDaDistancia = (m: number | null) => m != null && m > LONGE_DA_PORTA_M ? 'achado longe' : 'achado';
+function HistoricoDoLugar({l}: {l: Adm.LugarAchado}) {
+  const [h, setH] = useState<Historico | 'lendo' | {erro: string}>('lendo');
+  useEffect(() => {
+    let vivo = true;
+    const porta = l.porta ? {lat: l.porta.lat, lng: l.porta.lng} : null;
+    Adm.historicoDoLugar(l.chave, loja.e.cidade, porta).then(
+      d => { if (vivo) setH(montarHistorico(d)); },
+      err => { if (vivo) setH({erro: navigator.onLine ? (err as Error).message : 'sem internet'}); });
+    return () => { vivo = false; };
+  }, [l]);
+  if (h === 'lendo') return <div className="info" data-historico>Lendo o histórico…</div>;
+  if ('erro' in h) return <div className="aviso" data-historico>Não consegui ler o histórico: {h.erro}</div>;
+  const nada = !h.marcas.length && !h.entregas.length && !h.passagens.length && !h.comentarios.length;
+  // a porta de hoje por último: o marcador de cima é o último, e ela costuma estar no mesmo ponto das entregas
+  const verNoMapa = () => mostrarNoMapa([
+    ...h.marcas.map(m => ({...m.ponto, rotulo: 'M', texto: `Marca de ${m.quem}, ${dataHora(m.quando)}${m.complemento ? ` · porta de: ${m.complemento}` : ''}`, cor: '#1d4ed8'})),
+    ...h.entregas.filter(e => e.ponto).map(e => ({...e.ponto!, rotulo: 'E', texto: `Entrega de ${e.quem}, ${diaExtenso(e.dia)} · ${e.complemento || 'sem complemento'}`, cor: '#ea580c'})),
+    ...h.passagens.map(o => ({...o.ponto, rotulo: 'G', texto: `GPS de ${o.quem}, ${dataHora(o.quando)}`, cor: '#6b7280'})),
+    ...(l.porta ? [{lat: l.porta.lat, lng: l.porta.lng, rotulo: 'P', texto: `A porta de hoje · ${l.endereco}`, cor: '#16a34a'}] : []),
+  ]);
+  return <div className="historico" data-historico>
+    {nada && <div className="info">Nada guardado neste endereço: nenhuma marca, entrega, passagem ou comentário.</div>}
+    {h.complementos.length > 1 && <div className="aviso" data-complementos>
+      Entregas com {h.complementos.length} complementos diferentes neste número: pode ser mais de um cliente na mesma porta.
+    </div>}
+    {h.marcas.length > 0 && <div data-historico-marcas>
+      <div className="orig">Marcas de porta ({h.marcas.length})</div>
+      {h.marcas.map((m, i) => <div key={i} className={classeDaDistancia(m.metros)} data-marca>
+        {m.quem} · {dataHora(m.quando)} · {daPorta(m.metros)}{m.complemento ? ` · porta própria de: ${m.complemento}` : ''}{m.estado ? ` · ${m.estado}` : ''}
+      </div>)}
+    </div>}
+    {h.entregas.length > 0 && <div data-historico-entregas>
+      <div className="orig">Entregas ({h.entregas.length})</div>
+      {h.entregas.map((e, i) => <div key={i} className={classeDaDistancia(e.metros)} data-entrega>
+        {diaExtenso(e.dia)} · {e.quem} · <b>{e.complemento || 'sem complemento'}</b>{e.pacotes > 1 ? ` · ${e.pacotes} pacotes` : ''} · pino a {e.metros == null ? '?' : daPorta(e.metros)}
+      </div>)}
+    </div>}
+    {h.passagens.length > 0 && <div data-historico-passagens>
+      <div className="orig">Passagens do GPS ({h.passagens.length})</div>
+      {h.passagens.map((o, i) => <div key={i} className={classeDaDistancia(o.metros)} data-passagem>
+        {o.quem} · {dataHora(o.quando)} · {daPorta(o.metros)}{o.precisao != null ? ` · GPS ±${Math.round(o.precisao)} m` : ''}{o.estado ? ` · ${o.estado}` : ''}
+      </div>)}
+    </div>}
+    {h.comentarios.length > 0 && <div data-historico-comentarios>
+      <div className="orig">Comentários ({h.comentarios.length})</div>
+      {h.comentarios.map((c, i) => <div key={i} className="achado" data-comentario-historico>
+        {dataHora(c.quando)} · {c.texto}{c.complemento ? ` · na porta de: ${c.complemento}` : ''}
+      </div>)}
+    </div>}
+    {!nada && <div className="linha"><button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button></div>}
+  </div>;
 }
 
 // Os nomes gravados no banco ficaram os de antes da tela nova (02/10): o balão do pino virou o
