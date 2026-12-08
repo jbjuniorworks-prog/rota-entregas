@@ -1,5 +1,5 @@
 ﻿import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
-import {haversine} from '../logica/geo';
+import {cidadeDoCep, haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
@@ -197,6 +197,7 @@ export function TelaAdmin() {
     {rotas && <Rotas lista={rotas} />}
     {t && t.outras.length > 0 && <Lugares titulo={`Marcações mais antigas (${t.outras.length})`} lista={t.outras} {...doLugar} vazio="" />}
     {motoristas && <Motoristas lista={motoristas} recarregar={carregar} />}
+    <Apagadas />
     <BaseDeRuas />
     <UsoDosBotoes />
   </div>;
@@ -485,6 +486,20 @@ function ProcurarLugar() {
   </details>;
 }
 
+// a cidade pelo CEP da chave: no Admin, quase sempre sem rota aberta, a do app fica vazia
+const linkDeBusca = (chave: string, endereco: string, bairro: string) => 'https://www.google.com/maps/search/?api=1&query='
+  + encodeURIComponent([endereco, bairro, cidadeDoCep(chave.split('|')[0]) || loja.e.cidade].filter(Boolean).join(', '));
+
+// O aviso do que foi apagado, com o Desfazer que devolve da lixeira. Sem a 039, apagou como antes: sem volta.
+function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
+  if (lixo == null) { status(msg, 4000); return; }
+  status(msg, 15000, async () => {
+    status('Devolvendo…');
+    await tentar(() => Adm.devolverDaLixeira(lixo), 'Devolvida: voltou como era.');
+    depois();
+  });
+}
+
 // O que eu (Claude) lia por script para achar a porta de outro cliente (dono, 07/12): cada marca, cada entrega com o
 // complemento que a planilha escreveu, cada passagem e os comentários, com a distância até a porta de hoje.
 const LONGE_DA_PORTA_M = 100;
@@ -529,6 +544,16 @@ Vale para as próximas planilhas. Quem já está com a rota aberta continua com 
       `Separação desfeita: "${e.complemento}" volta a usar a porta do número.`);
     if (r) setVez(v => v + 1);
   };
+  // Apagar com volta (dono, 07/12): o que eu apagava por script guardando a linha antes
+  const apagar = async (tabela: Adm.TabelaDaLixeira, id: number, oque: string) => {
+    if (!confirm(`Apagar ${oque}?
+
+A linha vai para a lixeira do banco: dá para desfazer logo depois, ou mais tarde em "Apagadas pelo Admin".`)) return;
+    const lixo = await correr('apagar' + tabela + id, () => Adm.apagarComVolta(tabela, [id]));
+    if (lixo === undefined) return;
+    avisarApagada(oque[0].toUpperCase() + oque.slice(1) + ' apagada.', lixo, () => setVez(v => v + 1));
+    setVez(v => v + 1);
+  };
   const situacaoDaEntrada = (e: EntradaDoLugar) => !e.porta ? 'Usa a porta do número.'
     : !e.separada ? 'Tem porta própria, mas no mesmo ponto da porta do número: não separa.'
     : `Separada: porta própria${e.metros == null ? '' : ` a ${fmtKm(e.metros)} da porta do número`} (${origemDaPorta(e.porta).texto.toLowerCase()}).`;
@@ -553,6 +578,7 @@ Vale para as próximas planilhas. Quem já está com a rota aberta continua com 
       <div className="orig">Marcas de porta ({h.marcas.length})</div>
       {h.marcas.map((m, i) => <div key={i} className={classeDaDistancia(m.metros)} data-marca>
         {m.quem} · {dataHora(m.quando)} · {daPorta(m.metros)}{m.complemento ? ` · porta própria de: ${m.complemento}` : ''}{m.estado ? ` · ${m.estado}` : ''}
+        {m.id != null && <> <button className="link" data-apagar-marca onClick={() => apagar('correcoes', m.id!, `a marca de ${m.quem} de ${dataHora(m.quando)}`)} disabled={!!ocupado}>Apagar</button></>}
       </div>)}
     </div>}
     {h.entregas.length > 0 && <div data-historico-entregas>
@@ -565,6 +591,7 @@ Vale para as próximas planilhas. Quem já está com a rota aberta continua com 
       <div className="orig">Passagens do GPS ({h.passagens.length})</div>
       {h.passagens.map((o, i) => <div key={i} className={classeDaDistancia(o.metros)} data-passagem>
         {o.quem} · {dataHora(o.quando)} · {daPorta(o.metros)}{o.precisao != null ? ` · GPS ±${Math.round(o.precisao)} m` : ''}{o.estado ? ` · ${o.estado}` : ''}
+        {o.id != null && <> <button className="link" data-apagar-passagem onClick={() => apagar('observacoes', o.id!, `a passagem de ${o.quem} de ${dataHora(o.quando)}`)} disabled={!!ocupado}>Apagar</button></>}
       </div>)}
     </div>}
     {h.comentarios.length > 0 && <div data-historico-comentarios>
@@ -573,7 +600,12 @@ Vale para as próximas planilhas. Quem já está com a rota aberta continua com 
         {dataHora(c.quando)} · {c.texto}{c.complemento ? ` · na porta de: ${c.complemento}` : ''}
       </div>)}
     </div>}
-    {!nada && <div className="linha"><button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button></div>}
+    <div className="linha">
+      {!nada && <button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button>}
+      {/* o que eu fazia no Google antes de gravar uma porta: achar o cliente pelo endereço. De lá, tocar e segurar no
+          lugar, copiar, e voltar em "Marcar como admin" > "Colar link do mapa" */}
+      <a className="btn peq" data-google-maps href={linkDeBusca(l.chave, l.endereco, l.bairro)} target="_blank" rel="noopener noreferrer">Procurar no Google Maps</a>
+    </div>
   </div>;
 }
 
@@ -649,6 +681,33 @@ function BaseDeRuas() {
       <div className="info">A segunda cria o trecho de uma rua que <b>não existe em mapa nenhum</b>, usando as entregas já feitas nela. Precisa de duas portas diferentes da mesma rua.</div>
       <div className="info">Para trazer (ou atualizar) as ruas de uma cidade, no computador: <code>npm run ruas -- Aracaju</code>.</div>
     </>}
+  </details>;
+}
+
+// A lixeira (039): o que o Admin apagou, para devolver depois do Desfazer de 15 s. Lida só ao abrir.
+function Apagadas() {
+  const [r, setR] = useState<Adm.Apagada[] | 'fechada' | 'lendo' | {erro: string}>('fechada');
+  const {ocupado, correr, fazendo} = useTrabalho();
+  const ler = () => { setR('lendo'); Adm.lixeira().then(setR, err => setR({erro: (err as Error).message})); };
+  const devolver = async (a: Adm.Apagada) => {
+    const n = await correr('devolver' + a.id, () => Adm.devolverDaLixeira(a.id));
+    if (n === undefined) return;
+    status(n ? 'Devolvida: voltou como era.' : 'Nada voltou: já havia uma passagem do mesmo motorista naquele dia.', 6000);
+    ler();
+  };
+  return <details data-secao="Apagadas pelo Admin" onToggle={ev => { if ((ev.currentTarget as HTMLDetailsElement).open && r === 'fechada') ler(); }}>
+    <summary>Apagadas pelo Admin</summary>
+    {r === 'lendo' && <div className="info">Lendo a lixeira…</div>}
+    {typeof r === 'object' && !Array.isArray(r) && <div className="aviso">Não consegui ler a lixeira: {r.erro}</div>}
+    {Array.isArray(r) && !r.length && <div className="info">Nada apagado pelo Admin.</div>}
+    {Array.isArray(r) && r.map(a => <div className="item" key={a.id} data-apagada={a.id}>
+      <div className="orig">{a.tabela === 'correcoes' ? 'Marca' : 'Passagem do GPS'}{a.linhas.length > 1 ? `s (${a.linhas.length})` : ''} · {a.linhas[0]?.chave_lugar}</div>
+      <div className="achado">Apagada em {dataHora(a.apagado_em)} · feita em {a.linhas[0] ? dataHora(a.linhas[0].criado_em) : '?'}</div>
+      <div className="linha">
+        {a.linhas[0] && <button className="btn peq" onClick={() => mostrarNoMapa(a.linhas.map(x => ({lat: x.lat, lng: x.lng, rotulo: a.tabela === 'correcoes' ? 'M' : 'G', texto: `Apagada · ${x.chave_lugar}`, cor: '#6b7280'})))}>Ver no mapa</button>}
+        <button className="btn peq pri" data-devolver onClick={() => devolver(a)} disabled={!!ocupado}>{fazendo('devolver' + a.id) ? 'Devolvendo…' : 'Devolver'}</button>
+      </div>
+    </div>)}
   </details>;
 }
 
@@ -1018,7 +1077,9 @@ function Lugares({titulo, lista, vazio, aberta, decidir, novo, corDe, recarregar
   };
   const apagar = async (l: Adm.LugarCorrigido, m: Adm.Marcacao) => {
     if (!confirm(`Apagar a marcação de ${m.nome} para ${l.endereco || 'este endereço'}?`)) return;
-    await correr('x' + l.chave + m.motorista_id, () => Adm.apagarMarcacao(l.chave, m.motorista_id), 'Marcação apagada.');
+    const lixo = await correr('x' + l.chave + m.motorista_id, () => Adm.apagarMarcas(l.chave, m));
+    if (lixo === undefined) return;
+    avisarApagada('Marcação apagada.', lixo, recarregar);
     recarregar();
   };
   return <details open={aberta} data-secao={titulo.replace(/\s*\(\d+\)$/, '')}>

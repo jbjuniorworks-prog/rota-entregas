@@ -154,6 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Apagar com volta, e o endereço no Google Maps (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `marcas-com-volta`; 039 rodada pelo dono em 07/12 (conferido: a lixeira responde e as duas funções recusam quem não é admin)
+
+- `039_apagar_com_volta.sql`: a `lixeira` (só o admin vê) e duas funções só de admin. Apagar guarda a linha inteira;
+  devolver põe de volta com o mesmo id, data e motorista, e repõe `pendente`, `disputa` e `recusada`, que o gatilho da
+  022 recalcularia. A passagem do mesmo motorista no mesmo dia que chegou depois fica, e a antiga não volta.
+- No histórico do endereço, cada marca e cada passagem do GPS ganha "Apagar", com o Desfazer de 15 s. Depois disso,
+  "Apagadas pelo Admin" lista a lixeira com "Devolver". O "Apagar" das marcações (Precisa de você, Marcadas) passa
+  pela lixeira também; sem a 039 rodada, apaga como antes, sem prometer volta.
+- "Procurar no Google Maps" no histórico abre a busca do endereço com bairro e cidade. De lá, tocar e segurar no
+  lugar, copiar, e voltar em "Marcar como admin" > "Colar link do mapa" (que já existia).
+- A 039 testada num Postgres local (imagem do Supabase) com o `banco-inteiro.sql`: motorista recusado, admin apaga,
+  motorista não vê a lixeira, a marca volta igual (mesmo id, data, motorista e pendente), e a passagem nova do dia
+  fica. Cada uma dessas quebra quando a linha que a garante sai da função.
+- Mover uma marca antiga de motorista: não feito. Marcar como admin no ponto certo já vale por cima, e apagar a errada
+  resolve o resto.
+
 ## O placar da revisão (07/12, dono: "faz completo, e atualizando todo dia com as rotas feitas"): na branch `placar-da-revisao`
 
 - Seção "Placar da revisão" no Admin, contada a cada abertura: cada endereço entregue nos 14 dias, com o ponto da

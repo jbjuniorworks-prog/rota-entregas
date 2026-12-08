@@ -55,6 +55,8 @@ export interface Marcacao {
   lng: number;
   criado_em: string;
   vezes: number;
+  // as linhas dele neste endereço, para o Apagar com volta (039)
+  ids: number[];
 }
 
 export interface LugarCorrigido {
@@ -314,8 +316,9 @@ export async function listarCorrecoes(limite = 500): Promise<LugarCorrigido[]> {
     let l = lugares.get(c.chave_lugar);
     if (!l) lugares.set(c.chave_lugar, l = {chave: c.chave_lugar, endereco: '', bairro: '', marcacoes: [], situacao: null, escolhida: null});
     const ja = l.marcacoes.find(m => m.motorista_id === c.motorista_id);
-    if (ja) { ja.vezes++; continue; }
-    l.marcacoes.push({motorista_id: c.motorista_id, nome: c.perfis?.nome || '?', papel: c.perfis?.papel || 'motorista', lat: c.lat, lng: c.lng, criado_em: c.criado_em, vezes: 1});
+    if (ja) { ja.vezes++; if (c.id != null) ja.ids.push(c.id); continue; }
+    l.marcacoes.push({motorista_id: c.motorista_id, nome: c.perfis?.nome || '?', papel: c.perfis?.papel || 'motorista', lat: c.lat, lng: c.lng, criado_em: c.criado_em, vezes: 1,
+      ids: c.id != null ? [c.id] : []});
   }
   const chaves = [...lugares.keys()];
   // Os 300 lugares em pedaços de 100, todos ao mesmo tempo: um depois do outro eram 8 idas em fila,
@@ -462,11 +465,11 @@ export async function procurarLugares(busca: string): Promise<LugarAchado[]> {
 const like = (s: string) => s.replace(/[\\%_]/g, c => '\\' + c);
 export async function historicoDoLugar(chave: string, cidade: string, porta: {lat: number; lng: number} | null): Promise<DadosDoHistorico> {
   const s = cliente();
-  const camposMarca = 'chave_lugar, lat, lng, motorista_id, criado_em, pendente, disputa';
+  const camposMarca = 'id, chave_lugar, lat, lng, motorista_id, criado_em, pendente, disputa';
   const [marcas, deComplemento, passagens, pacotes] = await Promise.all([
     s.from('correcoes').select(camposMarca).eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
     s.from('correcoes').select(camposMarca).like('chave_lugar', like(chave) + '|%').order('criado_em', {ascending: false}).limit(300),
-    s.from('observacoes').select('lat, lng, motorista_id, criado_em, precisao_m, pendente, recusada').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
+    s.from('observacoes').select('id, lat, lng, motorista_id, criado_em, precisao_m, pendente, recusada').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
     s.from('pacotes').select('rota_id, endereco, bairro, cep, entregue_em, lat, lng').eq('chave_lugar', chave).order('criado_em', {ascending: false}).limit(300),
   ]);
   for (const r of [marcas, deComplemento, passagens, pacotes]) falhou(r.error);
@@ -611,6 +614,42 @@ export async function pacotesDaMarca(motorista: string, chave: string): Promise<
 export async function confirmarPosicao(chave: string, lat: number, lng: number) {
   const {error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng});
   falhou(error);
+}
+
+// Apagar com volta (039, dono, 07/12): as linhas vão para a lixeira do banco, inteiras, e voltam com o mesmo id. O
+// número devolvido é o da lixeira; null quando já não havia o que apagar.
+export type TabelaDaLixeira = 'correcoes' | 'observacoes';
+export const FALTA_039 = 'falta rodar o supabase/039_apagar_com_volta.sql';
+const semA039 = (e: {message?: string; code?: string}) => e.code === 'PGRST202' || /apagar_com_volta|devolver_da_lixeira|lixeira/.test(e.message || '');
+export async function apagarComVolta(tabela: TabelaDaLixeira, ids: number[]): Promise<number | null> {
+  const {data, error} = await cliente().rpc('apagar_com_volta', {tabela_: tabela, ids});
+  if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
+  return typeof data === 'number' ? data : null;
+}
+export async function devolverDaLixeira(lixo: number): Promise<number> {
+  const {data, error} = await cliente().rpc('devolver_da_lixeira', {lixo});
+  if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
+  return (data as number) || 0;
+}
+export interface Apagada {
+  id: number;
+  tabela: TabelaDaLixeira;
+  apagado_em: string;
+  linhas: {chave_lugar: string; motorista_id: string; criado_em: string; lat: number; lng: number}[];
+}
+export async function lixeira(limite = 30): Promise<Apagada[]> {
+  const {data, error} = await cliente().from('lixeira').select('id, tabela, apagado_em, linhas').order('id', {ascending: false}).limit(limite);
+  if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
+  return (data || []) as Apagada[];
+}
+
+// A marcação de um motorista num endereço: com a 039, na lixeira; sem ela, como antes, sem volta.
+export async function apagarMarcas(chave: string, m: Marcacao): Promise<number | null> {
+  if (m.ids.length) {
+    try { return await apagarComVolta('correcoes', m.ids); } catch (err) { if ((err as Error).message !== FALTA_039) throw err; }
+  }
+  await apagarMarcacao(chave, m.motorista_id);
+  return null;
 }
 
 export async function apagarMarcacao(chave: string, motoristaId: string) {

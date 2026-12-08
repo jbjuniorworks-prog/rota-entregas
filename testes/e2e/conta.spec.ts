@@ -1,4 +1,5 @@
-import {test, expect, abrir, aviso, carregar, clicarMapa, menu, ROTA_A} from './apoio';
+import {test, expect, abrir, aviso, carregar, clicarMapa, menu, ROTA_A, type NuvemFalsa} from './apoio';
+import type {Page} from '@playwright/test';
 
 test.describe('sem conta', () => {
   test.use({papel: null});
@@ -997,6 +998,108 @@ test.describe('administrador', () => {
       await clicarMapa(page, -10.98, -37.06);
       await expect.poll(gravados).toHaveLength(1);
       expect(gravados()[0]).toMatchObject({chave_lugar: ZE, lat: -10.98, lng: -37.06});
+    });
+
+    // 07/12, dono: apagar com volta. O que eu apagava por script guardando a linha antes, agora no Admin, com a lixeira
+    // da 039. A nuvem falsa faz o que a 039 faz: tira a linha da tabela e põe de volta com o mesmo id.
+    function comLixeira(nuvem: NuvemFalsa) {
+      const lixo = new Map<number, {tabela: string; linhas: any[]; apagado_em: string}>();
+      return {
+        apagar_com_volta: (c: {tabela_: string; ids: number[]}) => {
+          const linhas = (nuvem.tabelas[c.tabela_] || []).filter((x: any) => c.ids.includes(x.id));
+          nuvem.tabelas[c.tabela_] = (nuvem.tabelas[c.tabela_] || []).filter((x: any) => !c.ids.includes(x.id));
+          const id = 9 + lixo.size;
+          lixo.set(id, {tabela: c.tabela_, linhas, apagado_em: '2026-12-07T20:00:00Z'});
+          nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
+          return id;
+        },
+        devolver_da_lixeira: (c: {lixo: number}) => {
+          const l = lixo.get(c.lixo)!;
+          nuvem.tabelas[l.tabela] = [...nuvem.tabelas[l.tabela] || [], ...l.linhas];
+          lixo.delete(c.lixo);
+          nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
+          return l.linhas.length;
+        },
+      };
+    }
+    const RUA_DAS_FLORES = '49000106|900', NA_PORTA = {lat: -10.963, lng: -37.047};
+    async function historicoDasFlores(page: Page, nuvem: NuvemFalsa) {
+      nuvem.tabelas.perfis = [{id: 'm1', nome: 'Pedro', papel: 'motorista', ativo: true}];
+      nuvem.tabelas.pacotes = [{chave_lugar: RUA_DAS_FLORES, rota_id: 'r1', endereco: 'Rua das Flores, 900', bairro: 'Bairro Norte', cep: '49000-106', entregue_em: null, criado_em: '2026-12-06T08:00:00Z'}];
+      nuvem.tabelas.correcoes = [{id: 41, chave_lugar: RUA_DAS_FLORES, motorista_id: 'm1', criado_em: '2026-12-06T15:00:00Z', ...NA_PORTA}];
+      nuvem.tabelas.observacoes = [{id: 77, chave_lugar: RUA_DAS_FLORES, motorista_id: 'm1', criado_em: '2026-12-06T15:00:30Z', precisao_m: 8, ...NA_PORTA}];
+      nuvem.rpc = {posicoes: [{chave_lugar: RUA_DAS_FLORES, ...NA_PORTA, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao', minha: false}], ...comLixeira(nuvem)};
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Procurar um endereço"]');
+      await secao.getByLabel('Procurar um endereço').fill('flores 900');
+      await secao.getByRole('button', {name: 'Procurar'}).click();
+      const lugar = secao.locator(`[data-lugar-achado="${RUA_DAS_FLORES}"]`);
+      await lugar.getByRole('button', {name: 'Ver histórico'}).click();
+      return lugar.locator('[data-historico]');
+    }
+
+    test('apagar uma marca no histórico tira ela do banco, e o Desfazer devolve a mesma linha', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      await expect(h.locator('[data-marca]')).toHaveCount(1);
+      page.on('dialog', d => d.accept());
+      await h.locator('[data-marca]').getByRole('button', {name: 'Apagar'}).click();
+      await expect(aviso(page)).toContainText('apagada.');
+      expect(nuvem.pedidos.filter(p => p.caminho === 'rpc/apagar_com_volta').map(p => p.corpo)).toEqual([{tabela_: 'correcoes', ids: [41]}]);
+      await expect(h.locator('[data-marca]'), 'leu de novo: a marca saiu').toHaveCount(0);
+      await expect(h.locator('[data-passagem]'), 'a passagem fica').toHaveCount(1);
+      await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+      await expect(aviso(page)).toContainText('Devolvida');
+      await expect(h.locator('[data-marca]'), 'voltou').toHaveCount(1);
+      expect(nuvem.pedidos.filter(p => p.caminho === 'rpc/devolver_da_lixeira').map(p => p.corpo)).toEqual([{lixo: 9}]);
+    });
+
+    test('a passagem apagada fica em "Apagadas pelo Admin", e Devolver põe de volta depois do aviso sumir', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      page.on('dialog', d => d.accept());
+      await h.locator('[data-passagem]').getByRole('button', {name: 'Apagar'}).click();
+      await expect(h.locator('[data-passagem]')).toHaveCount(0);
+      expect(nuvem.pedidos.filter(p => p.caminho === 'rpc/apagar_com_volta').map(p => p.corpo)).toEqual([{tabela_: 'observacoes', ids: [77]}]);
+      const lixeira = page.locator('[data-secao="Apagadas pelo Admin"]');
+      await lixeira.locator('summary').click();
+      const apagada = lixeira.locator('[data-apagada="9"]');
+      await expect(apagada).toContainText('Passagem do GPS · 49000106|900');
+      await apagada.getByRole('button', {name: 'Devolver'}).click();
+      await expect(aviso(page)).toContainText('Devolvida');
+      await expect(lixeira.locator('[data-apagada]'), 'saiu da lixeira').toHaveCount(0);
+      expect(nuvem.tabelas.observacoes.map((o: any) => o.id)).toEqual([77]);
+    });
+
+    test('o histórico procura o endereço no Google Maps, com o bairro e a cidade do CEP, mesmo sem rota aberta', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      const link = h.getByRole('link', {name: 'Procurar no Google Maps'});
+      const href = await link.getAttribute('href');
+      expect(href!.startsWith('https://www.google.com/maps/search/?api=1&query=')).toBe(true);
+      expect(decodeURIComponent(href!.split('query=')[1])).toBe('Rua das Flores, 900, Bairro Norte, Aracaju');
+      await expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    test('sem a 039 rodada, o Apagar das marcações continua apagando, como antes', async ({page, nuvem}) => {
+      const agora = new Date().toISOString();
+      nuvem.tabelas = {
+        perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true}, {id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true}],
+        correcoes: [
+          {id: 1, chave_lugar: '49000100|20', lat: -10.9201, lng: -37.0601, criado_em: agora, motorista_id: 'm1', perfis: {nome: 'Luan', papel: 'motorista'}},
+          {id: 2, chave_lugar: '49000100|20', lat: -10.93, lng: -37.07, criado_em: agora, motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}},
+        ],
+      };
+      nuvem.rpc = {posicoes: [{chave_lugar: '49000100|20', lat: -10.9201, lng: -37.0601, situacao: 'sugestao', motoristas: 1, minha: false}]};
+      await page.route('**/rest/v1/rpc/apagar_com_volta', r => r.fulfill({status: 404, contentType: 'application/json', headers: {'access-control-allow-origin': '*'},
+        body: JSON.stringify({code: 'PGRST202', message: 'Could not find the function public.apagar_com_volta(ids, tabela_) in the schema cache'})}));
+      await abrir(page);
+      await menu(page, /^Admin/);
+      page.on('dialog', d => d.accept());
+      const lugar = page.locator('[data-secao="Precisa de você"] [data-lugar="49000100|20"]');
+      await lugar.locator('[data-marcacao="Pedro"]').getByRole('button', {name: 'Apagar'}).click();
+      await expect(aviso(page)).toContainText('Marcação apagada.');
+      await expect(aviso(page).getByRole('button', {name: 'Desfazer'}), 'sem a lixeira, não promete volta').toHaveCount(0);
+      const apagou = nuvem.pedidos.find(p => p.metodo === 'DELETE' && p.caminho === 'correcoes')!;
+      expect(decodeURIComponent(apagou.busca)).toContain('motorista_id=eq.m2');
     });
 
     // 15/10: um dos dois motoristas novos marcou duas portas erradas, e uma já apareceu verificada
