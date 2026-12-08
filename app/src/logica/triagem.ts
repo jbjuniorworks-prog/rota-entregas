@@ -18,7 +18,7 @@ export interface MarcaDoLugar {
 export interface LugarParaTriar {
   chave: string;
   marcacoes: MarcaDoLugar[];
-  situacao: 'confirmado' | 'sugestao' | null;
+  situacao: 'confirmado' | 'sugestao' | 'estimado' | null;
   escolhida: {lat: number; lng: number} | null;
   fonte?: string | null;
   motoristas?: number;
@@ -64,6 +64,7 @@ export function porQuePrecisaDeVoce(l: LugarParaTriar): string | null {
 export function situacaoDoLugar(l: LugarParaTriar): {texto: string; cor: string} {
   if (!l.situacao) return {texto: 'Não vale: motorista desativado', cor: '#6b7280'};
   if (l.situacao === 'sugestao') return {texto: 'Sugestão', cor: '#d97706'};
+  if (l.situacao === 'estimado') return {texto: 'Estimada por você, pelo mapa', cor: '#ea580c'};
   if (l.fonte === 'admin') return {texto: 'Confirmada por você', cor: '#16a34a'};
   if ((l.motoristas || 0) >= 2) return {texto: `Confirmada por ${l.motoristas} motoristas`, cor: '#16a34a'};
   if ((l.entregas || 0) >= 1) return {texto: 'Confirmada na porta, com a entrega', cor: '#16a34a'};
@@ -82,6 +83,7 @@ export interface PortaDaNuvem {
 export function origemDaPorta(p: PortaDaNuvem | null): {texto: string; cor: string; detalhe: string} {
   if (!p) return {texto: 'Sem porta na nuvem', cor: '#6b7280', detalhe: 'Nenhuma marcação nem entrega neste endereço.'};
   if (p.fonte === 'admin') return {texto: 'Verificada', cor: '#16a34a', detalhe: 'Marcada por quem administra.'};
+  if (p.situacao === 'estimado') return {texto: 'Estimada', cor: '#ea580c', detalhe: 'Marcada por quem administra, pelo mapa: ninguém entregou ali ainda.'};
   const provas = [p.motoristas ? `${p.motoristas} marcação(ões) de motorista` : '', p.entregas ? `${p.entregas} entrega(s)` : '']
     .filter(Boolean).join(' e ');
   if (p.situacao === 'confirmado') return {texto: 'Verificada', cor: '#16a34a', detalhe: `Por ${provas || 'motoristas'}.`};
