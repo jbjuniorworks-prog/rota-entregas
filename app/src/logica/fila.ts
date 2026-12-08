@@ -21,6 +21,9 @@ export interface PacoteNuvem {
   lat: number | null;
   lng: number | null;
   chave_lugar: string | null;
+  // O ponto que a planilha (a Shopee) deu, guardado à parte (dono, 07/12): `lat` e `lng` passam a ser o pino que o
+  // app decidiu (registrar_posicoes, 011), e a revisão no Admin compara a porta com este.
+  linha: {lat: number; lng: number} | null;
 }
 
 export type Operacao =
@@ -116,6 +119,7 @@ export function operacoesDaPlanilha(itens: ItemPlanilha[], rotaDe: (it: ItemPlan
       spx_tn: it.tn, sequencia: inteiro(it.ml), parada: inteiro(it.parada), endereco: it.endereco || it.texto,
       bairro: it.bairro || null, cidade: it.cidade || null, cep: it.cep, lat: it.lat, lng: it.lng,
       chave_lugar: chaveLugar(it.texto, it.bairro, cidade),
+      linha: it.lat != null && it.lng != null ? {lat: it.lat, lng: it.lng} : null,
     });
   }
   return [...porRota.values()];

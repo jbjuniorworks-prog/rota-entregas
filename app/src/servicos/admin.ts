@@ -7,6 +7,8 @@ import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
 import type {RelatoDaNuvem} from '../logica/relatos';
 import {chavesDasEntradas, type DadosDoHistorico} from '../logica/historicoDoLugar';
+import {chavesParaRevisar, revisarRota, type EntregaAntiga, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
+import {tabela} from './ibge';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
 
@@ -503,6 +505,41 @@ export async function desfazerSeparacao(chaveGeral: string, chaveDaEntrada: stri
   if (error) throw new Error(/desfazer_separacao/.test(error.message || '') ? 'falta rodar o supabase/038_desfazer_separacao.sql' : error.message);
   const r = (data || {}) as {marcas?: number; passagens?: number};
   return {marcas: r.marcas || 0, passagens: r.passagens || 0};
+}
+
+// A revisão da rota do dia (dono, 07/12: "só com a nuvem"): os pacotes da rota, as entregas antigas nos mesmos números
+// (de outras rotas), a `posicoes` de agora e o censo da cidade para o pino longe do CEP.
+export type PortaDaRevisao = PortaDaNuvem & {chave_lugar: string; lat: number; lng: number};
+export async function revisaoDaRota(rotaId: string, cidade: string): Promise<{itens: ParaRevisar<PortaDaRevisao>[]; abertas: number}> {
+  const s = cliente();
+  const pacotes = await paginado<PacoteParaRevisar>((de, ate) => s.from('pacotes')
+    .select('chave_lugar, endereco, bairro, cep, lat, lng, precisao, entregue_em, parada, linha').eq('rota_id', rotaId).order('id').range(de, ate));
+  return revisarPacotes(pacotes, rotaId, cidade);
+}
+
+// A planilha escolhida no Admin, antes de qualquer motorista abri-la: as entregas antigas são todas as da nuvem.
+export async function revisaoDaPlanilha(pacotes: PacoteParaRevisar[], cidade: string) {
+  return revisarPacotes(pacotes, null, cidade);
+}
+
+async function revisarPacotes(pacotes: PacoteParaRevisar[], rotaId: string | null, cidade: string): Promise<{itens: ParaRevisar<PortaDaRevisao>[]; abertas: number}> {
+  const s = cliente();
+  const chaves = [...new Set(pacotes.map(p => p.chave_lugar).filter((k): k is string => !!k))];
+  const antigas: EntregaAntiga[] = [];
+  await Promise.all(pedacos(chaves, 100).map(async parte => {
+    const linhas = await paginado<EntregaAntiga & {rota_id: string}>((de, ate) => s.from('pacotes').select('chave_lugar, endereco, bairro, cep, rota_id')
+      .in('chave_lugar', parte).not('entregue_em', 'is', null).order('id').range(de, ate));
+    antigas.push(...linhas.filter(l => l.rota_id !== rotaId));
+  }));
+  const portas = new Map<string, PortaDaRevisao>();
+  await Promise.all(pedacos(chavesParaRevisar(pacotes, antigas, cidade), 500).map(async parte => {
+    const {data, error} = await s.rpc('posicoes', {chaves: parte});
+    falhou(error);
+    for (const p of (data || []) as PortaDaRevisao[]) portas.set(p.chave_lugar, p);
+  }));
+  // sem o censo, só não avisa do pino longe do CEP
+  const censo = await tabela(cidade).catch(() => null);
+  return revisarRota(pacotes, portas, antigas, cidade, censo);
 }
 
 export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {
