@@ -648,12 +648,18 @@ export default function Mapa() {
         fundoFeito.current = sigFundo;
         fundo.clearLayers();
         if (e.fim) L.marker([e.fim.lat, e.fim.lng], {icon: icone('F', '#111827')}).bindPopup('Terminar perto de: ' + esc(e.fim.exibido)).addTo(fundo);
-        if (marcasAdmin && marcasAdmin.pontos.length > PONTOS_EM_PINO) for (const x of marcasAdmin.pontos) {
+        // o foco fica pino mesmo no meio de muitas: é o assunto (o endereço da revisão no meio da rota de 63)
+        const doFoco = new Set(marcasAdmin?.foco || []);
+        const resto = marcasAdmin ? marcasAdmin.pontos.filter(x => !doFoco.has(x)) : [];
+        if (resto.length > PONTOS_EM_PINO) for (const x of resto) {
           new PontoDesenhado([x.lat, x.lng], {renderer: desenhoDosPontos.current, radius: RAIO_DO_PONTO, color: '#fff', weight: 2,
             fillColor: x.cor, fillOpacity: 1, texto: x.rotulo}).bindPopup(esc(x.texto)).addTo(fundo);
         }
-        else if (marcasAdmin) for (const x of marcasAdmin.pontos) {
+        else for (const x of resto) {
           L.marker([x.lat, x.lng], {icon: icone(x.rotulo, x.cor), zIndexOffset: 1000}).bindPopup(esc(x.texto)).addTo(fundo);
+        }
+        for (const x of marcasAdmin?.pontos.filter(x => doFoco.has(x)) || []) {
+          L.marker([x.lat, x.lng], {icon: icone(x.rotulo, x.cor), zIndexOffset: 2000}).bindPopup(esc(x.texto)).addTo(fundo);
         }
       }
     }
@@ -751,7 +757,7 @@ export default function Mapa() {
     if (querAdmin || querEnquadrar || querFocar || comecando || pediuEu) m.invalidateSize({pan: false});
     if (querAdmin) {
       marcado.current = marcasAdmin!.vez;
-      const enquadrar = marcasAdmin!.foco || marcasAdmin!.pontos;
+      const enquadrar = marcasAdmin!.enquadrar || marcasAdmin!.foco || marcasAdmin!.pontos;
       if (enquadrar.length) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
     }
     if (querEnquadrar) {

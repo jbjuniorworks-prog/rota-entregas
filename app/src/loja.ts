@@ -35,7 +35,7 @@ export interface Ui {
   // o toque no mapa do Admin armado para gravar a porta de um endereço como quem administra; quem
   // grava é a tela do Admin, que sabe a chave
   // Fora do Admin (a entrega de outro dia, 26/11), a pergunta e o aviso dizem o que a marca é ali.
-  marcandoLugar: {endereco: string; gravar: (lat: number, lng: number) => Promise<void>; pergunta?: string; feito?: string} | null;
+  marcandoLugar: {endereco: string; gravar: (lat: number, lng: number) => Promise<void | (() => void)>; pergunta?: string; feito?: string} | null;
   // o "Porta errada? Estou aqui" na porta verificada de uma entrega com complemento, longe dela: a pergunta de qual
   // porta ele marca (acoes/posicoes.ts), com a leitura do GPS que vai valer para a resposta
   qualPorta: {id: string; lat: number; lng: number; precisao: number; metros: number; complemento: string} | null;
@@ -50,8 +50,9 @@ export interface Ui {
   desfazer: (() => void) | null;
   // uma segunda ação ao lado do Desfazer (26/11: "Não foi na porta", que tira só a porta)
   extra: {rotulo: string; fazer: () => void} | null;
-  // `foco`: o que o mapa enquadra; sem ele, todos os pontos (Admin)
-  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]} | null;
+  // `foco`: as marcas do assunto, sempre como pino; `enquadrar`: o que o mapa mostra ao abrir (sem ele, o foco, e
+  // sem foco, todos os pontos)
+  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]; enquadrar?: Marca[]} | null;
   // Onde o motorista está, e para onde está apontado. O mapa mostrava os pinos e não mostrava
   // ele: sem se ver no meio deles não dá para saber para que lado sair da esquina.
   // velocidade em m/s, só andando (acoes/posicoes.ts): o mapa prevê com ela entre uma leitura e outra

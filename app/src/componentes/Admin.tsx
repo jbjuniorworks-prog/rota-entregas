@@ -5,6 +5,7 @@ import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
 import {montarHistorico, type EntradaDoLugar, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
+import {mapaDaRevisao, type PontoDaRota} from '../logica/mapaDaRevisao';
 import {ACERTOU_ATE, RESULTADOS, type LinhaDoPlacar, type Resultado} from '../logica/placarDaRevisao';
 import {LONGE_DA_SHOPEE, MOTIVOS_DA_REVISAO, pacotesDaPlanilha, type MotivoDaRevisao, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
 import {lerPlanilhas} from '../servicos/arquivos';
@@ -27,9 +28,9 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', {day: '2
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
 const diaExtenso = (dia: string) => new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'});
 
-function mostrarNoMapa(pontos: Marca[]) {
+function mostrarNoMapa(pontos: Marca[], quadro: {foco?: Marca[]; enquadrar?: Marca[]} = {}) {
   if (!pontos.length) { status('Nada com posição para mostrar.', 3000); return; }
-  loja.ui.marcas = {pontos, vez: (loja.ui.marcas?.vez || 0) + 1};
+  loja.ui.marcas = {pontos, foco: quadro.foco, enquadrar: quadro.enquadrar, vez: (loja.ui.marcas?.vez || 0) + 1};
   if (window.innerWidth < 900) window.scrollTo(0, 0);
   loja.mudou(false);
 }
@@ -500,6 +501,27 @@ function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
   });
 }
 
+// A marca que se grava de longe, pela revisão ou pelo placar (dono, 08/12: "estamos na sorte"): 15 s de Desfazer, que
+// tira a marca recém-gravada pela lixeira. Até o motorista tocar em Atualizar, o pino dele nem mudou.
+export interface MarcadaAgora {chave: string; endereco: string; id: number; quando: number}
+interface AoMarcar {marcou: (m: MarcadaAgora | null) => void; desfez: (m: MarcadaAgora) => void}
+function marcarComVolta(endereco: string, chave: string, ao: AoMarcar) {
+  A.marcarLugar({endereco, gravar: async (lat, lng) => {
+    const id = await Adm.confirmarPosicao(chave, lat, lng);
+    const m = id == null ? null : {chave, endereco, id, quando: Date.now()};
+    ao.marcou(m);
+    if (!m) return;
+    return () => status('Porta gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.', 15000, () => { desfazerMarca(m, ao.desfez); });
+  }});
+}
+async function desfazerMarca(m: MarcadaAgora, desfez: (m: MarcadaAgora) => void) {
+  status('Desfazendo…');
+  const lixo = await tentar(() => Adm.apagarComVolta('correcoes', [m.id]));
+  if (lixo === undefined) return;
+  status('Desfeito: a porta voltou a ser a de antes.', 4000);
+  desfez(m);
+}
+
 // O que eu (Claude) lia por script para achar a porta de outro cliente (dono, 07/12): cada marca, cada entrega com o
 // complemento que a planilha escreveu, cada passagem e os comentários, com a distância até a porta de hoje.
 const LONGE_DA_PORTA_M = 100;
@@ -836,7 +858,14 @@ function RevisaoDaRota({rotaId}: {rotaId: string}) {
     Adm.revisaoDaRota(rotaId, loja.e.cidade).then(x => { if (vivo) setR(x); }, err => { if (vivo) setR({erro: navigator.onLine ? (err as Error).message : 'sem internet'}); });
     return () => { vivo = false; };
   }, [rotaId, vez]);
-  return <ListaDaRevisao id={rotaId} r={r} recarregar={() => setVez(v => v + 1)} />;
+  // a rota do motorista no mapa de cada endereço: lida uma vez, no primeiro Ver no mapa
+  const daRota = useMemo(() => {
+    let lida: Promise<PontoDaRota[]> | null = null;
+    return () => lida ??= Adm.pacotesDaRota(rotaId).then(ps => ps.filter(p => p.lat != null && p.lng != null).map(p => ({
+      lat: p.lat!, lng: p.lng!, endereco: p.endereco, parada: p.parada ?? null, entregue: !!p.entregue_em,
+    })), err => { lida = null; throw err; });
+  }, [rotaId]);
+  return <ListaDaRevisao id={rotaId} r={r} recarregar={() => setVez(v => v + 1)} daRota={daRota} />;
 }
 
 // A planilha escolhida aqui (dono, 07/12: "as 3 opções"): revisada antes de qualquer motorista abri-la no app.
@@ -870,7 +899,8 @@ function RevisarPlanilha() {
     <div className="info">Escolha a planilha da rota: o Admin confere cada endereço com as portas da nuvem e com o ponto da Shopee, antes de qualquer motorista abrir.</div>
     <label className="btn">Escolher a planilha<input type="file" data-revisar-planilha accept=".xlsx,.xls,.csv,.txt" onChange={escolher} hidden /></label>
     {itens && <div className="achado" data-planilha-revisada>{nome} · {itens.length} pacote(s)</div>}
-    {itens && <ListaDaRevisao id="planilha" r={r} recarregar={() => setVez(v => v + 1)} />}
+    {itens && <ListaDaRevisao id="planilha" r={r} recarregar={() => setVez(v => v + 1)} daRota={async () => itens
+      .filter(p => p.lat != null && p.lng != null).map(p => ({lat: p.lat!, lng: p.lng!, endereco: p.endereco, parada: p.parada, entregue: false}))} />}
   </details>;
 }
 
@@ -912,7 +942,7 @@ function PlacarDaRevisao() {
         <button className="btn peq" onClick={verNoMapa}>Ver no mapa</button>
         {ERROS_DO_PLACAR.includes(l.resultado) && <button className="btn peq pri" data-placar-marcar onClick={() => {
           verNoMapa();
-          A.marcarLugar({endereco: l.endereco, gravar: async (lat, lng) => { await Adm.confirmarPosicao(l.chave, lat, lng); }});
+          marcarComVolta(l.endereco, l.chave, {marcou: () => {}, desfez: () => {}});
         }}>Marcar como admin</button>}
         <button className="btn peq" aria-expanded={historico === k} onClick={() => setHistorico(h => h === k ? null : k)}>{historico === k ? 'Fechar histórico' : 'Ver histórico'}</button>
       </div>
@@ -940,28 +970,45 @@ function PlacarDaRevisao() {
   </details>;
 }
 
-function ListaDaRevisao({id, r, recarregar}: {id: string; r: Revisao | {erro: string} | null; recarregar: () => void}) {
+function ListaDaRevisao({id, r, recarregar, daRota}: {id: string; r: Revisao | {erro: string} | null; recarregar: () => void; daRota: () => Promise<PontoDaRota[]>}) {
   const [historico, setHistorico] = useState<string | null>(null);
+  // as marcadas de longe nesta revisão: somem da lista ao ganhar porta, e aqui ficam com o Apagar à mão
+  const [marcadas, setMarcadas] = useState<MarcadaAgora[]>([]);
   // um objeto por leitura: o histórico lê de novo quando recebe outro
   const chaveDoItem = (i: ItemDaRevisao) => (i.entrada || i.chave || i.endereco) + i.paradas.join(',');
   const lugares = useMemo(() => new Map(r && !('erro' in r) ? r.itens.filter(i => i.chave).map(i =>
     [chaveDoItem(i), {chave: i.chave!, endereco: i.endereco, bairro: '', porta: i.porta} as Adm.LugarAchado]) : []), [r]);
   if (!r) return <div className="info" data-revisao-lendo>Revisando…</div>;
   if ('erro' in r) return <div className="aviso">Não consegui revisar: {r.erro} <button className="link" onClick={recarregar}>Tentar de novo</button></div>;
-  if (!r.itens.length) return <div className="info" data-revisao={id}>Nada a conferir nas {r.abertas} entregas que faltam: todas com porta, perto do ponto da Shopee, e nenhum número com outro cliente separado.</div>;
+  const tirar = (m: MarcadaAgora) => { setMarcadas(l => l.filter(x => x.id !== m.id)); recarregar(); };
+  const listaDasMarcadas = marcadas.length > 0 && <div data-marcadas-agora>
+    <div className="orig">Marcadas agora ({marcadas.length})</div>
+    {marcadas.map(m => <div className="item" key={m.id} data-marcada={m.chave}>
+      <div>{m.endereco}</div>
+      <div className="achado">Marcada por você às {hora(new Date(m.quando).toISOString())}. Quem já carregou a rota só vê a mudança se tocar em Atualizar.</div>
+      <div className="linha"><button className="btn peq apagar" data-apagar-marcada onClick={() => desfazerMarca(m, tirar)}>Apagar esta marca</button></div>
+    </div>)}
+  </div>;
+  if (!r.itens.length) return <div data-revisao={id}>
+    {listaDasMarcadas}
+    <div className="info">Nada a conferir nas {r.abertas} entregas que faltam: todas com porta, perto do ponto da Shopee, e nenhum número com outro cliente separado.</div>
+  </div>;
   const nome = (i: ItemDaRevisao) => `${i.paradas.length ? 'P' + i.paradas.join(', P') + ' · ' : ''}${i.endereco}`;
-  const verNoMapa = (i: ItemDaRevisao) => mostrarNoMapa([
-    // na planilha escolhida, o pino é o próprio ponto da Shopee: um só
-    ...(i.pino && !(i.shopee && i.shopee.lat === i.pino.lat && i.shopee.lng === i.pino.lng) ? [{...i.pino, rotulo: 'R', texto: `O pino da rota · ${nome(i)}`, cor: '#6b7280'}] : []),
-    ...(i.shopee ? [{...i.shopee, rotulo: 'S', texto: `O ponto da Shopee · ${nome(i)}`, cor: '#ea580c'}] : []),
-    ...(i.porta ? [{lat: i.porta.lat, lng: i.porta.lng, rotulo: 'P', texto: `A porta do número · ${i.endereco}`, cor: '#16a34a'}] : []),
-  ]);
+  // o endereço no meio da rota (dono, 08/12): sem a rota, ao menos o endereço
+  const verNoMapa = async (i: ItemDaRevisao) => {
+    let rota: PontoDaRota[] = [];
+    try { rota = await daRota(); } catch { status('Não consegui ler a rota: no mapa, só este endereço.', 4000); }
+    const m = mapaDaRevisao(i, rota);
+    mostrarNoMapa(m.pontos, m);
+  };
   // na entrada de outro cliente, a marca vai para a porta dela (chave|complemento); a do número fica
   const marcar = (i: ItemDaRevisao) => {
     const chave = i.motivo === 'outro-cliente' && i.entrada ? i.entrada : i.chave!;
     if (i.pino || i.porta) verNoMapa(i); else if (window.innerWidth < 900) window.scrollTo(0, 0);
-    A.marcarLugar({endereco: i.motivo === 'outro-cliente' ? `${i.endereco} (${i.complemento})` : i.endereco,
-      gravar: async (lat, lng) => { await Adm.confirmarPosicao(chave, lat, lng); recarregar(); }});
+    marcarComVolta(i.motivo === 'outro-cliente' ? `${i.endereco} (${i.complemento})` : i.endereco, chave, {
+      marcou: m => { if (m) setMarcadas(l => [m, ...l]); recarregar(); },
+      desfez: tirar,
+    });
   };
   const porque = (i: ItemDaRevisao) =>
     i.motivo === 'outro-cliente' ? `Este número tem outra entrada com porta própria: ${i.outros.map(o => `"${o.complemento}", a ${fmtKm(o.metros)} da porta do número`).join('; ')}. Esta ("${i.complemento}") ainda usa a porta do número.`
@@ -969,25 +1016,37 @@ function ListaDaRevisao({id, r, recarregar}: {id: string; r: Revisao | {erro: st
     : i.motivo === 'longe-do-cep' ? `O pino está a ${fmtKm(i.metros!)} das portas do CEP: a planilha e o CEP discordam.`
     : i.motivo === 'sem-porta' ? 'Ninguém entregou aqui ainda: o pino é o da planilha ou do censo.'
     : 'Não dá para guardar a porta: confira o endereço na planilha.';
+  const item = (i: ItemDaRevisao) => {
+    const k = chaveDoItem(i), lugar = lugares.get(k);
+    // na primeira vez, nada diz que o ponto da Shopee está errado: marcar é o segundo botão, não o primeiro
+    const classe = i.motivo === 'sem-porta' ? 'btn peq' : 'btn peq pri';
+    return <div className="item" key={k} data-revisar-item={i.entrada || i.chave || i.endereco}>
+      <div className="orig">{nome(i)}</div>
+      <div className="achado">{porque(i)}</div>
+      <div className="linha">
+        {(i.pino || i.porta) && <button className="btn peq" data-revisar-mapa onClick={() => verNoMapa(i)}>Ver no mapa</button>}
+        {i.chave && <button className={classe} data-revisar-marcar onClick={() => marcar(i)}>{i.motivo === 'outro-cliente' ? 'Marcar a porta desta entrada' : 'Marcar como admin'}</button>}
+        {lugar && <button className="btn peq" aria-expanded={historico === k} onClick={() => setHistorico(h => h === k ? null : k)}>{historico === k ? 'Fechar histórico' : 'Ver histórico'}</button>}
+      </div>
+      {lugar && historico === k && <HistoricoDoLugar l={lugar} />}
+    </div>;
+  };
   const grupos = (Object.keys(MOTIVOS_DA_REVISAO) as MotivoDaRevisao[]).map(m => [m, r.itens.filter(i => i.motivo === m)] as const).filter(([, l]) => l.length);
   return <div data-revisao={id}>
+    {listaDasMarcadas}
     <div className="info">{r.itens.length} endereço(s) a conferir nas {r.abertas} entregas que faltam.</div>
-    {grupos.map(([m, lista]) => <div key={m} data-revisao-motivo={m}>
-      <div className="orig">{MOTIVOS_DA_REVISAO[m]} ({lista.length})</div>
-      {lista.map(i => {
-        const k = chaveDoItem(i), lugar = lugares.get(k);
-        return <div className="item" key={k} data-revisar-item={i.entrada || i.chave || i.endereco}>
-          <div className="orig">{nome(i)}</div>
-          <div className="achado">{porque(i)}</div>
-          <div className="linha">
-            {(i.pino || i.porta) && <button className="btn peq" onClick={() => verNoMapa(i)}>Ver no mapa</button>}
-            {i.chave && <button className="btn peq pri" data-revisar-marcar onClick={() => marcar(i)}>{i.motivo === 'outro-cliente' ? 'Marcar a porta desta entrada' : 'Marcar como admin'}</button>}
-            {lugar && <button className="btn peq" aria-expanded={historico === k} onClick={() => setHistorico(h => h === k ? null : k)}>{historico === k ? 'Fechar histórico' : 'Ver histórico'}</button>}
-          </div>
-          {lugar && historico === k && <HistoricoDoLugar l={lugar} />}
-        </div>;
-      })}
-    </div>)}
+    {grupos.map(([m, lista]) => m === 'sem-porta'
+      // Dono, 08/12, numa rota de Mosqueiro só com primeiras vezes: "possa ser que esteja errado ai atrapalha mais que
+      // ajuda". Fechado: abre quem quer olhar uma por uma.
+      ? <details key={m} data-revisao-motivo={m}>
+        <summary>{MOTIVOS_DA_REVISAO[m]} ({lista.length})</summary>
+        <div className="info" data-primeira-vez>Ninguém entregou nestes endereços ainda: o pino é o ponto da Shopee, e o motorista verifica ao entregar. Marque só quando o mapa com a rota ou o Google mostrarem outro lugar: daqui, a marca é um palpite.</div>
+        {lista.map(item)}
+      </details>
+      : <div key={m} data-revisao-motivo={m}>
+        <div className="orig">{MOTIVOS_DA_REVISAO[m]} ({lista.length})</div>
+        {lista.map(item)}
+      </div>)}
   </div>;
 }
 
