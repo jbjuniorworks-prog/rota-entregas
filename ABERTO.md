@@ -154,6 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): na branch `bairro-do-item`
+
+- A planilha escreve o mesmo bairro de dois jeitos ("Areia Branca" e "Areia Branca -zona expanção."). Dois clientes
+  do mesmo número chegam numa parada só, e ela fica com o bairro da primeira linha. Separada, a outra montava a chave
+  do complemento com esse bairro, que não sai do complemento: a porta ia para uma chave que a mesma entrega, chegando
+  sozinha, nunca procura. Agora cada item guarda o bairro da linha dele (`ItemDaParada.bairro`), e a separação na mão
+  (`separarParada`) e a que chega com a planilha (`conhecidasParaSeparar`) usam esse. Rota gravada antes não tem:
+  vale o da parada, como antes.
+- Medido nas portas de complemento gravadas: 3 de 59 chaves só saem com o bairro de outra linha, todas no Areia Branca.
+  Duas ficam a 3 m e 8 m da porta do número, que continua valendo para elas. A terceira (outro endereço) não tem
+  porta do número: copiar a marca para a chave certa espera o sim do dono.
+- O mesmo dia, sem código: um "14 c" de loteamento caía no fim da rua por uma marca minha de 02/12. Marca nova
+  (8211) no ponto da Shopee, a chácara, com o sim do dono; a de 02/12 continua guardada. O "14" sem complemento é
+  outra casa, no fim da rua, e divide a chave do número com a chácara: apareceu 1 vez em 12 pacotes, e fica na chácara
+  até alguém tocar Porta errada nele (as escritas novas do loteamento vieram 3 vezes).
+
 ## A revisão com a rota em volta (08/12, dono, na rota do João em Mosqueiro: "n mostra junta com a rota que o motorista está fazendo, ai n da pra saber se é uma boa mudança"): na branch `revisao-com-a-rota`
 
 - "Ver no mapa" da revisão mostra o endereço (R, S, P) no meio da rota do motorista: as entregues com o visto, as que
