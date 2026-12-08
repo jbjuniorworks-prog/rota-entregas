@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Apagar com volta, e o endereço no Google Maps (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `marcas-com-volta`; **falta o dono rodar a 039**
+## Apagar com volta, e o endereço no Google Maps (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `marcas-com-volta`; 039 rodada pelo dono em 07/12 (conferido: a lixeira responde e as duas funções recusam quem não é admin)
 
 - `039_apagar_com_volta.sql`: a `lixeira` (só o admin vê) e duas funções só de admin. Apagar guarda a linha inteira;
   devolver põe de volta com o mesmo id, data e motorista, e repõe `pendente`, `disputa` e `recusada`, que o gatilho da
