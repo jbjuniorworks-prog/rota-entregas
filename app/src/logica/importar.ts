@@ -23,6 +23,8 @@ export interface ResumoPlanilha {
   aproximadas: number;
   numeros: number;
   confirmadas: number;
+  // a porta que quem administra marcou pelo mapa (040): o pino vai para ela, sem ser verificada
+  estimadas?: number;
   sugestoes: number;
   // juntadas pela planilha e separadas sozinhas: alguém já tinha separado e marcado um complemento
   separadas?: number;
@@ -166,7 +168,7 @@ export function juntarEntregas(mudadas: Parada[], antes: Parada[]): boolean {
 // do mesmo número à porta do endereço: sem o complemento na chave, arrumar uma leva as outras. Todas
 // vão para a posição mais firme que alguma delas tem (a verificada, depois a que ele arrumou); sem
 // nenhuma firme, cada uma fica onde está. A entregue fica como está.
-const FIRMEZA: Partial<Record<Precisao, number>> = {confirmado: 3, manual: 2, lembrado: 1};
+const FIRMEZA: Partial<Record<Precisao, number>> = {confirmado: 3, manual: 2, lembrado: 1, estimado: 1};
 
 export function separadasDoEndereco(e: Estado, p: Parada): Parada[] {
   const k = chaveLugar(p.texto, p.bairro, e.cidade);
@@ -201,6 +203,7 @@ export function resumoPlanilha(r: ResumoPlanilha): string {
   return `${r.novas} parada(s) da planilha${r.juntas ? `, ${r.juntas} pacote(s) somado(s) a um mesmo endereço` : ''}${r.repetidas ? `, ${r.repetidas} já existia(m)` : ''}.`
     + (r.lembradas ? ` ${r.lembradas} com a posição que você já tinha corrigido.` : '')
     + (r.confirmadas ? ` ${r.confirmadas} com endereço verificado.` : '')
+    + (r.estimadas ? ` ${r.estimadas} com a porta estimada por quem administra: confira na porta.` : '')
     + (r.sugestoes ? ` ${r.sugestoes} com sugestão de outro motorista: veja em Conferir.` : '')
     + (r.separadas ? ` ${r.separadas} endereço(s) com as entregas separadas pelo complemento, como já tinham sido separadas antes.` : '')
     + (r.xaropes ? ` ${r.xaropes} de cliente xarope: veja o pino antes de entregar.` : '')

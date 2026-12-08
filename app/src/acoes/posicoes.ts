@@ -28,8 +28,8 @@ import {anotarNoCaminho, marcarNoCaminho} from './caminho';
 import {vigiarCaminho} from './desvio';
 import {revisaoComercial} from './comerciais';
 
-export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; xaropes: number}> {
-  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, xaropes: 0});
+export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; xaropes: number}> {
+  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, xaropes: 0});
   const saida = vazia();
   const c = clienteNuvem();
   if (!c) return saida;
@@ -44,7 +44,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
     const r = await medidor.medir('banco', () => c.posicoes(chaves));
     if (!valeAinda()) return vazia();
     Object.assign(saida, aplicarCompartilhadas(e().paradas, r, chaveDe));
-    if (saida.confirmadas || saida.minhas) desatualizarRota();
+    if (saida.confirmadas || saida.minhas || saida.estimadas) desatualizarRota();
     // o que a barra oferecia acabou de entrar
     ui.pinosNovos = null;
   } catch {}
@@ -217,17 +217,18 @@ export function atualizarPinos() {
   const aSeparar = (novos.separar || []).map(id => loja.parada(id)).filter((p): p is Parada => !!p && !p.entregue);
   separarConhecidas(aSeparar.filter(juntada), aSeparar.filter(p => !juntada(p) && !p.separada));
   const r = aplicarCompartilhadas(e().paradas, novos.resultados, chaveDe);
-  const movidas = r.confirmadas + r.minhas;
+  const movidas = r.confirmadas + r.minhas + r.estimadas;
   ui.pinosNovos = null;
   if (movidas) desatualizarRota();
   loja.mudou();
   status(movidas
-    ? `${movidas === 1 ? '1 pino foi' : movidas + ' pinos foram'} para o endereço verificado.${e().rota ? ' A ordem da rota não mudou: refaça quando quiser.' : ''}`
+    ? `${movidas === 1 ? '1 pino foi' : movidas + ' pinos foram'} para ${r.estimadas === movidas ? 'a porta estimada por quem administra' : 'o endereço verificado'}.${e().rota ? ' A ordem da rota não mudou: refaça quando quiser.' : ''}`
     : 'Os pinos já estavam atualizados.', 6000);
 }
 
-export function avisoCompartilhadas(r: {confirmadas: number; sugestoes: number; minhas?: number; xaropes?: number}): string {
+export function avisoCompartilhadas(r: {confirmadas: number; sugestoes: number; minhas?: number; estimadas?: number; xaropes?: number}): string {
   return (r.confirmadas ? ` ${r.confirmadas} com endereço verificado.` : '')
+    + (r.estimadas ? ` ${r.estimadas} com a porta estimada por quem administra: confira na porta.` : '')
     + (r.minhas ? ` ${r.minhas} com a posição que você mesmo já arrumou.` : '')
     + (r.sugestoes ? ` ${r.sugestoes} com sugestão de outro motorista: veja em Conferir.` : '')
     + (r.xaropes ? ` ${r.xaropes} de cliente xarope: veja o pino antes de entregar.` : '');

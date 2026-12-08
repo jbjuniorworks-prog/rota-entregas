@@ -6,14 +6,14 @@ const parada = (chave: string, extra: Partial<Parada> = {}): Parada & {chave: st
   id: 'p' + ++n, chave, area: 'a', ml: null, texto: chave, unidades: null, comercial: false,
   lat: -10.90, lng: -37.05, exibido: 'Posição da planilha', precisao: 'planilha', candidatos: [], entregue: false, ...extra,
 });
-const pos = (chave: string, situacao: 'confirmado' | 'sugestao', extra: Partial<PosicaoCompartilhada> = {}): PosicaoCompartilhada =>
+const pos = (chave: string, situacao: PosicaoCompartilhada['situacao'], extra: Partial<PosicaoCompartilhada> = {}): PosicaoCompartilhada =>
   ({chave_lugar: chave, lat: -11.04, lng: -37.10, situacao, motoristas: situacao === 'confirmado' ? 2 : 1, minha: false, ...extra});
 const aplicar = (ps: (Parada & {chave: string})[], rs: PosicaoCompartilhada[]) => aplicarCompartilhadas(ps, rs, p => (p as any).chave);
 
 describe('posições de outros motoristas', () => {
   it('confirmada por 2 motoristas: aplica sozinha e guarda a de antes como opção', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'confirmado')])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0});
+    expect(aplicar([p], [pos('a|1', 'confirmado')])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'confirmado', exibido: 'Endereço verificado por 2 motoristas'});
     expect(p.candidatos[0]).toMatchObject({lat: -10.90, precisao: 'planilha', fonte: 'original'});
   });
@@ -54,7 +54,7 @@ describe('posições de outros motoristas', () => {
   });
   it('de 1 motorista só: não move, vira sugestão com a distância', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'sugestao')])).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0});
+    expect(aplicar([p], [pos('a|1', 'sugestao')])).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
     expect(p.lat).toBe(-10.90);
     expect(p.sugestao).toMatchObject({lat: -11.04, lng: -37.10});
     expect(p.sugestao!.distancia).toBeGreaterThan(15000);
@@ -72,7 +72,7 @@ describe('posições de outros motoristas', () => {
   });
   it('não mexe em entrega já feita nem em parada sem chave', () => {
     const b = parada('b|1', {entregue: true}), c = parada('');
-    expect(aplicar([b, c], [pos('b|1', 'confirmado')])).toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0});
+    expect(aplicar([b, c], [pos('b|1', 'confirmado')])).toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
     expect(b.lat).toBe(-10.90);
   });
   it('confirmada tira a sugestão antiga e corrige a posição que a planilha jogou longe', () => {
@@ -89,7 +89,7 @@ describe('a posição que o próprio motorista arrumou', () => {
   it('volta para ele em outro aparelho, mesmo sem ninguém mais ter confirmado, como corrigida por ele', () => {
     const p = parada('a|1');
     const r = aplicar([p], [pos('a|1', 'sugestao', {minha: true})]);
-    expect(r).toEqual({confirmadas: 0, sugestoes: 0, minhas: 1, lembradasVerificadas: 0});
+    expect(r).toEqual({confirmadas: 0, sugestoes: 0, minhas: 1, lembradasVerificadas: 0, estimadas: 0});
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'lembrado', exibido: 'Posição que você mesmo arrumou aqui'});
     expect(p.sugestao).toBeUndefined();
   });
@@ -104,13 +104,13 @@ describe('a posição que o próprio motorista arrumou', () => {
   // Pedro, 10/10: 13 endereços verificados pelas entregas dele e nenhum "verificado" no aviso
   it('verificada pelas entregas dele conta como verificada, não como "a que você arrumou"', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'confirmado', {minha: true})])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0});
+    expect(aplicar([p], [pos('a|1', 'confirmado', {minha: true})])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
   });
 
   it('a de outro motorista continua sendo só sugestão enquanto não confirma', () => {
     const p = parada('a|1');
     const r = aplicar([p], [pos('a|1', 'sugestao', {minha: false})]);
-    expect(r).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0});
+    expect(r).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
     expect(p.precisao).toBe('planilha');
     expect(p.sugestao).toBeTruthy();
   });
@@ -135,7 +135,7 @@ describe('memória deste navegador contra o que os motoristas arrumaram', () => 
   it('a lembrada que a nuvem verifica é contada para sair do "já tinha corrigido"', () => {
     const a = parada('a|1', {precisao: 'lembrado'}), b = parada('b|1', {precisao: 'lembrado'});
     const r = aplicar([a, b], [pos('a|1', 'confirmado', {minha: true}), pos('b|1', 'sugestao', {minha: true})]);
-    expect(r).toEqual({confirmadas: 1, sugestoes: 0, minhas: 1, lembradasVerificadas: 1});
+    expect(r).toEqual({confirmadas: 1, sugestoes: 0, minhas: 1, lembradasVerificadas: 1, estimadas: 0});
   });
 
   it('o pino arrastado agora neste aparelho continua ganhando de tudo', () => {
@@ -149,6 +149,40 @@ describe('memória deste navegador contra o que os motoristas arrumaram', () => 
     aplicar([p], [pos('a|1', 'sugestao')]);
     expect(p.precisao).toBe('lembrado');
     expect(p.sugestao).toBeTruthy();
+  });
+});
+
+// Dono, 08/12, revisando a rota do João em Mosqueiro: a porta que ele marca pelo mapa é estimativa, não verificação
+// ("essas assim que estamos 'na sorte' melhor ser diferente mesmo"). Migração 040.
+describe('a porta estimada por quem administra', () => {
+  it('leva o pino para ela, como estimada e não verificada, e guarda a de antes em Conferir', () => {
+    const p = parada('a|1');
+    expect(aplicar([p], [pos('a|1', 'estimado', {fonte: 'estimada', motoristas: 1})]))
+      .toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 1});
+    expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa'});
+    expect(p.candidatos[0]).toMatchObject({lat: -10.90, precisao: 'planilha', fonte: 'original'});
+  });
+  it('passa por cima da porta do censo e tira a sugestão antiga', () => {
+    const p = parada('a|1', {precisao: 'censo', fonte: 'IBGE', sugestao: {lat: -10.95, lng: -37.0, distancia: 5000}});
+    aplicar([p], [pos('a|1', 'estimado', {fonte: 'estimada'})]);
+    expect(p).toMatchObject({precisao: 'estimado', lat: -11.04});
+    expect(p.sugestao).toBeUndefined();
+  });
+  it('já aplicada não conta de novo', () => {
+    const p = parada('a|1');
+    aplicar([p], [pos('a|1', 'estimado')]);
+    expect(aplicar([p], [pos('a|1', 'estimado')]).estimadas).toBe(0);
+    expect(p.candidatos.filter(c => c.fonte === 'original')).toHaveLength(1);
+  });
+  it('não mexe no pino que o motorista arrumou na mão neste aparelho nem na entrega feita', () => {
+    const a = parada('a|1', {precisao: 'manual'}), b = parada('b|1', {entregue: true});
+    expect(aplicar([a, b], [pos('a|1', 'estimado'), pos('b|1', 'estimado')]).estimadas).toBe(0);
+    expect(a).toMatchObject({lat: -10.90, precisao: 'manual'});
+    expect(b).toMatchObject({lat: -10.90, precisao: 'planilha'});
+  });
+  it('com a rota montada, longe do pino, espera o Atualizar como a verificada', () => {
+    const ps = [parada('a|1')];
+    expect(separarAsQueMovem(ps, [pos('a|1', 'estimado')], p => (p as any).chave)).toMatchObject({entregas: 1, ficam: []});
   });
 });
 
