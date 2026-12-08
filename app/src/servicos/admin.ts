@@ -45,6 +45,7 @@ export interface PacoteAdmin {
   lat: number | null;
   lng: number | null;
   entregue_em: string | null;
+  parada?: number | null;
 }
 
 export interface Marcacao {
@@ -287,7 +288,7 @@ export async function apagarRota(id: string): Promise<number> {
 
 export async function pacotesDaRota(id: string): Promise<PacoteAdmin[]> {
   return paginado<PacoteAdmin>((de, ate) => cliente().from('pacotes')
-    .select('spx_tn, sequencia, endereco, bairro, lat, lng, entregue_em').eq('rota_id', id)
+    .select('spx_tn, sequencia, parada, endereco, bairro, lat, lng, entregue_em').eq('rota_id', id)
     .order('sequencia', {nullsFirst: false}).order('id').range(de, ate));
 }
 
@@ -611,9 +612,12 @@ export async function pacotesDaMarca(motorista: string, chave: string): Promise<
   return ps.filter(x => x.rota_id === rota).map(p => ({endereco: p.endereco, bairro: p.bairro, cep: p.cep}));
 }
 
-export async function confirmarPosicao(chave: string, lat: number, lng: number) {
-  const {error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng});
+// devolve o id da marca, para o Desfazer da revisão apagá-la com volta
+export async function confirmarPosicao(chave: string, lat: number, lng: number): Promise<number | null> {
+  const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng}).select('id');
   falhou(error);
+  const id = (data as {id?: number}[] | null)?.[0]?.id;
+  return typeof id === 'number' ? id : null;
 }
 
 // Apagar com volta (039, dono, 07/12): as linhas vão para a lixeira do banco, inteiras, e voltam com o mesmo id. O

@@ -1,4 +1,4 @@
-import {test, expect, abrir, clicarMapa, menu, type NuvemFalsa} from './apoio';
+import {test, expect, abrir, aviso, clicarMapa, menu, type NuvemFalsa} from './apoio';
 
 // Print do dono de 08/11: o cartão "Esperando você" dizia 1, a linha embaixo dizia "Nada esperando
 // você", o cartão não levava a lugar nenhum, e a rota para conferir só tinha "Apagar rota".
@@ -389,6 +389,85 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       const gravados = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo);
       await expect.poll(gravados).toHaveLength(1);
       expect(gravados()[0], 'na porta da entrada, não na do número').toMatchObject({chave_lugar: '49000100|1|casa azul', lat: -10.96, lng: -37.06});
+    });
+
+    // Dono, 08/12, na rota do João em Mosqueiro: "n mostra junta com a rota que o motorista está fazendo, ai n da pra
+    // saber se é uma boa mudança". A rota de 5: a 2 é a primeira vez; a 1 e a 4 já entregues, a 3 e a 5 faltam.
+    function rotaDeCinco(nuvem: NuvemFalsa) {
+      nuvem.tabelas = {
+        perfis: [LUAN],
+        rotas: [rota('r-luan', LUAN, planilha('Luan Inventado'), ABERTA_LUAN)],
+        pacotes: [1, 2, 3, 4, 5].map(i => pacote('r-luan', i, {cep: '49000-100', parada: i, precisao: 'planilha', ...(i === 1 || i === 4 ? {entregue_em: antes(20)} : {})})),
+      };
+      // a 3 e a 5 com porta no pino: fora da revisão
+      nuvem.rpc = {posicoes: (c: {chaves: string[]}) => [3, 5].filter(i => c.chaves.includes('49000100|' + i)).map(i => {
+        const {lat, lng} = pacote('r-luan', i);
+        return {chave_lugar: '49000100|' + i, lat, lng, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'correcao'};
+      })};
+    }
+
+    test('o Ver no mapa da revisão mostra o endereço no meio da rota: as entregues com o visto e as que faltam com o número', async ({page, nuvem}) => {
+      rotaDeCinco(nuvem);
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-revisar="r-luan"]').click();
+      const item = page.locator('[data-revisao="r-luan"] [data-revisar-item="49000100|2"]');
+      await page.locator('[data-revisao-motivo="sem-porta"] > summary').click();
+      await item.getByRole('button', {name: 'Ver no mapa'}).click();
+      await expect(page.locator('.mapwrap .pino', {hasText: /^R$/}), 'o endereço da revisão').toHaveCount(1);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^✓$/}), 'a 1 e a 4, entregues').toHaveCount(2);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^[35]$/}), 'a 3 e a 5, que faltam').toHaveCount(2);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^2$/}), 'a própria 2 só como o R').toHaveCount(0);
+    });
+
+    // A rota do João tinha 63 pacotes: acima de 40 o mapa desenha bolinhas, e o endereço da revisão sumia entre elas.
+    test('numa rota de mais de 40, as outras viram pontos e o endereço da revisão continua pino', async ({page, nuvem}) => {
+      rotaDeCinco(nuvem);
+      nuvem.tabelas.pacotes!.push(...Array.from({length: 45}, (_, i) => pacote('r-luan', i + 6, {parada: i + 6, entregue_em: antes(20)})));
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-revisar="r-luan"]').click();
+      await page.locator('[data-revisao-motivo="sem-porta"] > summary').click();
+      await page.locator('[data-revisar-item="49000100|2"]').getByRole('button', {name: 'Ver no mapa'}).click();
+      const pontos = () => page.evaluate(() => (window as any).rotaTeste.pontosDesenhados() as {rotulo: string}[]);
+      await expect.poll(async () => (await pontos()).length).toBe(49);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^R$/})).toHaveCount(1);
+    });
+
+    test('a primeira vez fica fechada, com o marcar como segundo botão', async ({page, nuvem}) => {
+      rotaDeCinco(nuvem);
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-revisar="r-luan"]').click();
+      const grupo = page.locator('[data-revisao="r-luan"] [data-revisao-motivo="sem-porta"]');
+      await expect(grupo.locator('> summary')).toHaveText('Primeira vez: o pino é o da planilha (1)');
+      await expect(grupo.locator('[data-revisar-item]')).toBeHidden();
+      await grupo.locator('> summary').click();
+      await expect(grupo.locator('[data-primeira-vez]')).toContainText('daqui, a marca é um palpite');
+      await expect(grupo.locator('[data-revisar-marcar]')).toBeVisible();
+      await expect(grupo.locator('[data-revisar-marcar]')).not.toHaveClass(/\bpri\b/);
+    });
+
+    test('marcar pela revisão dá o Desfazer, que tira a marca recém-gravada pela lixeira', async ({page, nuvem}) => {
+      rotaDeCinco(nuvem);
+      nuvem.rpc.apagar_com_volta = 9;
+      // o insert devolve a linha gravada, como o servidor faz com o select
+      await page.route('**/rest/v1/correcoes*', r => r.request().method() === 'POST'
+        ? r.fulfill({status: 201, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify([{id: 501}])})
+        : r.fallback());
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await page.locator('[data-revisar="r-luan"]').click();
+      await page.locator('[data-revisao-motivo="sem-porta"] > summary').click();
+      page.on('dialog', d => d.accept());
+      await page.locator('[data-revisar-item="49000100|2"] [data-revisar-marcar]').click();
+      await clicarMapa(page, -10.96, -37.06);
+      await expect(aviso(page)).toContainText('Porta gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.');
+      await expect(page.locator('[data-marcada="49000100|2"]'), 'fica na lista das marcadas agora').toHaveCount(1);
+      await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+      await expect(aviso(page)).toContainText('Desfeito: a porta voltou a ser a de antes.');
+      expect(nuvem.pedidos.filter(p => p.caminho === 'rpc/apagar_com_volta').map(p => p.corpo)).toEqual([{tabela_: 'correcoes', ids: [501]}]);
+      await expect(page.locator('[data-marcada="49000100|2"]'), 'saiu das marcadas').toHaveCount(0);
     });
 
     // Dono, 07/12: "as 3 opções". A planilha escolhida no Admin, antes de qualquer motorista abrir: cada endereço contra

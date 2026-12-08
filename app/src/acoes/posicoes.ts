@@ -360,7 +360,9 @@ async function gravarLugar(lat: number, lng: number) {
     return;
   }
   try {
-    await alvo.gravar(+lat.toFixed(6), +lng.toFixed(6));
+    // quem grava pode dar o aviso dele (o Desfazer do Admin); sem ele, o de sempre
+    const aviso = await alvo.gravar(+lat.toFixed(6), +lng.toFixed(6));
+    if (aviso) { aviso(); return; }
     status(alvo.feito || 'Porta gravada: vale para todos os motoristas. Os celulares recebem ao abrir o app ou voltar para ele.', 6000);
   } catch (err) {
     status('Não gravou: ' + (err as Error).message, 6000);
