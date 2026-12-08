@@ -154,6 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O placar da revisão (07/12, dono: "faz completo, e atualizando todo dia com as rotas feitas"): na branch `placar-da-revisao`
+
+- Seção "Placar da revisão" no Admin, contada a cada abertura: cada endereço entregue nos 14 dias, com o ponto da
+  Shopee guardado, compara a passagem da entrega com o pino da rota e com o ponto da Shopee (acerto até 100 m). Diz
+  quantos avisos de 500 m eram a Shopee errando e quantos a porta, e quanto a Shopee erra na primeira vez.
+- O último dia antes de hoje lista as entregas a mais de 100 m do pino, com mapa (R, S e E de onde entregou), histórico
+  e "Marcar como admin". O título da seção já diz quantas são, fechada.
+- Só conta planilhas abertas depois da publicação de `revisao-da-rota` (a `linha` com o ponto da Shopee). Até lá mostra
+  "Nada para contar ainda".
+- Medido antes, só lendo: o `lat`/`lng` do pacote entregue quase nunca é a passagem da entrega (7 de 201 das de
+  primeira vez a até 2 m), então é o pino de antes. Uma rota refeita depois de entregar pode regravá-lo; não medido.
+- Celular de teste, só lendo, com o ponto da Shopee tirado das 14 planilhas reais de 23/11 a 07/12: 293 endereços; os
+  8 avisos de 500 m eram todos a Shopee errando; na primeira vez a Shopee errou por mais de 100 m em 7 de 54 (13%);
+  6 entregues a mais de 100 m da porta. Pronto em ~2,2 s; uma tarefa longa a mais (~130 ms) que sem o placar.
+- A medir com os dias: se o aviso de 500 m continuar sempre do lado da porta, ele vira ruído na revisão e pode sair.
+
 ## A revisão da rota do dia no Admin (07/12, dono: "só com a nuvem"): na branch `revisao-da-rota`
 
 - "Revisar a rota" em cada linha de "Rotas de hoje" com entregas faltando: sem chave, número com outro cliente
