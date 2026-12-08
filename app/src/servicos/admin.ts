@@ -8,6 +8,7 @@ import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type Pacot
 import type {RelatoDaNuvem} from '../logica/relatos';
 import {chavesDasEntradas, type DadosDoHistorico} from '../logica/historicoDoLugar';
 import {chavesParaRevisar, revisarRota, type EntregaAntiga, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
+import {placarDaRevisao, type EntregaDoPlacar, type PacoteDoPlacar} from '../logica/placarDaRevisao';
 import {tabela} from './ibge';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
@@ -540,6 +541,37 @@ async function revisarPacotes(pacotes: PacoteParaRevisar[], rotaId: string | nul
   // sem o censo, só não avisa do pino longe do CEP
   const censo = await tabela(cidade).catch(() => null);
   return revisarRota(pacotes, portas, antigas, cidade, censo);
+}
+
+// O placar dos dias que passaram: os pacotes entregues que guardaram o ponto da Shopee e a passagem de cada entrega,
+// que é do motorista da rota no dia dela (uma por endereço por dia, observacoes_por_dia).
+export interface Placar extends ReturnType<typeof placarDaRevisao> {
+  rotas: Map<string, RotaBase>;
+}
+export async function placarDoPeriodo(dias = 14): Promise<Placar> {
+  const s = cliente();
+  const rotas = await listarRotasDoPeriodo(dias);
+  const pacotes: PacoteDoPlacar[] = [];
+  await Promise.all(pedacos(rotas.map(r => r.id), 50).map(async parte => {
+    pacotes.push(...await paginado<PacoteDoPlacar>((de, ate) => s.from('pacotes').select('rota_id, chave_lugar, endereco, lat, lng, precisao, entregue_em, linha')
+      .in('rota_id', parte).not('entregue_em', 'is', null).not('linha', 'is', null).order('id').range(de, ate)));
+  }));
+  const porId = new Map(rotas.map(r => [r.id, r]));
+  // uma consulta por motorista e dia, e cada passagem vale para as rotas dele naquele dia
+  const dias_ = new Map<string, RotaBase[]>();
+  for (const id of new Set(pacotes.map(p => p.rota_id))) {
+    const r = porId.get(id);
+    if (!r?.motorista_id) continue;
+    const k = r.motorista_id + '|' + r.dia;
+    dias_.set(k, [...dias_.get(k) || [], r]);
+  }
+  const entregas: EntregaDoPlacar[] = [];
+  await Promise.all([...dias_.values()].map(async rs => {
+    const passagens = await paginado<{chave_lugar: string; lat: number; lng: number}>((de, ate) => s.from('observacoes').select('chave_lugar, lat, lng')
+      .eq('motorista_id', rs[0].motorista_id!).eq('dia', rs[0].dia).order('id').range(de, ate));
+    for (const r of rs) entregas.push(...passagens.map(o => ({...o, rota_id: r.id})));
+  }));
+  return {...placarDaRevisao(pacotes, entregas), rotas: porId};
 }
 
 export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {

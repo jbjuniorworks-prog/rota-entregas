@@ -5,7 +5,8 @@ import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
 import {montarHistorico, type EntradaDoLugar, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
-import {MOTIVOS_DA_REVISAO, pacotesDaPlanilha, type MotivoDaRevisao, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
+import {ACERTOU_ATE, RESULTADOS, type LinhaDoPlacar, type Resultado} from '../logica/placarDaRevisao';
+import {LONGE_DA_SHOPEE, MOTIVOS_DA_REVISAO, pacotesDaPlanilha, type MotivoDaRevisao, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
 import {lerPlanilhas} from '../servicos/arquivos';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
 import type {RelatoDaNuvem} from '../logica/relatos';
@@ -189,6 +190,7 @@ export function TelaAdmin() {
         {/* depois do que espera decisão: a busca é de quando ele já sabe o que quer arrumar */}
         <ProcurarLugar />
         <RevisarPlanilha />
+        <PlacarDaRevisao />
       </div>
     </div>
     <RelatosDosMotoristas />
@@ -810,6 +812,72 @@ function RevisarPlanilha() {
     <label className="btn">Escolher a planilha<input type="file" data-revisar-planilha accept=".xlsx,.xls,.csv,.txt" onChange={escolher} hidden /></label>
     {itens && <div className="achado" data-planilha-revisada>{nome} · {itens.length} pacote(s)</div>}
     {itens && <ListaDaRevisao id="planilha" r={r} recarregar={() => setVez(v => v + 1)} />}
+  </details>;
+}
+
+// O placar da revisão (dono, 07/12: "atualizando todo dia com as rotas feitas"): a cada abertura do Admin, as entregas
+// dos 14 dias dizem se o aviso de 500 m acerta e quanto a Shopee erra na primeira vez. E o último dia antes de hoje
+// mostra o que saiu errado nele, para arrumar antes da próxima rota.
+const ERROS_DO_PLACAR: Resultado[] = ['aviso-porta-errada', 'porta-errada-sem-aviso', 'primeira-shopee-errada', 'aviso-nenhum'];
+function PlacarDaRevisao() {
+  const [p, setP] = useState<Adm.Placar | {erro: string} | null>(null);
+  const [vez, setVez] = useState(0);
+  const [aberto, setAberto] = useState<Resultado | null>(null);
+  const [historico, setHistorico] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setP(null);
+    Adm.placarDoPeriodo().then(x => { if (vivo) setP(x); }, err => { if (vivo) setP({erro: navigator.onLine ? (err as Error).message : 'sem internet'}); });
+    return () => { vivo = false; };
+  }, [vez]);
+  const hoje = hojeEmMaceio();
+  const ok = p && !('erro' in p) ? p : null;
+  const diaDe = (l: LinhaDoPlacar) => ok?.rotas.get(l.rota_id)?.dia || '';
+  const ontem = ok ? ok.linhas.map(diaDe).filter(d => d && d < hoje).sort().pop() || null : null;
+  const deOntem = ok && ontem ? ok.linhas.filter(l => diaDe(l) === ontem && ERROS_DO_PLACAR.includes(l.resultado)) : [];
+  const c = ok?.contagem;
+  const avisados = c ? c['aviso-shopee-errou'] + c['aviso-porta-errada'] + c['aviso-nenhum'] : 0;
+  const primeira = c ? c['primeira-shopee-certa'] + c['primeira-shopee-errada'] : 0;
+  const pct = (n: number, de: number) => de ? ` (${Math.round(n / de * 100)}%)` : '';
+  const item = (l: LinhaDoPlacar) => {
+    const r = ok!.rotas.get(l.rota_id), k = l.rota_id + l.chave;
+    const verNoMapa = () => mostrarNoMapa([
+      ...(l.pino.lat !== l.shopee.lat || l.pino.lng !== l.shopee.lng ? [{...l.pino, rotulo: 'R', texto: `O pino da rota · ${l.endereco}`, cor: '#6b7280'}] : []),
+      {...l.shopee, rotulo: 'S', texto: `O ponto da Shopee · ${l.endereco}`, cor: '#ea580c'},
+      {...l.entrega, rotulo: 'E', texto: `Onde entregou · ${l.endereco}`, cor: '#16a34a'},
+    ]);
+    return <div className="item" key={k} data-placar-item={l.chave}>
+      <div className="orig">{l.endereco}</div>
+      <div className="achado">{r ? `${r.motorista}, ${diaExtenso(r.dia)}. ` : ''}Entregue a {fmtKm(l.doPino)} do pino da rota e a {fmtKm(l.daShopee)} do ponto da Shopee.</div>
+      <div className="linha">
+        <button className="btn peq" onClick={verNoMapa}>Ver no mapa</button>
+        {ERROS_DO_PLACAR.includes(l.resultado) && <button className="btn peq pri" data-placar-marcar onClick={() => {
+          verNoMapa();
+          A.marcarLugar({endereco: l.endereco, gravar: async (lat, lng) => { await Adm.confirmarPosicao(l.chave, lat, lng); }});
+        }}>Marcar como admin</button>}
+        <button className="btn peq" aria-expanded={historico === k} onClick={() => setHistorico(h => h === k ? null : k)}>{historico === k ? 'Fechar histórico' : 'Ver histórico'}</button>
+      </div>
+      {historico === k && <HistoricoDoLugar l={{chave: l.chave, endereco: l.endereco, bairro: '', porta: null} as Adm.LugarAchado} />}
+    </div>;
+  };
+  return <details data-secao="Placar da revisão">
+    <summary>Placar da revisão{deOntem.length ? ` · ${deOntem.length} de ${diaExtenso(ontem!)} para conferir` : ''}</summary>
+    {!p && <div className="info" data-placar-lendo>Contando as entregas…</div>}
+    {p && 'erro' in p && <div className="aviso">Não consegui contar: {p.erro} <button className="link" onClick={() => setVez(v => v + 1)}>Tentar de novo</button></div>}
+    {ok && !ok.linhas.length && <div className="info" data-placar>Nada para contar ainda: o placar começa com as planilhas abertas depois de 07/12, que guardam o ponto da Shopee, quando o motorista entrega.</div>}
+    {ok && ok.linhas.length > 0 && c && <div data-placar>
+      <div className="info">{ok.linhas.length} endereço(s) entregue(s) nos últimos 14 dias, cada um comparando onde entregou com o pino da rota e com o ponto da Shopee (vale a até {ACERTOU_ATE} m).</div>
+      {avisados > 0 && <div className="achado" data-placar-aviso>O aviso de porta longe da Shopee ({LONGE_DA_SHOPEE} m): em {avisados}, a porta estava certa em {c['aviso-shopee-errou']}{pct(c['aviso-shopee-errou'], avisados)} e a Shopee em {c['aviso-porta-errada']}{pct(c['aviso-porta-errada'], avisados)}.</div>}
+      {primeira > 0 && <div className="achado" data-placar-primeira>Primeira vez no endereço: a Shopee errou por mais de {ACERTOU_ATE} m em {c['primeira-shopee-errada']} de {primeira}{pct(c['primeira-shopee-errada'], primeira)}.</div>}
+      {(Object.keys(RESULTADOS) as Resultado[]).filter(r => c[r]).map(r => <div key={r} data-placar-resultado={r}>
+        <button className="link" aria-expanded={aberto === r} onClick={() => setAberto(a => a === r ? null : r)}>{RESULTADOS[r]}: {c[r]}</button>
+        {aberto === r && ok.linhas.filter(l => l.resultado === r).map(item)}
+      </div>)}
+      {ontem && <div data-placar-ontem={ontem}>
+        <div className="orig">{diaExtenso(ontem)}: {deOntem.length ? `${deOntem.length} entrega(s) longe do pino da rota, para conferir a porta` : 'nada longe do pino da rota'}</div>
+        {deOntem.map(item)}
+      </div>}
+    </div>}
   </details>;
 }
 

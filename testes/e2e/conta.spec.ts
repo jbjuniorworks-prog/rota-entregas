@@ -670,8 +670,10 @@ test.describe('administrador', () => {
     await menu(page, /^Admin/);
     await expect(page.locator('summary', {hasText: /^Rotas dos últimos 14 dias/})).toHaveText('Rotas dos últimos 14 dias (1001)', {timeout: 15_000});
     await expect(page.locator('[data-rota="r1000"]')).toContainText('1/2 entregues');
-    // contou no banco, sem cair em baixar os pacotes
-    expect(nuvem.pedidos.filter(p => p.caminho === 'pacotes' && decodeURIComponent(p.busca).includes('rota_id=in.'))).toHaveLength(0);
+    // contou no banco, sem cair em baixar os pacotes. O placar da revisão pede os entregues com o ponto da Shopee: esses
+    // são para comparar, não para contar
+    const busca = (p: {busca: string}) => decodeURIComponent(p.busca);
+    expect(nuvem.pedidos.filter(p => p.caminho === 'pacotes' && busca(p).includes('rota_id=in.') && !busca(p).includes('linha=not.is.null'))).toHaveLength(0);
     await page.locator('summary', {hasText: 'Uso dos botões do cartão'}).click();
     await page.getByRole('button', {name: 'Ver a medição'}).click();
     await expect(page.locator('.item', {hasText: 'Estou aqui'})).toContainText('Estou aqui · 1200 vez(es)');
