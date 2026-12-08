@@ -12,6 +12,7 @@ import {complementoDaParada} from './texto';
 interface Ponto { lat: number; lng: number }
 
 export interface MarcaDoBanco extends Ponto {
+  id?: number;
   chave_lugar: string;
   motorista_id: string;
   criado_em: string;
@@ -20,6 +21,7 @@ export interface MarcaDoBanco extends Ponto {
 }
 
 export interface PassagemDoBanco extends Ponto {
+  id?: number;
   motorista_id: string;
   criado_em: string;
   precisao_m?: number | null;
@@ -52,6 +54,8 @@ export interface DadosDoHistorico {
 }
 
 export interface LinhaDaMarca {
+  // a linha no banco, para apagar (039)
+  id: number | null;
   quem: string;
   quando: string;
   metros: number | null;
@@ -71,6 +75,7 @@ export interface LinhaDaEntrega {
 }
 
 export interface LinhaDaPassagem {
+  id: number | null;
   quem: string;
   quando: string;
   metros: number | null;
@@ -125,7 +130,7 @@ export function montarHistorico(d: DadosDoHistorico): Historico {
   const nome = (id: string | null | undefined) => (id && d.nomes[id]) || 'Conta apagada';
   const maisNovo = <T extends {quando: string}>(a: T, b: T) => b.quando.localeCompare(a.quando);
   const marcas = d.marcas.map(m => ({
-    quem: nome(m.motorista_id), quando: m.criado_em, metros: metros(d.porta, m), complemento: doComplemento(d.chave, m.chave_lugar),
+    id: m.id ?? null, quem: nome(m.motorista_id), quando: m.criado_em, metros: metros(d.porta, m), complemento: doComplemento(d.chave, m.chave_lugar),
     estado: m.disputa ? 'em disputa' : m.pendente ? 'esperando decisão' : '', ponto: {lat: m.lat, lng: m.lng},
   })).sort(maisNovo);
   // Um pacote por linha no banco: os da mesma rota e do mesmo complemento são uma entrega só.
@@ -143,7 +148,7 @@ export function montarHistorico(d: DadosDoHistorico): Historico {
   }
   const entregas = [...grupos.values()].sort(maisNovo).map(({quando: _, ...e}) => e);
   const passagens = d.passagens.map(o => ({
-    quem: nome(o.motorista_id), quando: o.criado_em, metros: metros(d.porta, o), precisao: o.precisao_m ?? null,
+    id: o.id ?? null, quem: nome(o.motorista_id), quando: o.criado_em, metros: metros(d.porta, o), precisao: o.precisao_m ?? null,
     estado: o.recusada ? 'recusada' : o.pendente ? 'esperando decisão' : '', ponto: {lat: o.lat, lng: o.lng},
   })).sort(maisNovo);
   const comentarios = d.comentarios.map(c => ({complemento: doComplemento(d.chave, c.chave_lugar), texto: c.texto, quando: c.quando})).sort(maisNovo);

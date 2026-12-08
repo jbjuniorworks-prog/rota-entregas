@@ -46,7 +46,7 @@ describe('o histórico de um endereço', () => {
 
   it('sem porta na nuvem, não inventa distância; conta apagada não some', () => {
     const h = montarHistorico(dados({porta: null, passagens: [{motorista_id: 'm9', criado_em: '2026-12-01T10:00:00Z', precisao_m: 12, recusada: true, ...LONGE}]}));
-    expect(h.passagens).toEqual([{quem: 'Conta apagada', quando: '2026-12-01T10:00:00Z', metros: null, precisao: 12, estado: 'recusada', ponto: LONGE}]);
+    expect(h.passagens).toEqual([{id: null, quem: 'Conta apagada', quando: '2026-12-01T10:00:00Z', metros: null, precisao: 12, estado: 'recusada', ponto: LONGE}]);
   });
 
   // A porta de um complemento pelo Admin (dono, 07/12). A chave da entrada tem de ser a que o celular monta.
