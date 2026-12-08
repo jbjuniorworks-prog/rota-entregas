@@ -154,6 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A revisão com a rota em volta (08/12, dono, na rota do João em Mosqueiro: "n mostra junta com a rota que o motorista está fazendo, ai n da pra saber se é uma boa mudança"): na branch `revisao-com-a-rota`
+
+- "Ver no mapa" da revisão mostra o endereço (R, S, P) no meio da rota do motorista: as entregues com o visto, as que
+  faltam com o número da parada, e o quadro abre no endereço e nas 3 vizinhas mais perto. Acima de 40 pontos as
+  outras viram bolinhas e o endereço continua pino. A posição de agora do motorista não aparece: a nuvem não a guarda.
+- "Primeira vez" fica fechada, com o "Marcar como admin" como segundo botão: nada diz que o ponto da Shopee está errado.
+- Marcar pela revisão ou pelo placar dá 15 s de Desfazer (pela lixeira da 039), e a marca fica em "Marcadas agora"
+  com "Apagar esta marca". O pino do motorista que já carregou a rota só muda quando ele toca em Atualizar.
+- Antes, à mão, na rota do João de 08/12 (35 sem porta verificada, 16 de primeira vez): 7 dos de primeira vez a
+  7–90 m de uma entrega ou porta verificada da mesma rua ou CEP; no Google, pelo celular de teste, o Tanga Voou a 10 m do pino e a
+  academia a 36 m. A mercearia e a chácara do complemento têm homônimas no Google a 8 km e 2,8 km, em outro número; os
+  pinos seguem a numeração das vizinhas entregues e ficaram. Nenhuma porta gravada.
+- **Falta (pedido do dono, 08/12: "essas assim que estamos na sorte melhor ser diferente"):** a marca de longe do Admin
+  chegar ao motorista como estimada, não como verificada. Muda a `posicoes_com` (a marca de admin passa na frente de
+  tudo e conta como verificada) e a tela do motorista: migração e visual antes.
+
 ## Apagar com volta, e o endereço no Google Maps (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `marcas-com-volta`; 039 rodada pelo dono em 07/12 (conferido: a lixeira responde e as duas funções recusam quem não é admin)
 
 - `039_apagar_com_volta.sql`: a `lixeira` (só o admin vê) e duas funções só de admin. Apagar guarda a linha inteira;
