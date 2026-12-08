@@ -1,5 +1,5 @@
 ﻿import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
-import {haversine} from '../logica/geo';
+import {cidadeDoCep, haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
 import {fmtKm} from '../logica/otimizacao';
@@ -486,8 +486,9 @@ function ProcurarLugar() {
   </details>;
 }
 
-const linkDeBusca = (endereco: string, bairro: string) =>
-  'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([endereco, bairro, loja.e.cidade].filter(Boolean).join(', '));
+// a cidade pelo CEP da chave: no Admin, quase sempre sem rota aberta, a do app fica vazia
+const linkDeBusca = (chave: string, endereco: string, bairro: string) => 'https://www.google.com/maps/search/?api=1&query='
+  + encodeURIComponent([endereco, bairro, cidadeDoCep(chave.split('|')[0]) || loja.e.cidade].filter(Boolean).join(', '));
 
 // O aviso do que foi apagado, com o Desfazer que devolve da lixeira. Sem a 039, apagou como antes: sem volta.
 function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
@@ -603,7 +604,7 @@ A linha vai para a lixeira do banco: dá para desfazer logo depois, ou mais tard
       {!nada && <button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button>}
       {/* o que eu fazia no Google antes de gravar uma porta: achar o cliente pelo endereço. De lá, tocar e segurar no
           lugar, copiar, e voltar em "Marcar como admin" > "Colar link do mapa" */}
-      <a className="btn peq" data-google-maps href={linkDeBusca(l.endereco, l.bairro)} target="_blank" rel="noopener noreferrer">Procurar no Google Maps</a>
+      <a className="btn peq" data-google-maps href={linkDeBusca(l.chave, l.endereco, l.bairro)} target="_blank" rel="noopener noreferrer">Procurar no Google Maps</a>
     </div>
   </div>;
 }

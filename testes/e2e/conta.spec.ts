@@ -1070,12 +1070,12 @@ test.describe('administrador', () => {
       expect(nuvem.tabelas.observacoes.map((o: any) => o.id)).toEqual([77]);
     });
 
-    test('o histórico procura o endereço no Google Maps, com o bairro e a cidade', async ({page, nuvem}) => {
+    test('o histórico procura o endereço no Google Maps, com o bairro e a cidade do CEP, mesmo sem rota aberta', async ({page, nuvem}) => {
       const h = await historicoDasFlores(page, nuvem);
       const link = h.getByRole('link', {name: 'Procurar no Google Maps'});
       const href = await link.getAttribute('href');
       expect(href!.startsWith('https://www.google.com/maps/search/?api=1&query=')).toBe(true);
-      expect(decodeURIComponent(href!.split('query=')[1])).toMatch(/^Rua das Flores, 900, Bairro Norte, \S/);
+      expect(decodeURIComponent(href!.split('query=')[1])).toBe('Rua das Flores, 900, Bairro Norte, Aracaju');
       await expect(link).toHaveAttribute('target', '_blank');
     });
 
@@ -1088,6 +1088,7 @@ test.describe('administrador', () => {
           {id: 2, chave_lugar: '49000100|20', lat: -10.93, lng: -37.07, criado_em: agora, motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}},
         ],
       };
+      nuvem.rpc = {posicoes: [{chave_lugar: '49000100|20', lat: -10.9201, lng: -37.0601, situacao: 'sugestao', motoristas: 1, minha: false}]};
       await page.route('**/rest/v1/rpc/apagar_com_volta', r => r.fulfill({status: 404, contentType: 'application/json', headers: {'access-control-allow-origin': '*'},
         body: JSON.stringify({code: 'PGRST202', message: 'Could not find the function public.apagar_com_volta(ids, tabela_) in the schema cache'})}));
       await abrir(page);
