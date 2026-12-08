@@ -154,6 +154,24 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A porta estimada (08/12, dono: "essas assim que estamos 'na sorte' melhor ser diferente mesmo"): na branch `porta-estimada`; falta o dono rodar a 040
+
+- `040_porta_estimada.sql`: `correcoes.estimada`. Só o admin a grava (o gatilho zera a de motorista). Na `posicoes_com`,
+  a marca estimada não passa na frente de tudo nem conta como verificada: sai como `situacao = 'estimado'`. Uma entrega
+  no ponto a verifica, como já acontecia. A marca de um motorista feita depois dela e fora do raio a derruba: a nuvem para
+  de mandar a estimada e passa a mandar a dele, que vale como qualquer marca de motorista. A estimada não abre disputa (a disputa é só contra a verificada).
+- O Admin grava como estimada toda marca feita tocando no mapa: revisão, placar, Procurar um endereço, complemento.
+  Definir, Separar e Confirmar a marca de um motorista continuam verificando. Sem a 040 rodada, grava como antes, e o
+  aviso diz que foi como verificada.
+- No celular: o pino vai para a estimada, em laranja (como a porta do censo), com "Pino estimado por quem administra,
+  pelo mapa: ninguém entregou aqui ainda. Confira na porta." A posição de antes fica em Conferir, e o aviso da planilha
+  conta quantas vieram estimadas. Com a rota montada, espera o Atualizar, como a verificada.
+- A 040 testada num Postgres local (imagem do Supabase) com o `banco-inteiro.sql`, rodada duas vezes: cada regra
+  quebra quando a linha que a garante sai.
+- **Fica de fora:** o `gravarPorta` de Conferir uma entrega antiga (`acoes/antiga.ts`) vai pela fila offline sem a
+  coluna. Mandar `estimada` por ali, sem a 040 rodada, faria o banco recusar e a fila descartar a marca
+  (`logica/fila.ts`, erro que não é de rede); voltar a ele depois da 040.
+
 ## A revisão com a rota em volta (08/12, dono, na rota do João em Mosqueiro: "n mostra junta com a rota que o motorista está fazendo, ai n da pra saber se é uma boa mudança"): na branch `revisao-com-a-rota`
 
 - "Ver no mapa" da revisão mostra o endereço (R, S, P) no meio da rota do motorista: as entregues com o visto, as que
@@ -166,9 +184,7 @@ Fora da lista:
   7–90 m de uma entrega ou porta verificada da mesma rua ou CEP; no Google, pelo celular de teste, o Tanga Voou a 10 m do pino e a
   academia a 36 m. A mercearia e a chácara do complemento têm homônimas no Google a 8 km e 2,8 km, em outro número; os
   pinos seguem a numeração das vizinhas entregues e ficaram. Nenhuma porta gravada.
-- **Falta (pedido do dono, 08/12: "essas assim que estamos na sorte melhor ser diferente"):** a marca de longe do Admin
-  chegar ao motorista como estimada, não como verificada. Muda a `posicoes_com` (a marca de admin passa na frente de
-  tudo e conta como verificada) e a tela do motorista: migração e visual antes.
+- A marca de longe do Admin chega ao motorista como estimada: ver "A porta estimada", acima.
 
 ## Apagar com volta, e o endereço no Google Maps (07/12, dono: "quero poder fazer tudo que você pode fazer por lá"): na branch `marcas-com-volta`; 039 rodada pelo dono em 07/12 (conferido: a lixeira responde e as duas funções recusam quem não é admin)
 
