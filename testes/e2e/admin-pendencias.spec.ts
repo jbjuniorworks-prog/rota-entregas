@@ -417,6 +417,45 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       await expect(page.locator('.mapwrap .pino', {hasText: /^P$/})).toHaveCount(1);
     });
 
+    // Dono, 07/12: "atualizando todo dia com as rotas feitas". A rota de ontem, com três endereços: o 1 avisado (porta a
+    // 1 km da Shopee) e entregue na porta, o 2 sem aviso e entregue a 1 km do pino, o 3 na primeira vez, no ponto da Shopee.
+    test('o placar conta as entregas de ontem contra o pino e o ponto da Shopee, e lista a porta que errou', async ({page, nuvem}) => {
+      const ontem = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+      const anteontem = new Date(Date.now() - 2 * 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+      const PINO = {lat: -10.95, lng: -37.07}, LONGE = {lat: -10.959, lng: -37.07};
+      const doDia = (i: number, extra: Record<string, unknown>) => pacote('r-ontem', i, {...PINO, precisao: 'confirmado', entregue_em: antes(1500), linha: PINO, ...extra});
+      nuvem.tabelas = {
+        perfis: [LUAN],
+        rotas: [{...rota('r-ontem', LUAN, planilha('Luan Inventado'), antes(1600)), dia: ontem}],
+        pacotes: [doDia(1, {linha: LONGE}), doDia(2, {}), doDia(3, {...LONGE, linha: LONGE, precisao: 'planilha'}), doDia(4, {linha: null})],
+        // a do 2 de anteontem, no pino, é de outra rota: não conta
+        observacoes: [{motorista_id: 'm1', dia: anteontem, chave_lugar: '49000100|2', ...PINO}, {motorista_id: 'm1', dia: ontem, chave_lugar: '49000100|1', ...PINO}, {motorista_id: 'm1', dia: ontem, chave_lugar: '49000100|2', ...LONGE},
+          {motorista_id: 'm1', dia: ontem, chave_lugar: '49000100|3', ...LONGE}, {motorista_id: 'm1', dia: ontem, chave_lugar: '49000100|4', ...LONGE}],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Placar da revisão"]');
+      await expect(secao.locator('summary'), 'o que conferir aparece fechado').toContainText(/· 1 de .+ para conferir$/);
+      await secao.locator('summary').click();
+      await expect(secao.locator('[data-placar]')).toContainText('3 endereço(s) entregue(s)');
+      await expect(secao.locator('[data-placar-aviso]')).toContainText('em 1, a porta estava certa em 1 (100%) e a Shopee em 0 (0%)');
+      await expect(secao.locator('[data-placar-primeira]')).toContainText('em 0 de 1 (0%)');
+      const errada = secao.locator(`[data-placar-ontem="${ontem}"] [data-placar-item]`);
+      await expect(errada, 'só a 2: a 1 e a 3 deram certo, a 4 não tem ponto da Shopee').toHaveCount(1);
+      await expect(errada).toContainText('Rua Inventada, 2');
+      await expect(errada).toContainText('Entregue a 1,0 km do pino da rota');
+      await errada.getByRole('button', {name: 'Ver no mapa'}).click();
+      await expect(page.locator('.mapwrap .pino', {hasText: /^E$/}), 'onde entregou').toHaveCount(1);
+      await expect(page.locator('.mapwrap .pino', {hasText: /^S$/})).toHaveCount(1);
+
+      page.on('dialog', d => d.accept());
+      await errada.getByRole('button', {name: 'Marcar como admin'}).click();
+      await clicarMapa(page, -10.958, -37.07);
+      const gravados = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo);
+      await expect.poll(gravados).toHaveLength(1);
+      expect(gravados()[0]).toMatchObject({chave_lugar: '49000100|2', lat: -10.958, lng: -37.07});
+    });
+
     test('seção vazia e o histórico começam fechados, e o que pede ação vem antes', async ({page, nuvem}) => {
       doPrint(nuvem);
       nuvem.tabelas.correcoes = [{id: 1, chave_lugar: '49000300|30', lat: -10.93, lng: -37.07, criado_em: antes(60), motorista_id: 'm2', perfis: {nome: 'Pedro', papel: 'motorista'}}];
