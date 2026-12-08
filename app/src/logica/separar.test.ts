@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import XLSX from 'xlsx';
 import {estadoVazio} from './guarda';
 import {adicionarDaPlanilha, juntarDeNovo, juntarEntregas, juntarSeparadas, separarEntregas, separarParada} from './importar';
-import {itensDaPlanilha} from './planilha';
+import {itensDaPlanilha, textoDaLinha, type ItemPlanilha} from './planilha';
 import {chaveDaParada, chaveLugar} from './texto';
 import type {Estado} from './tipos';
 
@@ -217,5 +217,30 @@ describe('juntar as separadas do mesmo número', () => {
     for (const q of todas.slice(1)) q.entregue = true;
     expect(juntarSeparadas(e, todas[0]).juntadas).toEqual([]);
     expect(todas[0].separada).toBe(true);
+  });
+});
+
+// 08/12, a rota do dono: dois clientes do mesmo número, com o bairro escrito de dois jeitos ("Areia Branca" e
+// "Areia Branca -zona expanção."), chegaram numa parada só. Separada, cada uma montava a chave do complemento com
+// o bairro da parada juntada, que é o da primeira linha: o bairro da outra não saía do complemento, e a porta
+// marcada ia para uma chave que a mesma entrega, chegando sozinha, nunca procura. Com nomes de teste.
+describe('a separada guarda o bairro da linha dela', () => {
+  const linha = (endereco: string, bairro: string, tn: string): ItemPlanilha => ({
+    texto: textoDaLinha(endereco, bairro, '49099002'), lat: -10.95, lng: -37.05, aproximada: false, ml: tn.slice(-1), cidade: 'Cidade Teste',
+    bairro, endereco, cep: '49099002', tn, at: 'ATTESTE0009', parada: '2', arquivo: 'bairros.xlsx'});
+  const LOTE = linha('Rua Teste Bairros, 14 c, Lot:Bela Teste(Bairro Areia Teste)', 'Bairro Areia Teste -zona teste.', 'BRTESTE0091');
+  const CHACARA = linha('Rua Teste Bairros, 14, Chacara Teste', 'Bairro Areia Teste', 'BRTESTE0092');
+
+  it('a chave da separada é a mesma da entrega chegando sozinha', () => {
+    const sozinha = estadoVazio();
+    adicionarDaPlanilha(sozinha, [CHACARA], () => false);
+    const esperada = chaveDaParada({...sozinha.paradas[0], separada: true}, sozinha.cidade);
+    expect(esperada).toBe('49099002|14|chacara teste');
+
+    const e = estadoVazio();
+    adicionarDaPlanilha(e, [LOTE, CHACARA], () => false);
+    expect(e.paradas.map(p => p.itens?.length), 'as duas numa parada').toEqual([2]);
+    const [, chacara] = [e.paradas[0], ...separarParada(e, e.paradas[0])];
+    expect(chaveDaParada(chacara, e.cidade)).toBe(esperada);
   });
 });

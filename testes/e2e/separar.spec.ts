@@ -307,3 +307,24 @@ test.describe('separar as entregas de um mesmo número', () => {
     for (const p of doNumero.slice(0, 2)) expect(p.lat).toBeCloseTo(-10.96, 4);
   });
 });
+
+// 08/12, a rota do dono: o mesmo número com o bairro escrito de dois jeitos chega numa parada só. A porta que alguém
+// marcou para o complemento de uma delas tem de separar a parada quando a planilha chega, mesmo ela não sendo a
+// primeira linha: a chave de cada pacote leva o bairro dele, não o da parada juntada. Com nomes de teste.
+test.describe('o complemento com porta separa, com o bairro de cada linha', () => {
+  test.use({viewport: {width: 412, height: 915}});
+  const CHACARA = {latitude: -10.9555, longitude: -37.0555};
+
+  test('a parada chega separada e a da chácara vai para a porta dela', async ({page, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    nuvem.rpc.posicoes = (corpo: {chaves: string[]}) => corpo.chaves.filter(k => k === '49099002|14|chacara teste').map(chave_lugar =>
+      ({chave_lugar, lat: CHACARA.latitude, lng: CHACARA.longitude, situacao: 'confirmado', motoristas: 1, entregas: 1, fonte: 'admin', minha: false}));
+    await abrir(page);
+    await carregar(page, 'testes/planilhas/rota-bairros.xlsx');
+    await expect(aviso(page)).toContainText('1 endereço(s) com as entregas separadas pelo complemento');
+    const doNumero = (await paradas(page)).filter(p => p.texto.includes('Teste Bairros, 14'));
+    expect(doNumero.map(p => p.pacotes)).toEqual([['BRTESTE0091'], ['BRTESTE0092']]);
+    expect(doNumero[1]).toMatchObject({lat: CHACARA.latitude, lng: CHACARA.longitude, precisao: 'confirmado'});
+    expect(doNumero[0].lat).toBeCloseTo(-10.95, 4);
+  });
+});

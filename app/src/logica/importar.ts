@@ -49,7 +49,7 @@ export function adicionarDaPlanilha(
   const desta = new Map<string, Parada>();
   // A linha que abriu cada parada: a primeira só vira item quando a segunda chega.
   const primeira = new Map<Parada, ItemPlanilha>();
-  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada)});
+  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada)});
   const r: ResumoPlanilha = {novas: 0, juntas: 0, repetidas: 0, semPosicao: 0, longe: 0, lembradas: 0, noBairro: 0, aproximadas: 0, numeros: 0, confirmadas: 0, sugestoes: 0, genericas: 0};
   const rotaDe = (it: ItemPlanilha) => it.at || `${it.arquivo}:${agora}`;
   for (const it of itens) {
@@ -108,7 +108,7 @@ const HERDADA: ReadonlySet<Precisao> = new Set<Precisao>(['confirmado', 'lembrad
 export function separarParada(e: Estado, p: Parada): Parada[] {
   const itens = p.itens;
   if (p.entregue || !itens || itens.length < 2) return [];
-  const doItem = (it: ItemDaParada) => ({texto: it.texto, ml: it.ml, stop: it.stop, adicional: it.adicional, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
+  const doItem = (it: ItemDaParada) => ({texto: it.texto, bairro: it.bairro ?? p.bairro, ml: it.ml, stop: it.stop, adicional: it.adicional, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
   const novas = itens.slice(1).map(it => {
     const {itens: _, reclamacoes: __, ...resto} = p;
     return {...resto, id: novoId(), candidatos: [...p.candidatos], ...doItem(it)} as Parada;

@@ -83,6 +83,11 @@ export interface ItemDaParada {
   ml: string | null;
   stop: string | null;
   adicional: boolean;
+  // O bairro da linha dela. A parada juntada fica com o da primeira, e a planilha escreve o mesmo bairro de mais de um
+  // jeito ("Areia Branca" e "Areia Branca -zona expanção.", 08/12): com o da outra, o complemento separado levava o
+  // bairro dela junto, e a porta ia para uma chave que a mesma entrega, chegando sozinha, não procura. Rota gravada
+  // antes de 08/12 não tem: vale o da parada.
+  bairro?: string;
 }
 
 // Na própria parada, que é gravada: o Desfazer da lista pode vir horas depois do "aqui", com o
