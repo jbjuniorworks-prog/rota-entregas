@@ -1070,6 +1070,15 @@ test.describe('administrador', () => {
       expect(nuvem.tabelas.observacoes.map((o: any) => o.id)).toEqual([77]);
     });
 
+    test('o histórico procura o endereço no Google Maps, com o bairro e a cidade', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      const link = h.getByRole('link', {name: 'Procurar no Google Maps'});
+      const href = await link.getAttribute('href');
+      expect(href!.startsWith('https://www.google.com/maps/search/?api=1&query=')).toBe(true);
+      expect(decodeURIComponent(href!.split('query=')[1])).toMatch(/^Rua das Flores, 900, Bairro Norte, \S/);
+      await expect(link).toHaveAttribute('target', '_blank');
+    });
+
     test('sem a 039 rodada, o Apagar das marcações continua apagando, como antes', async ({page, nuvem}) => {
       const agora = new Date().toISOString();
       nuvem.tabelas = {

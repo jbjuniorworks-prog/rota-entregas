@@ -486,6 +486,9 @@ function ProcurarLugar() {
   </details>;
 }
 
+const linkDeBusca = (endereco: string, bairro: string) =>
+  'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([endereco, bairro, loja.e.cidade].filter(Boolean).join(', '));
+
 // O aviso do que foi apagado, com o Desfazer que devolve da lixeira. Sem a 039, apagou como antes: sem volta.
 function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
   if (lixo == null) { status(msg, 4000); return; }
@@ -596,7 +599,12 @@ A linha vai para a lixeira do banco: dá para desfazer logo depois, ou mais tard
         {dataHora(c.quando)} · {c.texto}{c.complemento ? ` · na porta de: ${c.complemento}` : ''}
       </div>)}
     </div>}
-    {!nada && <div className="linha"><button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button></div>}
+    <div className="linha">
+      {!nada && <button className="btn peq" data-historico-mapa onClick={verNoMapa}>Ver tudo no mapa</button>}
+      {/* o que eu fazia no Google antes de gravar uma porta: achar o cliente pelo endereço. De lá, tocar e segurar no
+          lugar, copiar, e voltar em "Marcar como admin" > "Colar link do mapa" */}
+      <a className="btn peq" data-google-maps href={linkDeBusca(l.endereco, l.bairro)} target="_blank" rel="noopener noreferrer">Procurar no Google Maps</a>
+    </div>
   </div>;
 }
 
