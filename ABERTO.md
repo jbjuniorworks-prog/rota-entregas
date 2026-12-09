@@ -154,6 +154,12 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A mesma planilha compartilhada de novo (08/12, visto no celular de teste com a rota do dono): na branch `planilha-repetida`
+
+- Compartilhar de novo uma planilha que já estava toda na rota dizia "Não achei endereços…" e levava para o Início.
+  Agora fica na rota e diz "Essa planilha já está carregada: as N entrega(s) dela já estão na rota." Pelo botão da
+  planilha já ficava, com "0 parada(s) da planilha, N já existia(m)".
+
 ## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): publicado em 08/12 (#117)
 
 - A planilha escreve o mesmo bairro de dois jeitos ("Areia Branca" e "Areia Branca -zona expanção."). Dois clientes
