@@ -231,6 +231,34 @@ export function complementoChave(resto: string[]): string {
   return partes.join('+');
 }
 
+// A unidade de um endereço, para contar quantas vezes a mesma casa ou o mesmo apartamento pediu outro lugar
+// (o "Só hoje", 09/12). A chave da porta guarda o complemento como veio, e o complementoChave guarda a palavra
+// ("apto202" e "ap202"): "Bloco 3 apto 202" e "Ap 202 Bl 03" eram duas chaves. Aqui as duas são `bl3|ap202`.
+// O número da unidade é número, com letra ou não, ou uma letra sozinha: medido em 23.732 pacotes (09/12), aceitar
+// qualquer palavra fazia de "Casa de portão branco" a casa "de" em 533 deles, e a mesma casa ganhava outra chave
+// conforme a cliente a descrevia. O bloco aceita nome ("Bloco Safira"), que é como os prédios daqui se chamam.
+// Condomínio sem unidade, e endereço sem número nem unidade, não são de uma pessoa só: sem chave.
+const NUMERO_DA_UNIDADE = '0*(\\d{1,5}[a-z]?|[a-z])(?![\\wà-ÿ])';
+const TIPOS_DE_UNIDADE: [RegExp, string][] = [
+  [new RegExp(`\\b(?:apartamento|apto|apt|ap)\\.?\\s*(?:n[º°o.]?\\s*)?${NUMERO_DA_UNIDADE}`), 'ap'],
+  [new RegExp(`\\b(?:casa|cs)\\.?\\s*(?:n[º°o.]?\\s*)?${NUMERO_DA_UNIDADE}`), 'cs'],
+  [new RegExp(`\\b(?:sala|sl|loja|lj|kitnet|kit)\\.?\\s*(?:n[º°o.]?\\s*)?${NUMERO_DA_UNIDADE}`), 'un'],
+];
+const BLOCO = /\b(?:bloco|bl|torre)\.?\s*(?:0*(\d{1,3}[a-z]?|[a-z])(?![\wà-ÿ])|([a-z]{4,}))/;
+const COLETIVO = /\b(?:condominio|cond|residencial|edificio|edf|ed|conjunto|conj|vila|villagio)\b/;
+export function chaveUnidade(texto: string): string | null {
+  const d = decompor(analisarLinha(texto).texto);
+  if (!d.cep) return null;
+  const comp = normal(d.resto.join(' '));
+  let unidade = '';
+  for (const [re, tipo] of TIPOS_DE_UNIDADE) { const m = comp.match(re); if (m) { unidade = tipo + m[1]; break; } }
+  const b = comp.match(BLOCO);
+  const bloco = b ? 'bl' + (b[1] || b[2]) : '';
+  if (!unidade && (COLETIVO.test(comp) || COLETIVO.test(normal(d.rua)))) return null;
+  if (!d.numero && !unidade) return null;
+  return [d.cep, (d.numero || 'sn') + letraDaPorta(texto, d.numero), bloco, unidade].join('|');
+}
+
 // "85A" é outra porta que a 85. O decompor guarda só os dígitos, que é o que a busca precisa; a
 // chave precisa da letra, senão a 85, a 85A e a 85B de uma gravação viravam uma parada só (07/10).
 // Medido em 3.269 linhas de planilha: 20 têm letra, e só 2 endereços misturam com e sem.
