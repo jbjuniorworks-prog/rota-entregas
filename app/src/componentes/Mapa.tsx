@@ -37,7 +37,7 @@ function icone(texto: string, cor: string, apagado = false, borda = '', ids = ''
     className: '', iconSize: [30, 30], iconAnchor: [15, 30],
     // `balao` já vem escapado: o número da parada da Shopee, parte do pino (logica/pinos.ts, baloesQueCabem):
     // o toque nele abre o pino, e com o mapa girado ele fica em pé junto. No leque, na cabeça do pino.
-    html: `<div class="em-pe">${balao ? `<span class="balao${giro ? ` de-lado" style="${ondeOBalao(giro)}` : lado !== 'cima' ? ` a-${lado}` : ''}">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
+    html: `<div class="em-pe${/\barrumando\b/.test(borda) ? ' arrumando' : ''}">${balao ? `<span class="balao${giro ? ` de-lado" style="${ondeOBalao(giro)}` : lado !== 'cima' ? ` a-${lado}` : ''}">${balao}</span>` : ''}${giro ? `<div class="inclinado" style="transform:rotate(${giro}deg)">${pino}</div>` : pino}</div>`,
   });
 }
 
@@ -512,6 +512,11 @@ export default function Mapa() {
     // as marcas do Admin, e o ponto da entrega de outro dia (TelaAntiga)
     const marcasAdmin = (ui.tela === 'admin' || ui.tela === 'antiga') && ui.marcas ? ui.marcas : null;
     const escolhendo = ui.tela === 'rota' && ui.folha === 'escolher';
+    // Arrumando um pino (Luan, 09/12, num condomínio: "ficava apertando os outros pinos"): o toque em cima de
+    // outro pino abria o cartão dele e não marcava nada. Os outros ficam translúcidos e o toque passa por todos
+    // até o mapa (estilo.css, .arrumando), que marca o lugar; o que está sendo arrumado fica como estava.
+    const arrumando = ui.tela === 'rota' && ui.posicionando && ui.posicionando !== 'fim' ? ui.posicionando : '';
+    m.getContainer().classList.toggle('arrumando', !!arrumando);
     const escolhidas = escolhendo ? escolhidasValidas(ui.escolhidas, loja.parada) : [];
     const grupos = circulando ? gruposValidos(ui.grupos, loja.parada) : [];
     const cores = coresDosGrupos(e.areas);
@@ -550,6 +555,7 @@ export default function Mapa() {
       circulando ? 'grupos' + grupos.map(g => g.ids.join(',')).join('|') : '',
       // o pino destacado muda sem entrega nenhuma com o "Ir até aqui"
       'alvo' + (alvo?.id ?? ''),
+      'arrumando' + arrumando,
       // o zoom aproxima ou afasta os pinos, e um balão passa a caber ou deixa de caber
       'baloes' + [...cabem].map(([k, l]) => k + ':' + l).join(','),
     ].join('#');
@@ -586,7 +592,8 @@ export default function Mapa() {
         const vazio = !escolhendo && !circulando && g.ps.some(x => !x.entregue && x.precisao !== 'confirmado');
         // Comercial (pedido do Luan, 07/11): o formato, não a cor, que já diz a área
         const comercial = g.ps.some(ehComercial);
-        const borda = [duvidosa, vazio ? 'nao-verificado' : '', proxima && g.ps.some(x => x.id === proxima) ? 'alvo' : '', xarope ? 'xarope' : '', comercial ? 'comercial' : ''].filter(Boolean).join(' ');
+        const borda = [duvidosa, vazio ? 'nao-verificado' : '', proxima && g.ps.some(x => x.id === proxima) ? 'alvo' : '', xarope ? 'xarope' : '', comercial ? 'comercial' : '',
+          arrumando && g.ps.some(x => x.id === arrumando) ? 'arrumando' : ''].filter(Boolean).join(' ');
         const pendentes = g.ps.filter(x => !x.entregue);
         // O Leaflet põe o texto do balão como HTML. O número da parada só entra com dígitos
         // (numeroDaParada), mas essa trava mora longe daqui: escapar aqui não depende dela.

@@ -353,6 +353,9 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 /* comercial (07/11): quadrado em vez da gota, com a cor da área e as bordas de sempre */
 .pino.comercial{border-radius:4px;transform:none}
 .pino.comercial span{transform:none}
+/* Arrumando um pino (Luan, 09/12): o toque passa pelos pinos até o mapa, que marca o lugar; os outros ficam translúcidos */
+.leaflet-container.arrumando .leaflet-marker-icon{pointer-events:none}
+.leaflet-container.arrumando .em-pe:not(.arrumando){opacity:.35}
 /* "você está aqui": bolinha com anel branco, e a seta do rumo só quando ele está andando */
 .eu{width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 1px rgba(37,99,235,.6),0 1px 4px rgba(0,0,0,.4);position:relative;margin:2px}
 .eu i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 -6px;border:6px solid transparent;border-bottom-color:#2563eb;transform-origin:50% 50%}
