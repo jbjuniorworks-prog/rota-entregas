@@ -15,6 +15,73 @@ export function matrizAproximada(pts: Ponto[]): {dur: Matriz; dist: Matriz} {
   return {dur: dist.map(l => l.map(m => m / 7)), dist};
 }
 
+// Sorteio com semente: a mesma rota dá a mesma ordem, no teste e no celular.
+function sorteio(semente: number) {
+  let s = semente >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Busca local entre as posições ini..fim (as outras ficam): inverter um trecho (2-opt) e levar um trecho de 1 a 3
+// paradas, de frente ou de trás, para outro lugar (or-opt). Os tempos não são simétricos (mão de rua): o custo de
+// um trecho invertido é somado de novo, não suposto igual.
+function buscaLocal(p: number[], D: Matriz, ini: number, fim: number, limite: number): number[] {
+  const n = p.length;
+  const aresta = (a: number, b: number) => (a < 0 || b < 0 ? 0 : D[a][b]);
+  const em = (t: number) => (t >= 0 && t < n ? p[t] : -1);
+  let melhorou = true;
+  while (melhorou && Date.now() < limite) {
+    melhorou = false;
+    for (let i = ini; i < fim && !melhorou; i++) {
+      let ida = 0, volta = 0;
+      for (let k = i + 1; k <= fim; k++) {
+        ida += D[p[k - 1]][p[k]]; volta += D[p[k]][p[k - 1]];
+        const a = em(i - 1), b = em(k + 1);
+        const delta = aresta(a, p[k]) + volta + aresta(p[i], b) - (aresta(a, p[i]) + ida + aresta(p[k], b));
+        if (delta < -1e-6) {
+          p = p.slice(0, i).concat(p.slice(i, k + 1).reverse(), p.slice(k + 1));
+          melhorou = true;
+          break;
+        }
+      }
+    }
+    for (let L = 1; L <= 3 && !melhorou; L++) for (let i = ini; i + L - 1 <= fim && !melhorou; i++) {
+      const s0 = p[i], sl = p[i + L - 1], antes = em(i - 1), depois = em(i + L);
+      let ida = 0, volta = 0;
+      for (let k = i + 1; k < i + L; k++) { ida += D[p[k - 1]][p[k]]; volta += D[p[k]][p[k - 1]]; }
+      const tirar = aresta(antes, depois) - aresta(antes, s0) - aresta(sl, depois);
+      // o vão depois da posição t: entre p[t] e p[t+1]
+      for (let t = ini - 1; t <= fim; t++) {
+        if (t >= i - 1 && t <= i + L - 1) continue;
+        const x = em(t), y = em(t + 1);
+        for (const virado of L > 1 ? [false, true] : [false]) {
+          const [a, b] = virado ? [sl, s0] : [s0, sl];
+          const delta = tirar + aresta(x, a) + aresta(b, y) - aresta(x, y) + (virado ? volta - ida : 0);
+          if (delta < -1e-6) {
+            const seg = p.slice(i, i + L);
+            if (virado) seg.reverse();
+            const resto = p.slice(0, i).concat(p.slice(i + L));
+            const onde = t < i ? t + 1 : t + 1 - L;
+            p = resto.slice(0, onde).concat(seg, resto.slice(onde));
+            melhorou = true;
+            break;
+          }
+        }
+        if (melhorou) break;
+      }
+    }
+  }
+  return p;
+}
+
+// Vizinho mais próximo, busca local, e depois perturbações (double bridge) seguidas de busca local, ficando com a
+// melhor, até o tempo acabar ou SEM_MELHORA tentativas seguidas sem ganho. Só a busca local parava num ótimo local:
+// às 11:49 de 09/12 deixou quatro paradas a 1 min para o fim, 34 min contra 32 da ordem que o dono fez.
+const SEM_MELHORA = 150;
 export function otimizar(n: number, D: Matriz, fixo: boolean, fimFixo = false, tempoMs = 3000): number[] {
   const ult = fimFixo ? n - 1 : -1, livres = fimFixo ? n - 1 : n;
   const inicios = fixo ? [0] : [...Array(livres).keys()];
@@ -31,25 +98,21 @@ export function otimizar(n: number, D: Matriz, fixo: boolean, fimFixo = false, t
     const cq = custo(q, D);
     if (cq < c) { c = cq; p = q; }
   }
-  const ini = fixo ? 1 : 0, limite = Date.now() + tempoMs;
-  let melhorou = true;
-  while (melhorou && Date.now() < limite) {
-    melhorou = false;
-    for (let i = ini; i < livres - 1 && Date.now() < limite; i++) for (let k = i + 1; k < livres; k++) {
-      const q = p.slice(0, i).concat(p.slice(i, k + 1).reverse(), p.slice(k + 1));
-      const cq = custo(q, D);
-      if (cq < c - 1e-6) { p = q; c = cq; melhorou = true; }
-    }
-    for (let i = ini; i < livres && Date.now() < limite; i++) for (let j = ini; j < livres; j++) {
-      if (i === j) continue;
-      const q = p.slice();
-      const [x] = q.splice(i, 1);
-      q.splice(j, 0, x);
-      const cq = custo(q, D);
-      if (cq < c - 1e-6) { p = q; c = cq; melhorou = true; }
-    }
+  const ini = fixo ? 1 : 0, fim = livres - 1, limite = Date.now() + tempoMs;
+  if (fim - ini < 1) return p;
+  p = buscaLocal(p, D, ini, fim, limite);
+  let melhor = p, cm = custo(p, D), atual = p, ca = cm;
+  const sorte = sorteio(n * 7919 + 17), tam = fim - ini + 1;
+  for (let semGanho = 0; tam >= 8 && semGanho < SEM_MELHORA && Date.now() < limite; semGanho++) {
+    const cortes = [0, 0, 0].map(() => ini + 1 + Math.floor(sorte() * (tam - 1))).sort((a, b) => a - b);
+    const [a, b, d] = cortes;
+    if (!(a < b && b < d)) continue;
+    const q = buscaLocal(atual.slice(0, a).concat(atual.slice(b, d), atual.slice(a, b), atual.slice(d)), D, ini, fim, limite);
+    const cq = custo(q, D);
+    if (cq <= ca + 1e-6) { atual = q; ca = cq; }
+    if (cq < cm - 1e-6) { melhor = q; cm = cq; semGanho = -1; }
   }
-  return p;
+  return melhor;
 }
 
 export interface GrupoNoMapa {

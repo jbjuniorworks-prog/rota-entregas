@@ -180,6 +180,22 @@ describe('otimizar', () => {
     const p = otimizar(linha.length, dur, false);
     expect(custo(p, dur)).toBeCloseTo(custo([0, 1, 2, 3, 4], dur), 6);
   });
+
+  // Inventado: 2-opt e mover uma parada param aqui em 1823 s; a melhor ordem (todas as 8! testadas) é 1789 s.
+  it('sai do ótimo local em que a busca simples parava', () => {
+    const pts = [[-10.911, -37.0957], [-10.9163, -37.0822], [-10.9259, -37.0723], [-10.9035, -37.0733], [-10.9034, -37.0728],
+      [-10.9072, -37.0917], [-10.9297, -37.0926], [-10.9277, -37.1], [-10.9115, -37.0931]].map(([lat, lng]) => ({lat, lng}));
+    const {dur} = matrizAproximada(pts);
+    expect(Math.round(custo(otimizar(pts.length, dur, true), dur))).toBe(1789);
+  });
+
+  // Com sorteio sem semente, esta rota deu 4 ordens diferentes em 10 contas.
+  it('a mesma rota dá a mesma ordem', () => {
+    const pts = [...Array(40).keys()].map(i => ({lat: -10.93 + ((i * 53) % 61) / 1000 + (i % 3) / 5000, lng: -37.10 + ((i * 47) % 43) / 1000}));
+    const {dur} = matrizAproximada(pts);
+    const ordens = new Set([0, 1, 2, 3, 4].map(() => otimizar(pts.length, dur, true).join(',')));
+    expect(ordens.size).toBe(1);
+  });
 });
 
 describe('blocos e trechos do Maps', () => {
