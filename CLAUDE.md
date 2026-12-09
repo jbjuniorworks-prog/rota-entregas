@@ -101,6 +101,8 @@ npm run celular        # o celular de teste no USB: Chrome dele na 9222 do PC (-
 ```
 
 O celular de teste (moto g54, desde 04/12) fica ligado no PC. Mudança de toque, rolagem ou GPS se confere
-nele também, comandando a página pelo `connectOverCDP` do Playwright. Ele fala com o banco de produção.
+nele também, comandando a página pelo `connectOverCDP` do Playwright. Ele fala com o banco de produção: script que mexe nele
+abre com `soLeitura()` (`ferramentas/celular-leitura.mjs`), que corta gravação em todas as abas e recusa rodar com mais
+de uma aba do app. O corte só da página deixou a fila de outra aba gravar uma rota de teste na produção (08/12).
 
 Detalhes de produto, backup e publicação estão no [README.md](README.md).

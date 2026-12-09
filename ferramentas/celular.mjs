@@ -41,12 +41,22 @@ async function ligar(url) {
   const modelo = adb('-s', id, 'shell', 'getprop', 'ro.product.model');
   adb('-s', id, 'forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
   for (const porta of ['4173', '5173']) adb('-s', id, 'reverse', `tcp:${porta}`, `tcp:${porta}`);
-  adb('-s', id, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, 'com.android.chrome');
+  // Com o mesmo application_id o Chrome abre na aba que ele mesmo abriu da outra vez, em vez de uma nova: cada rodada
+  // deixava uma aba a mais do app, e as abas dividem o localStorage, a fila de uma gravava por fora do script (08/12).
+  adb('-s', id, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,
+    '--es', 'com.android.browser.application_id', 'rota-entregas-celular', 'com.android.chrome');
   // o Chrome só abre o soquete de depuração depois de subir
   for (let i = 0; i < 10 && !(await chromeResponde()); i++) await new Promise(r => setTimeout(r, 1000));
   const ok = await chromeResponde();
   console.log(`${modelo} (${id}): Chrome ${ok ? `em ${CDP}` : 'não respondeu na 9222; abra o Chrome no celular e rode de novo'}; celular abre ${url}`);
-  if (!ok) process.exitCode = 1;
+  if (!ok) { process.exitCode = 1; return; }
+  const abas = await abasDoApp();
+  if (abas.length > 1) console.log(`Atenção: ${abas.length} abas do app abertas (${abas.join(', ')}). Feche as outras: elas dividem a fila e o localStorage.`);
+}
+
+async function abasDoApp() {
+  const lista = await (await fetch(`${CDP}/json/list`, {signal: AbortSignal.timeout(3000)})).json();
+  return lista.filter(t => t.type === 'page' && /localhost:(4173|5173)|rota-entregas/.test(t.url)).map(t => t.url);
 }
 
 async function foto(arquivo) {
