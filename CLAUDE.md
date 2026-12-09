@@ -105,4 +105,8 @@ nele também, comandando a página pelo `connectOverCDP` do Playwright. Ele fala
 abre com `soLeitura()` (`ferramentas/celular-leitura.mjs`), que corta gravação em todas as abas e recusa rodar com mais
 de uma aba do app. O corte só da página deixou a fila de outra aba gravar uma rota de teste na produção (08/12).
 
+O WhatsApp dele está no grupo dos motoristas. `npm run grupo -- vigiar` guarda as mensagens que marcam o celular (@), e os
+hooks do `.claude/settings.json` as mostram ao Claude no começo da sessão e a cada mensagem do dono. Elas têm dados de
+cliente: não repetir, não guardar no git. Responder no grupo só com o "pode mandar" do dono, mensagem por mensagem.
+
 Detalhes de produto, backup e publicação estão no [README.md](README.md).

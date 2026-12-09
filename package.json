@@ -25,7 +25,8 @@
     "portas": "node ferramentas/portas.mjs",
     "na-rua": "node ferramentas/na-rua.mjs",
     "verificados": "node ferramentas/verificados.mjs",
-    "celular": "node ferramentas/celular.mjs"
+    "celular": "node ferramentas/celular.mjs",
+    "grupo": "node ferramentas/grupo-marcadas.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",
