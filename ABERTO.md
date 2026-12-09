@@ -154,6 +154,16 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## As mensagens do grupo que marcam o celular de teste (09/12, dono: "da pra fazer olhando as msg que te marcarem"): na branch `grupo-marcadas`
+
+- `npm run grupo -- vigiar` lê a notificação do WhatsApp do celular de teste a cada 20 s (adb `dumpsys`, sem abrir o
+  app) e guarda só as mensagens de grupo com "@" para o celular, fora do repositório (`%LOCALAPPDATA%\rota-entregas\grupo`).
+  Os hooks do `.claude/settings.json` (início da sessão e cada mensagem do dono) mostram ao Claude as que ainda não mostraram.
+- A notificação guarda só as últimas 7 mensagens da conversa: com o coletor parado, a marcada some no meio da conversa.
+  Ele ainda não inicia com o Windows: o dono decide.
+- Falta conferir: como a menção ao celular aparece no texto (o padrão é "@Você"; outro nome vai em `config.json`), e se
+  o WhatsApp avisa a marcação com o grupo silenciado. Áudio não tem texto: quem manda áudio marca num texto curto.
+
 ## A mesma planilha compartilhada de novo (08/12, visto no celular de teste com a rota do dono): publicado em 09/12 (#119)
 
 - Compartilhar de novo uma planilha que já estava toda na rota dizia "Não achei endereços…" e levava para o Início.
