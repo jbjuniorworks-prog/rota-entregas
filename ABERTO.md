@@ -154,6 +154,17 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O celular de teste sem gravar na produção (08/12: uma rota "Teste Celular" de 49 pacotes entrou no banco): na branch `celular-so-leitura`
+
+- `npm run celular` abria uma aba nova do app a cada rodada (chegou a 11). As abas dividem o localStorage, e a fila de
+  uma delas mandou a rota por fora do corte do script, que era só da página. Agora a ferramenta abre sempre a mesma aba
+  (`application_id` do Chrome) e avisa quando há mais de uma do app.
+- `soLeitura()` (`ferramentas/celular-leitura.mjs`): corte no contexto, todas as abas; recusa rodar com mais de uma aba
+  do app. Passam a entrada na conta, a leitura de tabela e as funções de leitura; toda outra função é cortada, e um
+  teste obriga cada função que o app chama a estar classificada como leitura ou escrita.
+- Conferido no celular: com o corte, um POST de uma segunda aba aberta depois foi cortado; com o corte só da página, o
+  mesmo POST chegou ao banco (numa tabela que não existe: 401, nada gravado). Duas rodadas de `npm run celular`: uma aba.
+
 ## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): publicado em 08/12 (#117)
 
 - A planilha escreve o mesmo bairro de dois jeitos ("Areia Branca" e "Areia Branca -zona expanção."). Dois clientes
