@@ -8,7 +8,7 @@ import {avisoGuardou} from '../logica/memoria';
 import {medidor} from '../logica/telemetria';
 import {hojeEmMaceio} from '../logica/painel';
 import {marcarPortasVerificadas, porQueNaoVerificou, type PacoteDaRota, type PortasDaRota} from '../logica/verificacao';
-import {chaveCidade, chaveDaParada, chaveLugar, chaveRua, complementoDaParada, decompor, linkCurtoDoMapa, mesmoEndereco, nomeDoLugar, posicaoColada} from '../logica/texto';
+import {chaveCidade, chaveDaParada, chaveLugar, chaveRua, chaveUnidade, complementoDaParada, decompor, linkCurtoDoMapa, mesmoEndereco, nomeDoLugar, posicaoColada} from '../logica/texto';
 import {entregaDoEndereco, marcarSeparada, separarParada} from '../logica/importar';
 import {MESMA_PORTA} from '../logica/outraPorta';
 import {CHAVES} from '../logica/guarda';
@@ -273,7 +273,8 @@ function segurarPorta(p: Parada, chave: string, lat: number, lng: number, precis
 }
 
 export function guardarPassagens(ps: Parada[]) {
-  const alvos = ps.map(p => ({p, chave: chaveDaParada(p, e().cidade)})).filter((x): x is {p: Parada; chave: string} => !!x.chave);
+  // a do "Só hoje" foi entregue em outro lugar: a passagem levaria esse lugar para a porta do endereço
+  const alvos = ps.filter(p => !p.soHoje).map(p => ({p, chave: chaveDaParada(p, e().cidade)})).filter((x): x is {p: Parada; chave: string} => !!x.chave);
   if (!alvos.length) return;
   // Pela mesma porta do "Estou aqui": com o mapa da Rota aberto o GPS já está sendo seguido, e um
   // pedido novo pode ficar sem resposta até estourar o prazo. Pedindo sempre de novo, a passagem
@@ -385,7 +386,7 @@ export function tocouNoMapa(lat: number, lng: number) {
   }
   const p = loja.parada(alvo);
   if (!p) return;
-  corrigirPosicao(p, lat, lng, 'Local definido');
+  moverPino(p, lat, lng, 'Local definido', 'Posição marcada no mapa');
   terminouDePosicionar();
 }
 
@@ -442,7 +443,7 @@ async function linkPara(p: Parada): Promise<Ponto | null> {
   return !ali || linkLonge(p, ali) ? null : ali;
 }
 
-const levarAoLink = (p: Parada, ali: Ponto) => corrigirPosicao(p, ali.lat, ali.lng, 'Pino no local do link', 'Local do link do mapa');
+const levarAoLink = (p: Parada, ali: Ponto) => moverPino(p, ali.lat, ali.lng, 'Pino no local do link', 'Local do link do mapa');
 
 // Do cartão da próxima, sem passar pelo Arrumar.
 export async function colarLinkDoMapa(p: Parada) {
@@ -491,8 +492,8 @@ export function levarAoLocalRecebido(p: Parada) {
 // Escolhida na faixa, ou nomeada pelo endereço que veio junto com a localização.
 export function levarAoLocal(p: Parada, ali: Ponto) {
   contar('local-recebido');
-  if (!podeMexer(p)) return;
-  corrigirPosicao(p, ali.lat, ali.lng, 'Pino no local recebido', 'Local recebido pelo Compartilhar');
+  if (!vaiPerguntarSoHoje(p, ali) && !podeMexer(p)) return;
+  moverPino(p, ali.lat, ali.lng, 'Pino no local recebido', 'Local recebido pelo Compartilhar');
   focar(p.id);
 }
 
@@ -692,6 +693,81 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
   status(prefixo + quantas + avisoGuardou(guardou, p.texto) + depois, 10000, desfazer);
 }
 
+// "Só esta entrega, hoje" (dono, 09/12: "uma cliente me mandou a localização do trabalho dela"). Levar o pino até lá
+// passava pelo corrigirPosicao, que guarda o ponto como a porta do endereço: o próximo pacote da casa ia para o
+// trabalho. Longe assim de uma porta verificada, o app pergunta. Medido em 09/12 nas marcas de 21/09 a 09/12: a 300 m
+// ou mais, uns 5 por semana na frota toda; abaixo disso é o ajuste de portão de todo dia, e fica sem pergunta.
+export const OUTRO_LUGAR = 300;
+
+// Os caminhos em que o motorista leva o pino passam por aqui. O "Usar a do outro motorista" e a resposta "O endereço
+// todo é aqui" vão direto para o corrigirPosicao: ali a escolha já foi feita.
+export function moverPino(p: Parada, lat: number, lng: number, prefixo: string, exibido: string) {
+  if (p.soHoje) { levarSoHoje(p, lat, lng, exibido); return; }
+  if (vaiPerguntarSoHoje(p, {lat, lng})) {
+    status('');
+    ui.soHoje = {id: p.id, lat, lng, metros: Math.round(haversine(p as Ponto, {lat, lng})), prefixo, exibido};
+    loja.mudou(false);
+    return;
+  }
+  corrigirPosicao(p, lat, lng, prefixo, exibido);
+}
+
+// A pergunta da tela já diz que a porta é verificada e quem vai ver a mudança: o "Mudar a porta verificada?" do
+// navegador antes dela seria a mesma pergunta duas vezes.
+export const vaiPerguntarSoHoje = (p: Parada, ali: Ponto) => !p.soHoje && p.precisao === 'confirmado'
+  && p.lat != null && p.lng != null && haversine(p as Ponto, ali) >= OUTRO_LUGAR;
+
+function respondeuSoHoje() {
+  const q = ui.soHoje;
+  ui.soHoje = null;
+  const p = q && loja.parada(q.id);
+  if (!p) loja.mudou(false);
+  return q && p ? {q, p} : null;
+}
+
+export function soHojeAqui() {
+  const r = respondeuSoHoje();
+  if (!r) return;
+  contar('so-hoje');
+  const chave = chaveDaParada(r.p, e().cidade);
+  if (chave) {
+    fila.enfileirar({tipo: 'soHoje', id: crypto.randomUUID(), chave, unidade: chaveUnidade(r.p.texto), metros: r.q.metros});
+    enviarFila();
+  }
+  levarSoHoje(r.p, r.q.lat, r.q.lng, r.q.exibido);
+}
+
+export function mudarAPortaDoEndereco() {
+  const r = respondeuSoHoje();
+  if (r) corrigirPosicao(r.p, r.q.lat, r.q.lng, r.q.prefixo, r.q.exibido);
+}
+
+export function cancelarSoHoje() {
+  ui.soHoje = null;
+  status('Pino não alterado.', 3000);
+  loja.mudou(false);
+}
+
+// Só esta parada: as irmãs do endereço são outros apartamentos e outras pessoas, e o trabalho é só desta cliente.
+// Nada vai para a memória nem para a nuvem como porta.
+function levarSoHoje(p: Parada, lat: number, lng: number, exibido: string) {
+  if (!p.soHoje) p.soHoje = {lat: p.lat, lng: p.lng, exibido: p.exibido, precisao: p.precisao, ...(p.fonte ? {fonte: p.fonte} : {})};
+  Object.assign(p, {lat, lng, precisao: 'manual', exibido: `Só hoje: ${exibido}`, fonte: 'motorista'});
+  desatualizarRota(true);
+  loja.mudou();
+  const desfazer = () => {
+    const a = p.soHoje;
+    if (!a || loja.parada(p.id) !== p || p.entregue) return;
+    delete p.soHoje;
+    Object.assign(p, a);
+    if (!a.fonte) delete p.fonte;
+    desatualizarRota(true);
+    loja.mudou();
+    status('Pino de volta na porta do endereço.', 3000);
+  };
+  status(`Só hoje: esta entrega vai para o lugar novo. A porta de ${p.texto.split(',').slice(0, 2).join(',').trim()} continua a mesma.`, 10000, desfazer);
+}
+
 export const GPS_PRECISO = 50;
 
 // Na porta, posição de dez segundos atrás ainda é a porta. Mais velha que isso, não.
@@ -715,6 +791,8 @@ export function porOPinoAqui(p: Parada, lat: number, lng: number, precisao: numb
   // a mesma pergunta de perto: qual porta ele está marcando.
   const complemento = complementoNaVerificada(p);
   if (complemento) { perguntarQualPorta(p, lat, lng, precisao, complemento); return; }
+  // longe da porta verificada, a pergunta do Só hoje mostra a distância e tem o Cancelar: as duas caixas antes dela, não
+  if (vaiPerguntarSoHoje(p, {lat, lng})) { moverPino(p, lat, lng, 'Local definido', `Sua localização na porta (±${Math.round(precisao)} m)`); return; }
   if (!podeMexer(p)) return;
   const curto = p.texto.split(',').slice(0, 2).join(',');
   const longe = p.lat != null && p.lng != null ? ` O pino está a ${(haversine(p as Ponto, {lat, lng}) / 1000).toFixed(1).replace('.', ',')} km daqui.` : '';
@@ -738,12 +816,12 @@ export function arrumarOndeEstou() {
     const margem = Math.round(precisao);
     if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Pôr o pino aqui mesmo assim?`)) { status('Pino não alterado.', 3000); return; }
     ui.posicionando = null;
-    corrigirPosicao(p, lat, lng, 'Local definido', `Sua localização na porta (±${margem} m)`);
+    moverPino(p, lat, lng, 'Local definido', `Sua localização na porta (±${margem} m)`);
     terminouDePosicionar();
   });
 }
 
-function marcarNaPorta(p: Parada, lat: number, lng: number, precisao: number) {
+function marcarNaPorta(p: Parada, lat: number, lng: number, precisao: number, perguntarSoHoje = true) {
   // o "Estou aqui" também leva o pino para o GPS: da base, levava para a base. Na porta
   // verificada o cartão não tem "Arrumar o pino": o caminho de longe é o "Marcar no mapa".
   if (longeDaPorta(p, {lat, lng})) {
@@ -758,7 +836,7 @@ Se puder, espere uns segundos ao ar livre e tente de novo.`)) {
     status('Posição não alterada.', 3000);
     return;
   }
-  corrigirPosicao(p, lat, lng, 'Local corrigido pela sua localização', `Sua localização na porta (±${margem} m)`);
+  (perguntarSoHoje ? moverPino : corrigirPosicao)(p, lat, lng, 'Local corrigido pela sua localização', `Sua localização na porta (±${margem} m)`);
 }
 
 export function comMinhaPosicao(
@@ -877,7 +955,7 @@ export function enderecoTodoAqui() {
   // De longe a pergunta veio do "Pôr o pino aqui": ele já disse que está na porta, e o marcarNaPorta voltaria ao
   // aviso de longe demais.
   if (longeDaPorta(r.p, r.q)) corrigirPosicao(r.p, r.q.lat, r.q.lng, 'Local definido', `Sua localização na porta (±${Math.round(r.q.precisao)} m)`);
-  else marcarNaPorta(r.p, r.q.lat, r.q.lng, r.q.precisao);
+  else marcarNaPorta(r.p, r.q.lat, r.q.lng, r.q.precisao, false);
 }
 
 export function cancelarQualPorta() {

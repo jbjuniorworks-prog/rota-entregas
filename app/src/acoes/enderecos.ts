@@ -14,7 +14,7 @@ import {avisoLongeDoCep, marcarLongeDoCep} from '../logica/longeDoCep';
 import {nuvem} from '../servicos/nuvem';
 import {desatualizarRota, e, enviarFila, fila, invalidarRota, memoria, ui} from './base';
 import {irPara} from './navegacao';
-import {avisoCompartilhadas, consultarCompartilhadas, corrigirPosicao, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
+import {avisoCompartilhadas, consultarCompartilhadas, moverPino, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {montarRota} from './rota';
 import {semRecarregar} from './versao';
@@ -467,7 +467,7 @@ export async function editar(p: Parada) {
     // com ou sem texto em volta do link — como já faz o link colado em Endereços. Antes o que
     // sobrava virava o endereço, e colar só o link deixava a parada sem nome e sem chave para
     // guardar a porta.
-    corrigirPosicao(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa');
+    moverPino(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa');
     focar(p.id);
     return;
   }

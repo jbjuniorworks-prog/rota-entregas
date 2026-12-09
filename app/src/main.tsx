@@ -6,6 +6,7 @@ import {Cabecalho} from './componentes/comuns';
 import {TelaEntrar} from './componentes/Conta';
 import {MenuMais} from './componentes/MenuMais';
 import {PerguntaDaPorta} from './componentes/PerguntaDaPorta';
+import {PerguntaSoHoje} from './componentes/PerguntaSoHoje';
 import {TelaAreas, TelaCelular, TelaSaida} from './componentes/TelaAjustes';
 import {TelaRelato} from './componentes/TelaRelato';
 import {TelaConferir} from './componentes/TelaConferir';
@@ -167,6 +168,7 @@ function App() {
     </div>
     {ui.menu && <MenuMais />}
     <PerguntaDaPorta />
+    <PerguntaSoHoje />
   </div>;
 }
 
