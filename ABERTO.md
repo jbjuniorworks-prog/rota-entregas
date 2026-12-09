@@ -154,7 +154,12 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O celular de teste sem gravar na produção (08/12: uma rota "Teste Celular" de 49 pacotes entrou no banco): na branch `celular-so-leitura`
+## A mesma planilha compartilhada de novo (08/12, visto no celular de teste com a rota do dono): publicado em 09/12 (#119)
+
+- Compartilhar de novo uma planilha que já estava toda na rota dizia "Não achei endereços…" e levava para o Início.
+  Agora fica na rota e diz "Essa planilha já está carregada: as N entrega(s) dela já estão na rota." Pelo botão da
+  planilha já ficava, com "0 parada(s) da planilha, N já existia(m)".
+## O celular de teste sem gravar na produção (08/12: uma rota "Teste Celular" de 49 pacotes entrou no banco): publicado em 09/12 (#118)
 
 - `npm run celular` abria uma aba nova do app a cada rodada (chegou a 11). As abas dividem o localStorage, e a fila de
   uma delas mandou a rota por fora do corte do script, que era só da página. Agora a ferramenta abre sempre a mesma aba
