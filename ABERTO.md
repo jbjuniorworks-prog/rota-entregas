@@ -154,6 +154,24 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A entrega do lado deixada para o fim (09/12, dono, na rota às 11:49: "eu teria uma puta volta"): na branch `rota-sem-volta`
+
+- Era: às 11:49 o app mandou o dono para longe e deixou P21, P16, P18, P17 e P11, todas a 1 ou 2 min dele, para o fim.
+  A conta (vizinho mais próximo, 2-opt, mover uma parada) parava num ótimo local, e contava com voltar ali no fim.
+  Pelos tempos de rua: 34 min a ordem do app, 32 a que ele fez.
+- Medido em 30 rotas (30/11 a 09/12, tempos do OSRM), replanejando a cada 2 entregas da ordem que o motorista fez:
+  "deixar para trás" é ter uma parada a 2 min ou menos e a rota ir a 4 min ou mais antes de voltar a ela (a régua de
+  10 min não achou nem o caso das 11:49). A conta antiga fazia isso em 19% das vezes.
+- Agora (`otimizacao.ts`): a busca vira busca local com trechos de 1 a 3 paradas (de frente ou de trás) e
+  perturbações com semente (a mesma rota dá a mesma ordem), e depois `naoDeixarParaTras`: a parada perto vem logo em
+  seguida, se custar até 2 min, e a regra inteira não soma mais que 2 min. Resultado nas 30 rotas: 9% das vezes,
+  0,26 min mais curta que a antiga em média, no pior caso 2 min mais longa que a busca sem a regra. Sem o teto
+  total ela chegava a 5% com até 23 min a mais.
+- No celular de teste: depois do Entreguei, mediana 66 ms (antes 2 ms), e batia nos 300 ms em 1 de cada 10; o teto
+  ficou em 150 ms (`TEMPO_DA_CONTA`), com a mesma ordem nas 30 rotas. Montar: até 1 s (antes 0,06 s).
+- Ficou de fora: o ponto final ("Terminar perto de") não foi medido à parte; ninguém sabe ainda se o dono volta para
+  casa depois da última. Os 9% que sobram não foram olhados um a um.
+
 ## Só esta entrega, hoje (09/12, dono: "uma cliente me mandou a localização do trabalho dela, como faríamos pra ter um endereço alternativo?"): publicado em 09/12 (#122); 041 rodada e conferida em 09/12
 
 - Era: levar o pino até outro lugar passava pelo `corrigirPosicao`, que guarda o ponto como a porta do endereço. O
