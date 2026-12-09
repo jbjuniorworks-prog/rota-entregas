@@ -15,6 +15,13 @@ export function matrizAproximada(pts: Ponto[]): {dur: Matriz; dist: Matriz} {
   return {dur: dist.map(l => l.map(m => m / 7)), dist};
 }
 
+// Entrega deixada para trás (dono, 09/12, na rota: "eu teria uma puta volta"): estando numa parada, outra a
+// PERTO_DA_VEZ ou menos fica para depois, e antes de chegar nela a rota vai a LONGE_DA_VEZ ou mais dali. A conta só
+// pelo tempo total fazia isso em 19% das vezes que replanejava (30 rotas de 30/11 a 09/12, tempos de rua): ela conta
+// que vai passar ali de novo, e na rua o plano muda e a volta fica. Agora só deixa se isso poupar mais que
+// SO_SE_POUPAR; com a busca mais forte abaixo, caiu para 7% sem tempo a mais na média.
+export const PERTO_DA_VEZ = 120, LONGE_DA_VEZ = 240, SO_SE_POUPAR = 120, TETO_DA_REGRA = 120;
+
 // Sorteio com semente: a mesma rota dá a mesma ordem, no teste e no celular.
 function sorteio(semente: number) {
   let s = semente >>> 0;
@@ -78,6 +85,35 @@ function buscaLocal(p: number[], D: Matriz, ini: number, fim: number, limite: nu
   return p;
 }
 
+// Não deixar para trás: a parada perto vem logo em seguida (até 3 posições depois), se custar até SO_SE_POUPAR.
+export function naoDeixarParaTras(p: number[], D: Matriz, ini: number, fim: number, teto = TETO_DA_REGRA): number[] {
+  const aceitas = new Set<string>();
+  let gasto = 0;
+  for (let vez = 0; vez < 4 * p.length; vez++) {
+    let achou: [number, number] | null = null;
+    for (let i = 0; i < p.length && !achou; i++) {
+      let longe = 0;
+      for (let j = i + 1; j <= fim; j++) {
+        if (j >= i + 2 && j >= ini && longe >= LONGE_DA_VEZ && D[p[i]][p[j]] <= PERTO_DA_VEZ && !aceitas.has(p[i] + ':' + p[j])) {
+          achou = [i, j];
+          break;
+        }
+        longe = Math.max(longe, D[p[i]][p[j]]);
+      }
+    }
+    if (!achou) break;
+    const [i, j] = achou, x = p[j], sem = p.slice(0, j).concat(p.slice(j + 1)), c0 = custo(p, D);
+    let melhor: number[] | null = null, cm = Infinity;
+    for (let pos = Math.max(i + 1, ini); pos <= Math.min(i + 3, j - 1); pos++) {
+      const q = sem.slice(0, pos).concat([x], sem.slice(pos)), cq = custo(q, D);
+      if (cq < cm) { cm = cq; melhor = q; }
+    }
+    if (melhor && cm - c0 <= SO_SE_POUPAR && gasto + Math.max(0, cm - c0) <= teto) { gasto += Math.max(0, cm - c0); p = melhor; }
+    else aceitas.add(p[i] + ':' + x);
+  }
+  return p;
+}
+
 // Vizinho mais próximo, busca local, e depois perturbações (double bridge) seguidas de busca local, ficando com a
 // melhor, até o tempo acabar ou SEM_MELHORA tentativas seguidas sem ganho. Só a busca local parava num ótimo local:
 // às 11:49 de 09/12 deixou quatro paradas a 1 min para o fim, 34 min contra 32 da ordem que o dono fez.
@@ -112,7 +148,7 @@ export function otimizar(n: number, D: Matriz, fixo: boolean, fimFixo = false, t
     if (cq <= ca + 1e-6) { atual = q; ca = cq; }
     if (cq < cm - 1e-6) { melhor = q; cm = cq; semGanho = -1; }
   }
-  return melhor;
+  return naoDeixarParaTras(melhor, D, ini, fim);
 }
 
 export interface GrupoNoMapa {
