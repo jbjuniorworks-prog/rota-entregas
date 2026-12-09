@@ -42,7 +42,9 @@ export type Operacao =
   // o id feito no celular: reenviado, o banco não põe de novo (035)
   | {tipo: 'relato'; id: string; texto: string; contexto: Record<string, unknown>}
   // o trecho da linha que ele largou e o caminho que fez no lugar (036, logica/desviosDaLinha.ts)
-  | {tipo: 'desvio'; id: string; quando: number; evitado: [number, number][]; feito: [number, number][]};
+  | {tipo: 'desvio'; id: string; quando: number; evitado: [number, number][]; feito: [number, number][]}
+  // o "Só esta entrega, hoje" (041, acoes/posicoes.ts): medição nossa, como o contador de botões
+  | {tipo: 'soHoje'; id: string; chave: string; unidade: string | null; metros: number};
 
 export interface ItemRegistro {
   tn: string;
@@ -91,6 +93,7 @@ export interface ClienteNuvem {
   comentarios(chaves: string[]): Promise<ComentarioDaNuvem[]>;
   relatar(id: string, texto: string, contexto: Record<string, unknown>): Promise<void>;
   registrarDesvio(id: string, quando: number, evitado: [number, number][], feito: [number, number][]): Promise<void>;
+  registrarSoHoje(id: string, chave: string, unidade: string | null, metros: number): Promise<void>;
   // um bloco do caminho gravado (037): [lat, lng, instante em ms, precisão em m]
   registrarCaminho(id: string, pontos: [number, number, number, number][]): Promise<void>;
   marcarComercial(chave: string): Promise<void>;
@@ -175,13 +178,16 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         await c.relatar(op.id, op.texto, op.contexto);
       } else if (op.tipo === 'desvio') {
         await c.registrarDesvio(op.id, op.quando, op.evitado, op.feito);
+      } else if (op.tipo === 'soHoje') {
+        await c.registrarSoHoje(op.id, op.chave, op.unidade, op.metros);
       } else {
         await c.apagarCorrecao(op.chave, op.lat, op.lng);
       }
       return 'ok';
     } catch (e) {
       if (e instanceof ErroNuvem && !e.deRede) {
-        const calado = op.tipo === 'observacao' || op.tipo === 'lugar' || op.tipo === 'registro' || op.tipo === 'uso';
+        // o soHoje também: é medição nossa, e antes de a 041 rodar a função não existe
+        const calado = op.tipo === 'observacao' || op.tipo === 'lugar' || op.tipo === 'registro' || op.tipo === 'uso' || op.tipo === 'soHoje';
         if (!calado) erro = 'o servidor recusou um envio (' + e.message + ')';
         return 'descartar';
       }

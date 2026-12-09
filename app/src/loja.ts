@@ -39,6 +39,8 @@ export interface Ui {
   // o "Porta errada? Estou aqui" na porta verificada de uma entrega com complemento, longe dela: a pergunta de qual
   // porta ele marca (acoes/posicoes.ts), com a leitura do GPS que vai valer para a resposta
   qualPorta: {id: string; lat: number; lng: number; precisao: number; metros: number; complemento: string} | null;
+  // o pino levado a 300 m ou mais da porta verificada (09/12): só esta entrega, hoje, ou a porta do endereço mudou
+  soHoje: {id: string; lat: number; lng: number; metros: number; prefixo: string; exibido: string} | null;
   // a localização que chegou pelo Compartilhar (a do cliente, pelo WhatsApp), esperando ele dizer de qual entrega é
   localRecebido: {lat: number; lng: number} | null;
   selecionada: string | null;
@@ -117,7 +119,7 @@ let geracao = 0;
 const ui: Ui = {
   tela: estado.paradas.length ? 'rota' : 'inicio', folha: 'proxima', escolhidas: [], grupos: [], pino: null, menu: false,
   // a Conferir que se abre pelo aviso do mapa é a das paradas que precisam dele
-  posicionando: null, marcandoLugar: null, qualPorta: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
+  posicionando: null, marcandoLugar: null, qualPorta: null, soHoje: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
   euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, irAte: null, giroManual: null, telaAntesDoRelato: null, manobras: null, podeInstalar: false,
   minimizado: lerMinimizado(), semEspaco: false,
 };

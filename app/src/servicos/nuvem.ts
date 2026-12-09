@@ -190,6 +190,10 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.rpc('registrar_desvio', {id_cliente_: id, quando_: new Date(quando).toISOString(), evitado_: evitado, feito_: feito});
       if (error) throw erro(error);
     },
+    async registrarSoHoje(id, chave, unidade, metros) {
+      const {error} = await s.rpc('registrar_so_hoje', {id_cliente_: id, chave_lugar_: chave, chave_unidade_: unidade, metros_: metros});
+      if (error) throw erro(error);
+    },
     async registrarCaminho(id, pontos) {
       const {error} = await s.rpc('registrar_caminho', {id_cliente_: id, pontos_: pontos});
       if (error) throw erro(error);
