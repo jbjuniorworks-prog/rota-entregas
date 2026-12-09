@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): na branch `bairro-do-item`
+## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): publicado em 08/12 (#117)
 
 - A planilha escreve o mesmo bairro de dois jeitos ("Areia Branca" e "Areia Branca -zona expanção."). Dois clientes
   do mesmo número chegam numa parada só, e ela fica com o bairro da primeira linha. Separada, a outra montava a chave
@@ -169,7 +169,7 @@ Fora da lista:
   (8211) no ponto da Shopee, a chácara, com o sim do dono; a de 02/12 continua guardada. O "14" sem complemento é
   outra casa, no fim da rua, e divide a chave do número com a chácara: apareceu 1 vez em 12 pacotes, e fica na chácara
   até alguém tocar Porta errada nele (as escritas novas do loteamento vieram 3 vezes).
-## A porta estimada (08/12, dono: "essas assim que estamos 'na sorte' melhor ser diferente mesmo"): na branch `porta-estimada`; falta o dono rodar a 040
+## A porta estimada (08/12, dono: "essas assim que estamos 'na sorte' melhor ser diferente mesmo"): publicado em 08/12 (#116); 040 rodada pelo dono em 08/12 (conferido: a coluna `estimada` responde)
 
 - `040_porta_estimada.sql`: `correcoes.estimada`. Só o admin a grava (o gatilho zera a de motorista). Na `posicoes_com`,
   a marca estimada não passa na frente de tudo nem conta como verificada: sai como `situacao = 'estimado'`. Uma entrega
