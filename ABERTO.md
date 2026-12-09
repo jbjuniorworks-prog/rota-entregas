@@ -154,7 +154,15 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## As mensagens do grupo que marcam o celular de teste (09/12, dono: "da pra fazer olhando as msg que te marcarem"): na branch `grupo-marcadas`
+## Arrumar o pino sem os outros no caminho (09/12, áudio do Luan num condomínio: "ficava apertando os outros pinos"): na branch `arrumar-sem-pinos-no-caminho`
+
+- Com o "Arrumar o pino" armado, o toque em cima de outro pino abria o cartão dele e não marcava nada. Agora os
+  outros pinos ficam translúcidos e o toque passa por todos até o mapa, que marca o lugar; o arrumado fica como
+  estava. Cancelou ou marcou, tudo volta. Só a classe `.arrumando` no mapa e no pino (Mapa.tsx, estilo.css).
+- `arrumar-pino.spec.ts`: o toque em cima de outro pino marca o lugar; os outros translúcidos e o arrumado não.
+  Cada um falhou sem a sua regra.
+
+## As mensagens do grupo que marcam o celular de teste (09/12, dono: "da pra fazer olhando as msg que te marcarem"): publicado em 09/12 (#120)
 
 - `npm run grupo -- vigiar` lê a notificação do WhatsApp do celular de teste a cada 20 s (adb `dumpsys`, sem abrir o
   app) e guarda só as mensagens de grupo com "@" para o celular, fora do repositório (`%LOCALAPPDATA%\rota-entregas\grupo`).
