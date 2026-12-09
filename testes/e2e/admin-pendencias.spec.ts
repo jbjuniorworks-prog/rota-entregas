@@ -462,7 +462,7 @@ for (const [tamanho, viewport] of [['celular', {width: 412, height: 915}], ['com
       page.on('dialog', d => d.accept());
       await page.locator('[data-revisar-item="49000100|2"] [data-revisar-marcar]').click();
       await clicarMapa(page, -10.96, -37.06);
-      await expect(aviso(page)).toContainText('Porta gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.');
+      await expect(aviso(page)).toContainText('Porta estimada gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.');
       await expect(page.locator('[data-marcada="49000100|2"]'), 'fica na lista das marcadas agora').toHaveCount(1);
       await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
       await expect(aviso(page)).toContainText('Desfeito: a porta voltou a ser a de antes.');

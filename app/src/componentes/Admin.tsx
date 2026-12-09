@@ -457,7 +457,7 @@ function ProcurarLugar() {
     else if (window.innerWidth < 900) window.scrollTo(0, 0);
     // depois de gravar, procura de novo: a porta nova aparece com a origem dela
     const texto = busca;
-    A.marcarLugar({endereco: l.endereco, gravar: async (lat, lng) => { await Adm.confirmarPosicao(l.chave, lat, lng); procurar(texto); }});
+    marcarComVolta(l.endereco, l.chave, {marcou: () => procurar(texto), desfez: () => procurar(texto)});
   };
   return <details open data-secao="Procurar um endereço">
     <summary>Procurar um endereço</summary>
@@ -501,18 +501,21 @@ function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
   });
 }
 
-// A marca que se grava de longe, pela revisão ou pelo placar (dono, 08/12: "estamos na sorte"): 15 s de Desfazer, que
-// tira a marca recém-gravada pela lixeira. Até o motorista tocar em Atualizar, o pino dele nem mudou.
-export interface MarcadaAgora {chave: string; endereco: string; id: number; quando: number}
+// A marca que se grava de longe, tocando no mapa ou colando o link do Google (dono, 08/12: "essas assim que estamos na
+// sorte melhor ser diferente"): vai como estimada (040), não verificada, e tem 15 s de Desfazer, que a tira pela
+// lixeira. Até o motorista tocar em Atualizar, o pino dele nem mudou.
+interface MarcadaAgora {chave: string; endereco: string; id: number; quando: number}
 interface AoMarcar {marcou: (m: MarcadaAgora | null) => void; desfez: (m: MarcadaAgora) => void}
 function marcarComVolta(endereco: string, chave: string, ao: AoMarcar) {
-  A.marcarLugar({endereco, gravar: async (lat, lng) => {
-    const id = await Adm.confirmarPosicao(chave, lat, lng);
-    const m = id == null ? null : {chave, endereco, id, quando: Date.now()};
-    ao.marcou(m);
-    if (!m) return;
-    return () => status('Porta gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.', 15000, () => { desfazerMarca(m, ao.desfez); });
-  }});
+  A.marcarLugar({endereco,
+    pergunta: `Gravar este ponto como a porta estimada de ${endereco}?\n\nOs motoristas veem o pino aqui, em laranja, como estimado. Quem entregar aqui o verifica; a marca de um motorista em outro lugar ganha dele.`,
+    gravar: async (lat, lng) => {
+      const {id, estimada} = await Adm.estimarPosicao(chave, lat, lng);
+      const m = id == null ? null : {chave, endereco, id, quando: Date.now()};
+      ao.marcou(m);
+      const msg = estimada ? 'Porta estimada gravada. Os celulares só mudam o pino quando o motorista toca em Atualizar.' : 'Porta gravada: ' + Adm.FALTA_040 + '.';
+      return () => status(msg, 15000, m ? () => { desfazerMarca(m, ao.desfez); } : null);
+    }});
 }
 async function desfazerMarca(m: MarcadaAgora, desfez: (m: MarcadaAgora) => void) {
   status('Desfazendo…');
@@ -554,7 +557,7 @@ function HistoricoDoLugar({l}: {l: Adm.LugarAchado}) {
   const marcarEntrada = (e: EntradaDoLugar) => {
     if (e.porta) mostrarNoMapa([{lat: e.porta.lat, lng: e.porta.lng, rotulo: 'P', texto: `A porta de "${e.complemento}" · ${l.endereco}`, cor: '#7c3aed'}]);
     else if (window.innerWidth < 900) window.scrollTo(0, 0);
-    A.marcarLugar({endereco: `${l.endereco} (${e.complemento})`, gravar: async (lat, lng) => { await Adm.confirmarPosicao(e.chave, lat, lng); setVez(v => v + 1); }});
+    marcarComVolta(`${l.endereco} (${e.complemento})`, e.chave, {marcou: () => setVez(v => v + 1), desfez: () => setVez(v => v + 1)});
   };
   const desfazer = async (e: EntradaDoLugar) => {
     if (!confirm(`Desfazer a separação de "${e.complemento}"?
@@ -1237,7 +1240,7 @@ function ParadasSemLocal({lista, recarregar}: {lista: SemLocal[]; recarregar: ()
   if (!lista.length) return null;
   const marcar = (p: SemLocal) => {
     if (window.innerWidth < 900) window.scrollTo(0, 0);
-    A.marcarLugar({endereco: p.endereco, gravar: async (lat, lng) => { await Adm.confirmarPosicao(p.chave!, lat, lng); recarregar(); }});
+    marcarComVolta(p.endereco, p.chave!, {marcou: recarregar, desfez: recarregar});
   };
   return <details open data-secao="Paradas de hoje sem local">
     <summary>Paradas de hoje sem local ({lista.length})</summary>

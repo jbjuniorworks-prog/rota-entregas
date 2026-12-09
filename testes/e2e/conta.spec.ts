@@ -309,7 +309,7 @@ test.describe('administrador', () => {
       await item.getByRole('button', {name: 'Marcar como admin'}).click();
       await expect(page.locator('[data-armado]')).toContainText('Rua Inventada, 77');
       await clicarMapa(page, -10.96, -37.04);
-      await expect(aviso(page)).toContainText('Porta gravada: vale para todos os motoristas');
+      await expect(aviso(page)).toContainText('Porta estimada gravada.');
       expect(nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo))
         .toEqual([expect.objectContaining({chave_lugar: '49000100|77', lat: -10.96, lng: -37.04})]);
     });
@@ -891,7 +891,7 @@ test.describe('administrador', () => {
       await lugar.getByRole('button', {name: 'Marcar como admin'}).click();
       await clicarMapa(page, -10.97, -37.05);
       await clicarMapa(page, -10.98, -37.06);
-      await expect(aviso(page)).toContainText('Porta gravada: vale para todos os motoristas');
+      await expect(aviso(page)).toContainText('Porta estimada gravada.');
       await expect(lugar, 'procurou de novo depois de gravar').toContainText('Marcada por quem administra.');
       expect(gravados()).toHaveLength(1);
       expect(gravados()[0].corpo).toMatchObject({chave_lugar: FLORES, lat: -10.97, lng: -37.05});

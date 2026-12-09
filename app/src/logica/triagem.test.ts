@@ -94,6 +94,7 @@ describe('o nome da situação, do jeito que se lê', () => {
     expect(situacaoDoLugar(lugar('a', [], {fonte: 'correcao', motoristas: 2, entregas: 0})).texto).toBe('Confirmada por 2 motoristas');
     expect(situacaoDoLugar(lugar('a', [], {fonte: 'correcao', motoristas: 1, entregas: 1})).texto).toBe('Confirmada na porta, com a entrega');
     expect(situacaoDoLugar(lugar('a', [], {situacao: null})).texto).toBe('Não vale: motorista desativado');
+    expect(situacaoDoLugar(lugar('a', [], {situacao: 'estimado', fonte: 'estimada'})).texto).toBe('Estimada por você, pelo mapa');
   });
 });
 
@@ -107,5 +108,6 @@ describe('a porta que vale para um endereço procurado', () => {
     expect(origemDaPorta({situacao: 'confirmado', fonte: 'correcao', motoristas: 1, entregas: 1}).detalhe).toBe('Por 1 marcação(ões) de motorista e 1 entrega(s).');
     expect(origemDaPorta({situacao: 'sugestao', fonte: 'correcao', motoristas: 1, entregas: 0})).toMatchObject({texto: 'Sugestão', detalhe: 'Marcada por um motorista, sem confirmar (1 marcação(ões) de motorista).'});
     expect(origemDaPorta({situacao: 'pouco', fonte: 'entrega', motoristas: 0, entregas: 1})).toMatchObject({texto: 'Sem confirmar', detalhe: 'Só 1 entrega(s), sem confirmar.'});
+    expect(origemDaPorta({situacao: 'estimado', fonte: 'estimada', motoristas: 1})).toMatchObject({texto: 'Estimada', detalhe: 'Marcada por quem administra, pelo mapa: ninguém entregou ali ainda.'});
   });
 });
