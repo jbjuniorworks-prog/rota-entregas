@@ -201,8 +201,11 @@ ${alvo.length} entrega(s), ${pacotes} pacote(s).`)) return;
   }, extra);
   comMinhaPosicao((lat, lng, precisao) => {
     // desfeita ou resetada enquanto o GPS respondia: a porta já não é desta entrega
-    const vivas = alvo.filter(p => p.entregue && loja.parada(p.id) === p);
-    if (!vivas.length) return;
+    const todas = alvo.filter(p => p.entregue && loja.parada(p.id) === p);
+    if (!todas.length) return;
+    // a do "Só hoje" foi entregue no lugar de hoje (09/12): a porta do endereço não aprende esse lugar
+    const vivas = todas.filter(p => !p.soHoje);
+    if (!vivas.length) { soEntregue('Só hoje em outro lugar: a porta do endereço não muda.'); return; }
     const margem = Math.round(precisao);
     // Com margem maior que a da passagem, a nuvem fica só com a correção, e correção sozinha chega
     // nos outros como sugestão. Mexer no pino assim não é o que o botão promete.

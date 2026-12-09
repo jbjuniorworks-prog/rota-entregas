@@ -14,7 +14,7 @@
 export const LEITURAS = new Set(['posicoes', 'comentarios_dos_lugares', 'comerciais_dos_lugares', 'lugares_conhecidos',
   'reclamacoes_dos_lugares', 'ancoras_de_cep', 'cobertura', 'contagem_das_rotas', 'marcas_em_conferencia',
   'relatos_recentes', 'abrir_link_do_mapa']);
-export const ESCRITAS = new Set(['registrar_posicoes', 'contar_uso', 'comentar', 'registrar_desvio', 'registrar_caminho',
+export const ESCRITAS = new Set(['registrar_posicoes', 'contar_uso', 'comentar', 'registrar_desvio', 'registrar_so_hoje', 'registrar_caminho',
   'relatar', 'nova_senha', 'nomear_ruas', 'mudar_papel', 'marcar_relato', 'devolver_da_lixeira', 'desfazer_separacao',
   'decidir_marcas', 'criar_ruas_das_entregas', 'criar_motorista', 'apagar_comentario', 'apagar_com_volta']);
 

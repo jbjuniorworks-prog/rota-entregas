@@ -61,6 +61,9 @@ export interface Parada {
   // link ou Compartilhar: é o Desfazer do cartão, que vale o dia todo (dono, 25/11). `grupo` junta
   // as entregas que mudaram no mesmo toque, que voltam juntas, como no aviso de 10 s.
   mudanca?: PortaAntes & {grupo: string};
+  // "Só esta entrega, hoje" (09/12): o pino foi para outro lugar só nesta rota, e a porta do endereço ficou. Guarda
+  // como ela estava, para o Desfazer. Com ela, a entrega não ensina a porta, e mexer de novo continua só hoje.
+  soHoje?: {lat: number | null; lng: number | null; exibido: string; precisao: Precisao; fonte?: string};
   // entregue, a nuvem disse depois que a porta ficou verificada (o pino da entregue não se mexe mais)
   portaVerificada?: boolean;
   // A cidade da linha da planilha. O censo e a busca são da cidade de cada entrega: com a de

@@ -154,7 +154,32 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## Arrumar o pino sem os outros no caminho (09/12, áudio do Luan num condomínio: "ficava apertando os outros pinos"): na branch `arrumar-sem-pinos-no-caminho`
+## Só esta entrega, hoje (09/12, dono: "uma cliente me mandou a localização do trabalho dela, como faríamos pra ter um endereço alternativo?"): publicado em 09/12 (#122); 041 rodada e conferida em 09/12
+
+- Era: levar o pino até outro lugar passava pelo `corrigirPosicao`, que guarda o ponto como a porta do endereço. O
+  trabalho da cliente virava a porta da casa, para o próximo pacote e para os outros motoristas. A entrega lá também
+  ensinava: a passagem do Entreguei e a porta do "Entreguei aqui".
+- Medido antes, nas marcas de 21/09 a 09/12: 491 movimentos de pino em endereço que já tinha porta verificada por
+  entrega com GPS. 80 deles a 300 m ou mais, 5,6 por semana nas últimas 8 semanas, uns 28 da conta do dono. 13
+  endereços se repetiram em dias diferentes. Não há degrau claro entre 150 e 300 m: o corte ficou em 300 m.
+- Agora: a 300 m ou mais de uma porta verificada, o Compartilhar, o link colado, o Marcar no mapa, o Estou aqui e o
+  "Pôr o pino aqui" perguntam: "Só esta entrega, hoje", "A porta do endereço mudou" ou Cancelar.
+  - O "só hoje" move só aquela parada, sem as irmãs. Não lembra nem grava porta, e a entrega (Entreguei e
+    "Entreguei aqui") não manda passagem nem porta.
+  - Mexer de novo no pino continua só hoje, e o Desfazer volta o pino para a porta.
+  - Abaixo de 300 m, ou sem porta verificada, como antes. O painel do Admin não passa por aqui.
+- A contagem é o `contar('so-hoje')` mais a 041 (`so_hoje`: chave do endereço, chave da unidade, metros).
+- `chaveUnidade` (`texto.ts`) dá `bl3|ap202` tanto para "Bloco 3 apto 202" quanto para "Ap 202 Bl 03". Nos 23.732
+  pacotes: 27% com unidade, nenhuma palavra lida como unidade, e 47% dos de condomínio com chave.
+- Ficou de fora:
+  - a pergunta dentro da "Qual porta você está marcando?": com complemento, o Estou aqui ainda não oferece o só hoje;
+  - na porta verificada, o Marcar no mapa pergunta "Mudar a porta verificada?" antes de saber o destino, e depois
+    esta;
+  - a tabela de lugares alternativos, só se a 041 mostrar repetição;
+  - o prédio sem a palavra "condomínio", reconhecido pelo histórico.
+- Próximo: em 2 ou 3 semanas, ler a `so_hoje`: quantas por semana, e quantas unidades repetem.
+
+## Arrumar o pino sem os outros no caminho (09/12, áudio do Luan num condomínio: "ficava apertando os outros pinos"): publicado em 09/12 (#121)
 
 - Com o "Arrumar o pino" armado, o toque em cima de outro pino abria o cartão dele e não marcava nada. Agora os
   outros pinos ficam translúcidos e o toque passa por todos até o mapa, que marca o lugar; o arrumado fica como

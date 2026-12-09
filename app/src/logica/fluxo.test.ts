@@ -304,6 +304,7 @@ describe('fila da nuvem', () => {
       async comentar(k, t) { chamadas.push(`comentario ${k} ${t}`); },
       async relatar(id, t) { chamadas.push(`relato ${id} ${t}`); },
       async registrarDesvio(id) { chamadas.push(`desvio ${id}`); },
+      async registrarSoHoje(id, k, u, m) { if (falhas.recusar) throw new ErroNuvem(falhas.recusar, false); chamadas.push(`so hoje ${id} ${k} ${u} ${m}`); },
       async registrarCaminho() {},
       async comentarios() { return []; },
       async marcarComercial(k) { await comercial('comercial ' + k); },
@@ -395,6 +396,22 @@ describe('fila da nuvem', () => {
     expect(f.pendentes()).toBe(0);
     f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1});
     expect(f.pendentes()).toBe(1);
+  });
+
+  // Antes de o dono rodar a 041, a função não existe: o "Só hoje" é medição nossa, não trabalho dele.
+  it('"Só hoje" recusado pelo servidor sai da fila sem aviso', async () => {
+    const f = criarFila(guardaNaMemoria()), {c} = servidor({recusar: 'function registrar_so_hoje does not exist'});
+    f.enfileirar({tipo: 'soHoje', id: 'so-hoje-teste-1', chave: '49000000|150', unidade: '49000000|150||cs7', metros: 500});
+    await f.enviar(c);
+    expect(f.erro()).toBe('');
+    expect(f.pendentes()).toBe(0);
+  });
+
+  it('"Só hoje" vai com o id do celular, a chave, a unidade e a distância', async () => {
+    const f = criarFila(guardaNaMemoria()), {c, chamadas} = servidor({});
+    f.enfileirar({tipo: 'soHoje', id: 'so-hoje-teste-1', chave: '49000000|150', unidade: null, metros: 500});
+    await f.enviar(c);
+    expect(chamadas).toEqual(['so hoje so-hoje-teste-1 49000000|150 null 500']);
   });
 
   it('contador recusado pelo servidor some sem assustar o motorista', async () => {
@@ -662,6 +679,7 @@ describe('desfazer correção já enviada', () => {
       comentar: async () => {},
       relatar: async () => {},
       registrarDesvio: async () => {},
+      registrarSoHoje: async () => {},
       registrarCaminho: async () => {},
       comentarios: async () => [],
       marcarComercial: async () => {},
