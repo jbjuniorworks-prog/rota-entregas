@@ -65,7 +65,7 @@ export interface LugarCorrigido {
   endereco: string;
   bairro: string;
   marcacoes: Marcacao[];
-  situacao: 'confirmado' | 'sugestao' | null;
+  situacao: 'confirmado' | 'sugestao' | 'estimado' | null;
   escolhida: {lat: number; lng: number} | null;
   // de onde veio a confirmação: 'admin', 'correcao' (motoristas) ou 'entrega' (só passagens)
   fonte?: string | null;
@@ -618,6 +618,20 @@ export async function confirmarPosicao(chave: string, lat: number, lng: number):
   falhou(error);
   const id = (data as {id?: number}[] | null)?.[0]?.id;
   return typeof id === 'number' ? id : null;
+}
+
+// A porta marcada pelo mapa, de longe (040, dono, 08/12: "essas que estamos na sorte melhor ser diferente"): chega
+// aos motoristas como estimada, não verificada. Sem a 040 rodada (a coluna não existe, ou o banco não deixa
+// gravá-la), grava como antes e diz que foi como verificada.
+export const FALTA_040 = 'falta rodar o supabase/040_porta_estimada.sql: a porta foi como verificada';
+export async function estimarPosicao(chave: string, lat: number, lng: number): Promise<{id: number | null; estimada: boolean}> {
+  const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng, estimada: true}).select('id');
+  if (error && (error.code === 'PGRST204' || error.code === '42501' || /estimada/.test(error.message || ''))) {
+    return {id: await confirmarPosicao(chave, lat, lng), estimada: false};
+  }
+  falhou(error);
+  const id = (data as {id?: number}[] | null)?.[0]?.id;
+  return {id: typeof id === 'number' ? id : null, estimada: true};
 }
 
 // Apagar com volta (039, dono, 07/12): as linhas vão para a lixeira do banco, inteiras, e voltam com o mesmo id. O

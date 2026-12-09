@@ -193,9 +193,10 @@ test.describe('Colar link do mapa no Admin', () => {
     const porta = {lat: -10.961234, lng: -37.048765};
     await copiar(page, linkDe(porta));
     await page.locator('[data-armado]').getByRole('button', {name: 'Colar link do mapa'}).click();
-    await expect(aviso(page)).toContainText('Porta gravada: vale para todos os motoristas');
-    expect(pergunta).toContain('Gravar este ponto como a porta de Rua das Flores, 900?');
-    expect(gravadas(nuvem)).toEqual([expect.objectContaining({chave_lugar: FLORES, ...porta})]);
+    await expect(aviso(page)).toContainText('Porta estimada gravada.');
+    // o ponto do Google é de onde o lugar diz que fica, não de onde alguém entregou: vai como estimada (040)
+    expect(pergunta).toContain('Gravar este ponto como a porta estimada de Rua das Flores, 900?');
+    expect(gravadas(nuvem)).toEqual([expect.objectContaining({chave_lugar: FLORES, ...porta, estimada: true})]);
   });
 });
 

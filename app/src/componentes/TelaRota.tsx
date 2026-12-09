@@ -559,6 +559,9 @@ function CartaoProxima() {
           ? 'Pino na porta do censo do IBGE, não onde a planilha punha: confira na porta.'
           : alvo.precisao === 'vizinha'
             ? 'Na porta da parada vizinha de mesmo número: confira na porta.'
+            // a marca que quem administra fez olhando o mapa (dono, 08/12: "estamos na sorte")
+            : alvo.precisao === 'estimado'
+              ? 'Pino estimado por quem administra, pelo mapa: ninguém entregou aqui ainda. Confira na porta.'
             : 'Número aproximado: confira na porta.'}</div>}
       </div>
     </div>

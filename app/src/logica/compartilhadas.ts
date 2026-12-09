@@ -5,10 +5,11 @@ export interface PosicaoCompartilhada {
   chave_lugar: string;
   lat: number;
   lng: number;
-  situacao: 'confirmado' | 'sugestao';
+  // estimado: a porta que quem administra marcou pelo mapa, sem ninguém ter entregado ali (040)
+  situacao: 'confirmado' | 'sugestao' | 'estimado';
   motoristas: number;
   entregas?: number;
-  fonte?: 'admin' | 'correcao' | 'entrega';
+  fonte?: 'admin' | 'correcao' | 'entrega' | 'estimada';
   minha: boolean;
 }
 
@@ -36,7 +37,7 @@ export function separarAsQueMovem(
   for (const r of resultados) {
     const ps = pendentes.filter(p => chaveDe(p) === r.chave_lugar);
     if (!ps.length) continue;
-    const leva = (r.situacao === 'confirmado' || r.minha)
+    const leva = (r.situacao === 'confirmado' || r.situacao === 'estimado' || r.minha)
       ? ps.filter(p => p.lat == null || p.lng == null || haversine(p as {lat: number; lng: number}, r) >= 30) : [];
     if (leva.length) { movem.push(r); entregas += leva.length; } else ficam.push(r);
   }
@@ -50,14 +51,26 @@ const ESCOLHA_DO_MOTORISTA = new Set(['manual']);
 
 export function aplicarCompartilhadas(
   paradas: Parada[], resultados: PosicaoCompartilhada[], chaveDe: (p: Parada) => string | null,
-): {confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number} {
+): {confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number} {
   const porChave = new Map(resultados.map(r => [r.chave_lugar, r]));
-  let confirmadas = 0, sugestoes = 0, minhas = 0, lembradasVerificadas = 0;
+  let confirmadas = 0, sugestoes = 0, minhas = 0, lembradasVerificadas = 0, estimadas = 0;
   for (const p of paradas) {
     if (p.entregue || ESCOLHA_DO_MOTORISTA.has(p.precisao)) continue;
     const k = chaveDe(p), r = k ? porChave.get(k) : undefined;
     if (!r) continue;
     const perto = p.lat != null && p.lng != null && haversine(p as {lat: number; lng: number}, r) < 30;
+    const antes = () => { if (p.lat != null && p.lng != null) p.candidatos = [{lat: p.lat, lng: p.lng, exibido: 'Posição de antes (planilha ou busca)', precisao: p.precisao, fonte: 'original'}, ...p.candidatos.filter(c => c.fonte !== 'original')]; };
+    // A porta que quem administra marcou pelo mapa (dono, 08/12: "essas que estamos na sorte melhor ser diferente"):
+    // o pino vai para ela, como a porta do censo, sem chamar de verificada nem travar o Arrumar o pino. A de antes
+    // fica em Conferir. Quem entregar ali a verifica; a marca de um motorista em outro lugar ganha dela (posicoes_com).
+    if (r.situacao === 'estimado') {
+      if (perto && p.precisao === 'estimado') continue;
+      antes();
+      Object.assign(p, {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
+      delete p.sugestao;
+      estimadas++;
+      continue;
+    }
     // O que o próprio motorista arrumou volta para ele em qualquer aparelho, mesmo sem
     // ninguém mais ter confirmado: arrumar uma entrega só faz sentido se fica arrumada.
     if (r.situacao === 'confirmado' || r.minha) {
@@ -68,7 +81,7 @@ export function aplicarCompartilhadas(
       if (perto && p.precisao === precisao) continue;
       // a que a memória do aparelho trouxe e a nuvem verificou: o aviso a conta uma vez só
       if (p.precisao === 'lembrado' && precisao === 'confirmado') lembradasVerificadas++;
-      if (p.lat != null && p.lng != null) p.candidatos = [{lat: p.lat, lng: p.lng, exibido: 'Posição de antes (planilha ou busca)', precisao: p.precisao, fonte: 'original'}, ...p.candidatos.filter(c => c.fonte !== 'original')];
+      antes();
       Object.assign(p, {lat: r.lat, lng: r.lng, precisao, exibido: comoFoiConfirmada(r),
         fonte: r.minha ? 'minha correcao' : 'outro motorista'});
       delete p.sugestao;
@@ -81,5 +94,5 @@ export function aplicarCompartilhadas(
       sugestoes++;
     }
   }
-  return {confirmadas, sugestoes, minhas, lembradasVerificadas};
+  return {confirmadas, sugestoes, minhas, lembradasVerificadas, estimadas};
 }
