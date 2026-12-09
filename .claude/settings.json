@@ -13,6 +13,16 @@
         "matcher": "Bash|PowerShell",
         "hooks": [{"type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ferramentas/sem-env.mjs\""}]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [{"type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ferramentas/grupo-marcadas.mjs\" relatar --inicio", "timeout": 15}]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [{"type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ferramentas/grupo-marcadas.mjs\" relatar", "timeout": 15}]
+      }
     ]
   }
 }
