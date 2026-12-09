@@ -154,7 +154,22 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A porta estimada (08/12, dono: "essas assim que estamos 'na sorte' melhor ser diferente mesmo"): na branch `porta-estimada`; falta o dono rodar a 040
+## O bairro de cada pacote na parada juntada (08/12, dono, na própria rota: "temos que entender isso hj, pra n se repetir no futuro"): publicado em 08/12 (#117)
+
+- A planilha escreve o mesmo bairro de dois jeitos ("Areia Branca" e "Areia Branca -zona expanção."). Dois clientes
+  do mesmo número chegam numa parada só, e ela fica com o bairro da primeira linha. Separada, a outra montava a chave
+  do complemento com esse bairro, que não sai do complemento: a porta ia para uma chave que a mesma entrega, chegando
+  sozinha, nunca procura. Agora cada item guarda o bairro da linha dele (`ItemDaParada.bairro`), e a separação na mão
+  (`separarParada`) e a que chega com a planilha (`conhecidasParaSeparar`) usam esse. Rota gravada antes não tem:
+  vale o da parada, como antes.
+- Medido nas portas de complemento gravadas: 3 de 59 chaves só saem com o bairro de outra linha, todas no Areia Branca.
+  Duas ficam a 3 m e 8 m da porta do número, que continua valendo para elas. A terceira (outro endereço) não tem
+  porta do número: copiar a marca para a chave certa espera o sim do dono.
+- O mesmo dia, sem código: um "14 c" de loteamento caía no fim da rua por uma marca minha de 02/12. Marca nova
+  (8211) no ponto da Shopee, a chácara, com o sim do dono; a de 02/12 continua guardada. O "14" sem complemento é
+  outra casa, no fim da rua, e divide a chave do número com a chácara: apareceu 1 vez em 12 pacotes, e fica na chácara
+  até alguém tocar Porta errada nele (as escritas novas do loteamento vieram 3 vezes).
+## A porta estimada (08/12, dono: "essas assim que estamos 'na sorte' melhor ser diferente mesmo"): publicado em 08/12 (#116); 040 rodada pelo dono em 08/12 (conferido: a coluna `estimada` responde)
 
 - `040_porta_estimada.sql`: `correcoes.estimada`. Só o admin a grava (o gatilho zera a de motorista). Na `posicoes_com`,
   a marca estimada não passa na frente de tudo nem conta como verificada: sai como `situacao = 'estimado'`. Uma entrega

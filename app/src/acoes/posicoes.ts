@@ -98,10 +98,10 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
 // segue a regra de sempre. Os condomínios não entram: ninguém separa apartamento por apartamento.
 // O mesmo para as entregas de complemento diferente do mesmo número, que a planilha não junta
 // (29/10): a que tem porta no seu complemento chega separada, e deixa a porta geral para as outras.
-const doItem = (p: Parada, texto: string) => chaveDaParada({texto, bairro: p.bairro, separada: true}, e().cidade);
+const doItem = (p: Parada, it: {texto: string; bairro?: string}) => chaveDaParada({texto: it.texto, bairro: it.bairro ?? p.bairro, separada: true}, e().cidade);
 const geral = (p: Parada) => chaveLugar(p.texto, p.bairro, e().cidade);
-const proprias = (p: Parada) => p.itens!.map(it => doItem(p, it.texto)).filter((k): k is string => !!k && k !== geral(p));
-const daSolta = (p: Parada) => { const k = doItem(p, p.texto); return k && k !== geral(p) ? k : null; };
+const proprias = (p: Parada) => p.itens!.map(it => doItem(p, it)).filter((k): k is string => !!k && k !== geral(p));
+const daSolta = (p: Parada) => { const k = doItem(p, p); return k && k !== geral(p) ? k : null; };
 const juntada = (p: Parada) => (p.itens?.length || 0) > 1;
 
 // As abertas cujo complemento tem porta na nuvem: as juntadas, a separar em pacotes, e as soltas, a marcar como
