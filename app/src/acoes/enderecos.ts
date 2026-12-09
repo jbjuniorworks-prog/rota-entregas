@@ -398,6 +398,13 @@ async function lerCompartilhado() {
       // texto é o que ele quis mandar, e entra linha a linha (dono, 30/11, com print).
       linhas.push(...(doTexto.length || files.length ? doTexto : texto.split('\n').map(l => l.trim()).filter(Boolean)));
     }
+    // A mesma planilha compartilhada de novo (08/12): tudo já estava na rota. Antes caía no "Não achei endereços" e
+    // levava para o Início, com a rota inteira carregada; pelo botão da planilha o app ficava e contava as repetidas.
+    if (!linhas.length && daPlanilha && !(daPlanilha.novas + daPlanilha.juntas) && daPlanilha.repetidas) {
+      irPara('rota');
+      status(`Essa planilha já está carregada: as ${daPlanilha.repetidas} entrega(s) dela já estão na rota.`, 8000);
+      return;
+    }
     if (!linhas.length && !(daPlanilha && daPlanilha.novas + daPlanilha.juntas)) {
       irPara('inicio');
       // a comanda com a porta não confirmada foi lida: pedir a planilha ou a lista não ajuda

@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import type {Page} from '@playwright/test';
-import {abrir, carregar, expect, montar, test, ROTA_A, ROTA_B} from './apoio';
+import {abrir, aviso, carregar, expect, montar, test, ROTA_A, ROTA_B} from './apoio';
 
 // Dono, 30/11, com print do arquivo vindo do WhatsApp: "ao compartilhar o arquivo, fica assim". O Android manda, junto com o
 // arquivo, o nome dele como título ("Documento de Jb"), e o app punha o título como uma parada a
@@ -59,4 +59,19 @@ test('um endereço escrito junto com o arquivo continua entrando', async ({page}
   await abrir(page);
   await compartilhar(page, 'Rua das Acácias, 10, Bairro Norte, CEP 49000-101');
   await expect.poll(async () => (await textos(page)).some(t => t.startsWith('Rua das Acácias, 10')), {timeout: 30_000}).toBe(true);
+});
+
+// 08/12, no celular de teste, com a rota do dono: compartilhar de novo a mesma planilha (o WhatsApp abre o app
+// pelo Compartilhar, e ele não lembra se já mandou) dizia "Não achei endereços…" e levava para o Início, com a
+// rota inteira carregada. Pelo botão da planilha o app dizia "0 parada(s) da planilha, N já existia(m)" e ficava.
+test('a mesma planilha compartilhada de novo fica na rota e diz que ela já está carregada', async ({page}) => {
+  await abrir(page);
+  await compartilhar(page, 'Documento de Jb');
+  await expect.poll(async () => (await textos(page)).length, {timeout: 30_000}).toBeGreaterThan(3);
+  await montar(page);
+  const antes = await textos(page);
+  await compartilhar(page, 'Documento de Jb');
+  await expect(aviso(page)).toContainText('Essa planilha já está carregada', {timeout: 30_000});
+  await expect(page.locator('#app')).toHaveClass(/\btela-rota\b/);
+  expect(await textos(page)).toEqual(antes);
 });
