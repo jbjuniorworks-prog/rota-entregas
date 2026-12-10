@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A entrega do lado deixada para o fim (09/12, dono, na rota às 11:49: "eu teria uma puta volta"): na branch `rota-sem-volta`
+## A entrega do lado deixada para o fim (09/12, dono, na rota às 11:49: "eu teria uma puta volta"): publicado em 09/12 (#123)
 
 - Era: às 11:49 o app mandou o dono para longe e deixou P21, P16, P18, P17 e P11, todas a 1 ou 2 min dele, para o fim.
   A conta (vizinho mais próximo, 2-opt, mover uma parada) parava num ótimo local, e contava com voltar ali no fim.
