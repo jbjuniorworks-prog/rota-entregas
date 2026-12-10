@@ -11,8 +11,10 @@ import type {Estado, Local, Parada, Perna, Ponto, Rota, RotaArea} from './tipos'
 // Pino que andou mais que isto desde a montagem já não é o ponto que o serviço mediu, e a ordem a
 // partir dele seria chute. Nesse caso fica como antes: "Refazer a rota", com rede.
 export const ANDOU_DEMAIS = 100;
-// A conta roda no toque do Entreguei: mais que isto e o botão parece travado.
-export const TEMPO_DA_CONTA = 300;
+// A conta roda no toque do Entreguei: mais que isto e o botão parece travado. Era 300; a busca nova (09/12) usa o
+// tempo que tiver, e no celular de teste batia nos 300 em 1 de cada 10 entregas. Com 150 a ordem saiu igual nas 30
+// rotas medidas (deixa para trás 9,0% com 40 ms no PC, uns 150 no celular, contra 9,0% com 300).
+export const TEMPO_DA_CONTA = 150;
 
 export interface Reorganizada {
   rota: Rota;

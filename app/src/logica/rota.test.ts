@@ -1,6 +1,6 @@
 import {haversine, juntarVizinhasDeMesmoNumero, marcarIsoladas, marcarNumerosIncoerentes, moverPeloBairro, noPino, proximaAPe, voltarDoBairro} from './geo';
 import {montarRota as montarRotaDoEstado} from './montagem';
-import {agruparPorEndereco, agruparVisitas, gruposNoMapa, blocos, custo, linkMapsVarios, matrizAproximada, otimizar, partesDoEndereco, trechoDesde, trechos} from './otimizacao';
+import {agruparPorEndereco, agruparVisitas, gruposNoMapa, blocos, custo, linkMapsVarios, matrizAproximada, naoDeixarParaTras, otimizar, partesDoEndereco, trechoDesde, trechos} from './otimizacao';
 import type {Parada, Ponto} from './tipos';
 
 let seq = 0;
@@ -179,6 +179,57 @@ describe('otimizar', () => {
     const {dur} = matrizAproximada(linha);
     const p = otimizar(linha.length, dur, false);
     expect(custo(p, dur)).toBeCloseTo(custo([0, 1, 2, 3, 4], dur), 6);
+  });
+
+  // Inventado: 2-opt e mover uma parada param aqui em 1823 s; a melhor ordem (todas as 8! testadas) é 1789 s.
+  it('sai do ótimo local em que a busca simples parava', () => {
+    const pts = [[-10.911, -37.0957], [-10.9163, -37.0822], [-10.9259, -37.0723], [-10.9035, -37.0733], [-10.9034, -37.0728],
+      [-10.9072, -37.0917], [-10.9297, -37.0926], [-10.9277, -37.1], [-10.9115, -37.0931]].map(([lat, lng]) => ({lat, lng}));
+    const {dur} = matrizAproximada(pts);
+    expect(Math.round(custo(otimizar(pts.length, dur, true), dur))).toBe(1789);
+  });
+
+  // Com sorteio sem semente, esta rota deu 4 ordens diferentes em 10 contas.
+  it('a mesma rota dá a mesma ordem', () => {
+    const pts = [...Array(40).keys()].map(i => ({lat: -10.93 + ((i * 53) % 61) / 1000 + (i % 3) / 5000, lng: -37.10 + ((i * 47) % 43) / 1000}));
+    const {dur} = matrizAproximada(pts);
+    const ordens = new Set([0, 1, 2, 3, 4].map(() => otimizar(pts.length, dur, true).join(',')));
+    expect(ordens.size).toBe(1);
+  });
+});
+
+// Dono, 09/12: a parada do lado ficava para o fim, e a volta até ela pesava. Linha reta, saída em 0, fim fixo
+// logo atrás da saída: ir a A e voltar passando pela parada N é o mais curto, e deixa N para trás.
+describe('não deixar para trás', () => {
+  const ponto = (metros: number) => ({lat: -10.93, lng: -37.10 + metros / 109300});
+  const montar = (n: number) => matrizAproximada([ponto(0), ponto(n), ponto(1500), ponto(n - 50)]).dur;
+
+  it('a parada a 1 min vem antes, se deixá-la para depois poupa menos de 2 min', () => {
+    const D = montar(-250); // deixar poupa 500 m, uns 96 s
+    expect(otimizar(4, D, true, true)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('fica para depois, se deixar poupa mais de 2 min', () => {
+    const D = montar(-500); // N a 96 s; deixar poupa 1000 m, uns 193 s
+    expect(otimizar(4, D, true, true)).toEqual([0, 2, 1, 3]);
+  });
+
+  it('cada ajuste vale até 2 min, mesmo com folga no teto', () => {
+    expect(naoDeixarParaTras([0, 2, 1, 3], montar(-500), 1, 2, Infinity)).toEqual([0, 2, 1, 3]);
+  });
+
+  // O mesmo desenho duas vezes, a 10 km uma da outra: cada ajuste custa 96 s, e os dois juntos passam do teto.
+  const duasVoltas = () => matrizAproximada([0, 1500, -250, -10000, -11500, -9750, -9700].map(ponto)).dur;
+
+  it('sem teto, as duas paradas vêm antes', () => {
+    expect(naoDeixarParaTras([0, 1, 2, 3, 4, 5, 6], duasVoltas(), 1, 5, Infinity)).toEqual([0, 2, 1, 3, 5, 4, 6]);
+  });
+
+  it('a regra inteira não acrescenta mais que o teto de 2 min: só o primeiro ajuste cabe', () => {
+    const D = duasVoltas(), ordem = [0, 1, 2, 3, 4, 5, 6];
+    const nova = naoDeixarParaTras(ordem.slice(), D, 1, 5);
+    expect(nova).toEqual([0, 2, 1, 3, 4, 5, 6]);
+    expect(custo(nova, D) - custo(ordem, D)).toBeLessThanOrEqual(120);
   });
 });
 
