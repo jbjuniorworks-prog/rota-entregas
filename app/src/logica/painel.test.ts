@@ -172,7 +172,7 @@ describe('rota para conferir', () => {
     ]);
   });
 
-  it('a rota na conta de quem administra só entra com uma marcação dele nela, feita depois de abrir', () => {
+  it('a rota na conta de quem administra, sem entrega, só entra com uma marcação dele nela, feita depois de abrir', () => {
     const rota = (id: string, arquivo: string) => ({id, motorista: 'Admin', motorista_id: 'adm', arquivo, criado_em: '2026-10-19T12:00:00Z', doAdmin: true});
     const rotas = [rota('marcada', '19-10-2026 Teste.xlsx'), rota('antes', '19-10-2026 Outra.xlsx'), rota('teste', '19-09-2026 Teste.xlsx')];
     const pacote = (rota_id: string, chave_lugar: string, lat: number | null = -10.9) => ({rota_id, chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em: null, lat, lng: -37});
@@ -186,6 +186,14 @@ describe('rota para conferir', () => {
     expect(d.linhas.map(l => l.id)).toEqual(['marcada']);
     // o teste some do painel inteiro: nem para conferir, nem parada sem local
     expect([d.paraConferir.length, d.semLocal.length, d.pontos.length]).toEqual([0, 0, 1]);
+  });
+  // dono, 11/12, com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar"
+  it('a rota na conta de quem administra entra com uma entrega dele, sem marcação nenhuma', () => {
+    const rota = (id: string) => ({id, motorista: 'Admin', motorista_id: 'adm', arquivo: 'planilha', criado_em: '2026-10-19T12:00:00Z', doAdmin: true});
+    const pacote = (rota_id: string, entregue_em: string | null) => ({rota_id, chave_lugar: '49000100|' + rota_id.length, endereco: 'Rua Teste, 1', entregue_em, lat: -10.9, lng: -37});
+    const d = resumirDia([rota('rodando'), rota('so-olhando')], [pacote('rodando', antes(5)), pacote('rodando', null), pacote('so-olhando', null)],
+      new Set(), {agora: AGORA});
+    expect(d.linhas.map(l => [l.id, l.situacao])).toEqual([['rodando', 'na rua']]);
   });
 });
 

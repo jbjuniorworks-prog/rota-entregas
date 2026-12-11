@@ -373,6 +373,23 @@ test.describe('administrador', () => {
       await expect(page.locator('[data-secao="Rotas para conferir"]')).toHaveCount(0);
     });
 
+    // Dono, 11/12, rodando a rota dele com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar".
+    test('rota na conta de quem administra entra no painel com uma entrega dele, sem marcação, e dá para revisar', async ({page, nuvem}) => {
+      const EU = '00000000-0000-4000-8000-000000000001';
+      const minha = (id: string) => ({id, dia: hojeMaceio(), arquivo: 'planilha', criado_em: antes(100), motorista_id: EU, perfis: {nome: 'Você Teste', papel: 'admin'}});
+      nuvem.tabelas = {
+        rotas: [minha('olhando'), minha('rodando')],
+        pacotes: [pacote('olhando', '49000100|1', 'Rua Teste, 1'), pacote('rodando', '49000100|2', 'Rua Teste, 2', {entregue_em: antes(10)}), pacote('rodando', '49000100|3', 'Rua Teste, 3')],
+        correcoes: [],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('[data-rota-hoje="rodando"]')).toContainText('Você Teste');
+      await expect(page.locator('[data-rota-hoje="rodando"]')).toContainText('1/2');
+      await expect(page.locator('[data-rota-hoje]')).toHaveCount(1);
+      await expect(page.locator('[data-revisar="rodando"]')).toBeVisible();
+    });
+
     // O César de 19/10 marcou cinco endereços de duas ruas parado num lugar só.
     test('em conferência, avisa quando endereços de ruas diferentes saíram do mesmo ponto', async ({page, nuvem}) => {
       const marca = (chave_lugar: string) => ({motorista_id: 'n1', chave_lugar, lat: -10.95, lng: -37.05, criado_em: antes(30), pendente: true, recusada: false});

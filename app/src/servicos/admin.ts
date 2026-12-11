@@ -218,7 +218,7 @@ export async function resumoDeHoje(rotas: RotaBase[], motoristas: string[], agor
       if (p.situacao === 'confirmado') confirmadas.add(p.chave_lugar);
     }
   }));
-  // as marcações de quem administra nos endereços das rotas da conta dele: sem uma, a rota é teste
+  // as marcações de quem administra nos endereços das rotas da conta dele: sem uma nem entrega, a rota é teste
   const doAdmin = hoje.filter(r => r.doAdmin);
   const chavesDoAdmin = [...new Set(pacotes.filter(p => doAdmin.some(r => r.id === p.rota_id)).map(p => p.chave_lugar).filter((k): k is string => !!k))];
   const donos = [...new Set(doAdmin.map(r => r.motorista_id).filter((x): x is string => !!x))];
