@@ -1125,8 +1125,11 @@ test.describe('administrador', () => {
       page.on('dialog', d => d.accept());
       const [LONGE, PERTO, PINO1, PINO2, PENDENTE] = ['49000100|1', '49000100|2', '49000100|3', '49000100|4', '49000100|5'];
       const pino = {lat: -10.95, lng: -37.05}, casa = {lat: -10.9185, lng: -37.05};
-      const doNovo = (chave: string, extra: Record<string, unknown>) => ({
-        motorista_id: 'm3', nome: 'César', chave_lugar: chave, endereco: `Rua E, ${chave.split('|')[1]}, Centro`, criado_em: new Date().toISOString(),
+      // Cada uma com a sua hora: as do pino vêm da mais nova para a mais antiga, e com o relógio da hora de criar a
+      // ordem dependia de as duas caírem no mesmo milissegundo (falhou na publicação do #125, 11/12).
+      const agora = Date.now();
+      const doNovo = (chave: string, extra: Record<string, unknown>, minutosAtras = 0) => ({
+        motorista_id: 'm3', nome: 'César', chave_lugar: chave, endereco: `Rua E, ${chave.split('|')[1]}, Centro`, criado_em: new Date(agora - minutosAtras * 60000).toISOString(),
         situacao: 'confirmado', lat_antes: null, lng_antes: null, situacao_antes: null, pino_lat: pino.lat, pino_lng: pino.lng, no_pino: false, ...extra,
       });
       nuvem.tabelas = {
@@ -1139,8 +1142,8 @@ test.describe('administrador', () => {
       nuvem.rpc = {marcas_em_conferencia: [
         doNovo(PERTO, {lat: -10.9502, lng: -37.05}),
         doNovo(LONGE, casa),
-        doNovo(PINO1, {...pino, no_pino: true}),
-        doNovo(PINO2, {...pino, no_pino: true}),
+        doNovo(PINO1, {...pino, no_pino: true}, 1),
+        doNovo(PINO2, {...pino, no_pino: true}, 2),
       ]};
 
       await abrir(page);
