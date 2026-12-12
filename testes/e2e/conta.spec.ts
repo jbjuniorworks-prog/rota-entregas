@@ -353,7 +353,7 @@ test.describe('administrador', () => {
 
     // Dono, 19/10: "minhas rotas só é pra ficar marcado quando eu marcar algum pino na rota
     // (entreguei aqui), de resto é somente eu testando".
-    test('rota na conta de quem administra só entra no painel com uma marcação dele nela', async ({page, nuvem}) => {
+    test('rota na conta de quem administra com uma marcação dele entra no painel, e a outra dele sem entrega não', async ({page, nuvem}) => {
       const EU = '00000000-0000-4000-8000-000000000001';
       const minha = (id: string, arquivo: string) => ({id, dia: hojeMaceio(), arquivo, criado_em: antes(100), motorista_id: EU, perfis: {nome: 'Você Teste', papel: 'admin'}});
       nuvem.tabelas = {
@@ -388,6 +388,27 @@ test.describe('administrador', () => {
       await expect(page.locator('[data-rota-hoje="rodando"]')).toContainText('1/2');
       await expect(page.locator('[data-rota-hoje]')).toHaveCount(1);
       await expect(page.locator('[data-revisar="rodando"]')).toBeVisible();
+    });
+
+    // Dono, 12/12, às 07h com a rota aberta e nenhuma entrega: "minha conta continua sem aparecer no administrador".
+    test('rota na conta de quem administra entra no painel desde que abre, e a cópia da de um motorista não', async ({page, nuvem}) => {
+      const EU = '00000000-0000-4000-8000-000000000001';
+      const minha = (id: string, at_id: string, min: number) => ({id, dia: hojeMaceio(), arquivo: 'planilha', at_id, criado_em: antes(min), motorista_id: EU, perfis: {nome: 'Você Teste', papel: 'admin'}});
+      nuvem.tabelas = {
+        rotas: [
+          {id: 'do-joao', dia: hojeMaceio(), arquivo: planilha('Joao Inventado'), at_id: 'AT-J', criado_em: antes(90), motorista_id: 'm1', perfis: {nome: 'João', papel: 'motorista'}},
+          minha('aberta', 'AT-EU', 60), minha('copia', 'AT-J', 30),
+        ],
+        pacotes: [pacote('do-joao', '49000100|1', 'Rua Teste, 1'), pacote('aberta', '49000100|2', 'Rua Teste, 2'), pacote('copia', '49000100|1', 'Rua Teste, 1')],
+        correcoes: [],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('[data-rota-hoje="aberta"]')).toContainText('Você Teste');
+      await expect(page.locator('[data-rota-hoje="aberta"]')).toContainText('Não começou');
+      await expect(page.locator('[data-revisar="aberta"]')).toBeVisible();
+      await expect(page.locator('[data-rota-hoje]')).toHaveCount(2);
+      await expect(page.locator('[data-rota-hoje="copia"]')).toHaveCount(0);
     });
 
     // O César de 19/10 marcou cinco endereços de duas ruas parado num lugar só.

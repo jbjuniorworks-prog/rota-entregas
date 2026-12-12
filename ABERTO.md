@@ -166,6 +166,20 @@ Fora da lista:
 - Teste instável: os de troca de conta com envio preso em `comercial.spec.ts` (:296 em 11/12, :464 em 09/12)
   falham uma vez na suíte inteira e passam sozinhos (10 de 10 e 25 de 25). Causa não identificada.
 
+## A rota do dono desde que abre, e as cópias de quem só olha (12/12, dono, às 07h sem entrega: "minha conta continua sem aparecer no administrador"; "Luan olhou e aparece lá"): na branch `admin-rota-desde-aberta`
+
+- Era: com o #125, a rota da conta dele só entrava em "Rotas de hoje" com a primeira entrega. E a planilha aberta de
+  novo com o mesmo AT, de quem só olhava, ia para "Rotas para conferir"; quando a original era a dele, ficava
+  escondida e a cópia do Luan ocupava a tabela como rota do Luan.
+- Agora (`resumirDia`, `painel.ts`):
+  - a rota da conta dele entra desde que abre, menos a que fica sem entrega num dia em que outra rota dele já tem;
+  - a mesma rota (o mesmo AT) aberta numa conta depois de outra, ou sem entrega quando a outra tem, sai do painel
+    inteiro, de qualquer conta. Com entrega, fica.
+- Pelo nome do arquivo só, sem AT, continua para conferir.
+- Medido nas 20 rotas da conta dele de 20/11 a 12/12: as 17 com entrega entram desde que abriram, e a cópia e as duas
+  sem entrega ficam fora. No painel de cada dia de 20/11 a 12/12, antes e depois, só mudaram 4 cópias sem entrega,
+  que saíram de "para conferir" ou da tabela (21/11, 26/11 e 12/12).
+
 ## A entrega do lado deixada para o fim (09/12, dono, na rota às 11:49: "eu teria uma puta volta"): publicado em 09/12 (#123)
 
 - Era: às 11:49 o app mandou o dono para longe e deixou P21, P16, P18, P17 e P11, todas a 1 ou 2 min dele, para o fim.
