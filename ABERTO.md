@@ -154,6 +154,19 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A entrega de quem administra vale como a de um motorista (12/12, Travessa Cruzeiro do Sul 460 de Mosqueiro: a porta da conta do dono, de um Entreguei de 06/12, ficava a ~600 m da casa): na branch `entrega-do-admin`, depende da 042
+
+- Era: toda correção da conta de quem administra tinha o peso dele, inclusive a que o Entreguei grava: passava na
+  frente de qualquer porta, sem disputa, e chegava como "verificado por quem administra". Medido em 12/12: das 376
+  correções que a conta dele fez ao entregar, 14 passaram por cima de uma porta já confirmada por motoristas (4 a mais
+  de 100 m).
+- Agora: o celular manda `da_entrega` na correção do Entreguei. A 042 a conta como a de um motorista, e longe de uma
+  porta confirmada ela nasce em disputa no Admin. As marcas de propósito (Admin, Estou aqui, Separar aqui, Definir,
+  Confirmar) continuam com o peso de quem administra.
+- Não teria evitado a 460 sozinha: lá ninguém tinha entregue antes. Quem pega esse caso é a sugestão da 043.
+- As correções de antes ficam como estavam: o banco não sabe quais foram de entrega.
+- A 042 roda antes do merge: sem a coluna, o banco recusa a correção do Entreguei e ela fica presa na fila.
+
 ## A rota do dono no painel do Admin (11/12, dono, com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar"): publicado em 11/12 (#125)
 
 - Era: a rota na conta de quem administra só entrava em "Rotas de hoje" com uma marcação de pino dele num endereço
@@ -171,7 +184,7 @@ Fora da lista:
 - Teste instável: os de troca de conta com envio preso em `comercial.spec.ts` (:296 em 11/12, :464 em 09/12)
   falham uma vez na suíte inteira e passam sozinhos (10 de 10 e 25 de 25). Causa não identificada.
 
-## A rota do dono desde que abre, e as cópias de quem só olha (12/12, dono, às 07h sem entrega: "minha conta continua sem aparecer no administrador"; "Luan olhou e aparece lá"): na branch `admin-rota-desde-aberta`
+## A rota do dono desde que abre, e as cópias de quem só olha (12/12, dono, às 07h sem entrega: "minha conta continua sem aparecer no administrador"; "Luan olhou e aparece lá"): publicado em 12/12 (#127)
 
 - Era: com o #125, a rota da conta dele só entrava em "Rotas de hoje" com a primeira entrega. E a planilha aberta de
   novo com o mesmo AT, de quem só olhava, ia para "Rotas para conferir"; quando a original era a dele, ficava
