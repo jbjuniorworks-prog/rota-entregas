@@ -1283,7 +1283,9 @@ test.describe('entreguei aqui, pelo pino', () => {
     await page.clock.install();
     const {ids, antes} = await tocarAqui(page, context, 8);
     await expect(aviso(page)).toContainText('com a porta marcada aqui (±8 m)');
-    await expect(aviso(page)).toContainText('Vai para os outros motoristas como porta confirmada');
+    // a PORTA fica a mais de 150 m do pino: desde a 043 o aviso diz sugestão (porta-da-entrega.spec.ts); perto do
+    // pino, "porta confirmada" (posicoes.spec.ts)
+    await expect(aviso(page)).toContainText('Longe do pino: vai para os outros como sugestão');
     expect(await paradas(page, ids)).toEqual(ids.map(() => ({entregue: true, lat: PORTA.latitude, lng: PORTA.longitude, precisao: 'manual'})));
 
     await expect.poll(() => enviados(nuvem, 'correcoes').length, {timeout: 20_000}).toBeGreaterThan(0);
