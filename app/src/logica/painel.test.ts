@@ -147,14 +147,38 @@ describe('rota para conferir', () => {
     expect(d.paraConferir).toEqual([]);
     expect(d.linhas.map(l => l.id).sort()).toEqual(['manha', 'tarde']);
   });
-  it('o mesmo AT aberto de novo é repetida, com qualquer nome de arquivo', () => {
+  // dono, 12/12: "Luan olhou e aparece lá". A mesma rota (o mesmo AT) aberta de novo, sem entrega, é alguém olhando
+  it('o mesmo AT aberto de novo, com qualquer nome de arquivo, sai do painel inteiro', () => {
     const rotas = [
       {id: 'primeira', motorista: 'Teste', at_id: 'AT20261019AAAAA', arquivo: '19-10-2026 Teste Da Silva.xlsx', criado_em: '2026-10-19T09:00:00Z'},
       {id: 'de-novo', motorista: 'Teste', at_id: 'AT20261019AAAAA', arquivo: 'DOC-20261019-WA0003.xlsx', criado_em: '2026-10-19T10:00:00Z'},
     ];
     const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: r.id === 'primeira' ? antes(30) : null, lat: -10.9, lng: -37.0}));
     const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Teste']});
-    expect(d.paraConferir.map(l => [l.id, l.suspeita])).toEqual([['de-novo', {tipo: 'repetida', por: 'at'}]]);
+    expect(d.paraConferir).toEqual([]);
+    expect(d.linhas.map(l => l.id)).toEqual(['primeira']);
+  });
+
+  it('a planilha de outro motorista aberta depois, com o mesmo AT, sai; a primeira fica, mesmo sem entrega', () => {
+    const rotas = [
+      {id: 'do-pedro', motorista: 'Pedro', at_id: 'AT20261019AAAAA', arquivo: '19-10-2026 Pedro Teste.xlsx', criado_em: '2026-10-19T09:00:00Z'},
+      {id: 'luan-olhando', motorista: 'Luan', at_id: 'AT20261019AAAAA', arquivo: '19-10-2026 Pedro Teste.xlsx', criado_em: '2026-10-19T09:30:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Pedro', 'Luan']});
+    expect(d.paraConferir).toEqual([]);
+    expect(d.linhas.map(l => l.id)).toEqual(['do-pedro']);
+  });
+
+  it('quem abriu depois e está entregando fica, e a primeira sem entrega sai', () => {
+    const rotas = [
+      {id: 'aberta-antes', motorista: 'Pedro', at_id: 'AT20261019AAAAA', arquivo: 'a.xlsx', criado_em: '2026-10-19T09:00:00Z'},
+      {id: 'fazendo', motorista: 'Luan', at_id: 'AT20261019AAAAA', arquivo: 'a.xlsx', criado_em: '2026-10-19T09:30:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: r.id === 'fazendo' ? antes(10) : null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Pedro', 'Luan']});
+    expect(d.linhas.map(l => l.id)).toEqual(['fazendo']);
+    expect(d.paraConferir).toEqual([]);
   });
 
   it('a parada sem pino por fazer entra uma vez por endereço; a entregue e a de rota para conferir, não', () => {
@@ -172,7 +196,7 @@ describe('rota para conferir', () => {
     ]);
   });
 
-  it('a rota na conta de quem administra, sem entrega, só entra com uma marcação dele nela, feita depois de abrir', () => {
+  it('a marcação dele, feita depois de abrir, faz a rota valer, e as outras dele no dia, sem entrega nem marcação, ficam fora', () => {
     const rota = (id: string, arquivo: string) => ({id, motorista: 'Admin', motorista_id: 'adm', arquivo, criado_em: '2026-10-19T12:00:00Z', doAdmin: true});
     const rotas = [rota('marcada', '19-10-2026 Teste.xlsx'), rota('antes', '19-10-2026 Outra.xlsx'), rota('teste', '19-09-2026 Teste.xlsx')];
     const pacote = (rota_id: string, chave_lugar: string, lat: number | null = -10.9) => ({rota_id, chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em: null, lat, lng: -37});
@@ -194,6 +218,32 @@ describe('rota para conferir', () => {
     const d = resumirDia([rota('rodando'), rota('so-olhando')], [pacote('rodando', antes(5)), pacote('rodando', null), pacote('so-olhando', null)],
       new Set(), {agora: AGORA});
     expect(d.linhas.map(l => [l.id, l.situacao])).toEqual([['rodando', 'na rua']]);
+  });
+});
+
+describe('a rota da conta de quem administra antes da primeira entrega', () => {
+  // dono, 12/12, às 07h com a rota aberta e nenhuma entrega: "minha conta continua sem aparecer no administrador"
+  const rota = (id: string, extra: Record<string, unknown> = {}) =>
+    ({id, motorista: 'Admin', motorista_id: 'adm', arquivo: 'planilha', criado_em: '2026-10-19T09:00:00Z', doAdmin: true, ...extra});
+  const pacote = (rota_id: string, entregue_em: string | null = null) =>
+    ({rota_id, chave_lugar: '49000100|' + rota_id, endereco: 'Rua Teste, 1', entregue_em, lat: -10.9, lng: -37});
+
+  it('entra assim que abre, sem entrega nem marcação', () => {
+    const d = resumirDia([rota('aberta', {at_id: 'AT1'})], [pacote('aberta')], new Set(), {agora: AGORA});
+    expect(d.linhas.map(l => [l.id, l.situacao])).toEqual([['aberta', 'não começou']]);
+  });
+
+  it('a cópia da planilha que um motorista abriu antes não entra', () => {
+    const joao = {id: 'joao', motorista: 'Teste', motorista_id: 'm1', arquivo: 'Teste.xlsx', criado_em: '2026-10-19T08:00:00Z', at_id: 'AT1'};
+    const d = resumirDia([joao, rota('copia', {at_id: 'AT1'})], [pacote('joao'), pacote('copia')], new Set(), {agora: AGORA});
+    expect(d.linhas.map(l => l.id)).toEqual(['joao']);
+    expect(d.paraConferir.map(l => l.id)).toEqual([]);
+  });
+
+  it('sem entrega, não entra quando outra rota dele no dia já tem entrega', () => {
+    const d = resumirDia([rota('rodando', {at_id: 'AT1'}), rota('outra', {at_id: 'AT2'})], [pacote('rodando', antes(5)), pacote('outra')],
+      new Set(), {agora: AGORA});
+    expect(d.linhas.map(l => l.id)).toEqual(['rodando']);
   });
 });
 

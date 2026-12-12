@@ -68,7 +68,7 @@ export interface LinhaDoDia extends RotaDoDia {
 // "outro motorista" diz só o que o nome do arquivo tem: as palavras que batem com o primeiro nome
 // de algum motorista e quem tem esse primeiro nome. Mais de uma pessoa possível é ambíguo, e a tela
 // diz isso em vez de escolher uma (antes ficava a primeira da lista).
-export type Suspeita = {tipo: 'outro dia'; dia: string} | {tipo: 'outro motorista'; palavras: string[]; nomes: string[]} | {tipo: 'repetida'; por: 'at' | 'nome'};
+export type Suspeita = {tipo: 'outro dia'; dia: string} | {tipo: 'outro motorista'; palavras: string[]; nomes: string[]} | {tipo: 'repetida'};
 
 // Outra rota de hoje que é a mesma: pelo AT quando as duas o têm; sem ele, só pelo nome do arquivo, que não prova
 // que a lista é a mesma.
@@ -137,17 +137,21 @@ const nomeDaPlanilha = (arquivo: string) => semAcento(arquivo).replace(/\(\d+\)/
 // Endereço é a chave do lugar; sem chave (sem número, sem CEP nem bairro), o próprio texto, que
 // conta como não verificado.
 // Dono, 19/10: "minhas rotas só é pra ficar marcado quando eu marcar algum pino na rota (entreguei
-// aqui), de resto é somente eu testando". A rota da conta de quem administra só entra com uma
-// marcação dele num endereço dela, feita depois de ela ser aberta, ou com uma entrega; sem isso some do painel
-// inteiro. A entrega conta desde 11/12 (dono, rodando com 10 entregas e nenhum pino marcado: "minha rota nunca
-// aparece aqui pra revisar"): quem só olha a planilha de outro não toca em Entreguei.
+// aqui), de resto é somente eu testando". A rota da conta de quem administra entra com uma marcação dele num
+// endereço dela, feita depois de ela ser aberta, ou com uma entrega (11/12). Sem nenhuma das duas, entra desde
+// que abre (12/12, dono, às 07h sem entrega: "minha conta continua sem aparecer no administrador"), menos a que
+// fica sem entrega num dia em que outra rota dele já tem: a planilha que ele só abriu para olhar. A cópia da
+// planilha de um motorista sai pela regra de baixo, a de todos. Nas 20 rotas da conta dele de 20/11 a 12/12, as
+// 17 com entrega entram desde que abriram, e a cópia e as duas sem entrega ficam fora.
 export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmadas: ReadonlySet<string>, opcoes: OpcoesDoDia = {}): Dia {
   const {agora = Date.now(), motoristas = [], marcasDoAdmin = [], comPosicao = new Set<string>()} = opcoes;
-  const deVerdade = (r: RotaDoDia) => {
+  const usada = (r: RotaDoDia) => {
     const chaves = new Set(pacotes.filter(p => p.rota_id === r.id).map(p => p.chave_lugar));
     return marcasDoAdmin.some(m => m.motorista_id === r.motorista_id && chaves.has(m.chave_lugar) && m.criado_em >= (r.criado_em || ''))
       || pacotes.some(p => p.rota_id === r.id && !!p.entregue_em);
   };
+  const temOutraUsada = (r: RotaDoDia) => rotas.some(o => o.id !== r.id && o.doAdmin && o.motorista_id === r.motorista_id && usada(o));
+  const deVerdade = (r: RotaDoDia) => usada(r) || !temOutraUsada(r);
   const todas = rotas.filter(r => !r.doAdmin || deVerdade(r)).map(r => {
     const ps = pacotes.filter(p => p.rota_id === r.id);
     const enderecos = new Set(ps.map(p => p.chave_lugar ?? 'texto:' + p.endereco.trim().toLowerCase()));
@@ -181,10 +185,17 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
     }
     return undefined;
   };
+  // Dono, 12/12: "já faz pra quando outros motoristas abrem pra olhar a rota. Luan olhou e aparece lá". A mesma
+  // rota (o mesmo AT) aberta numa conta depois de outra, ou sem entrega quando a outra já tem, é alguém olhando: sai
+  // do painel inteiro, de qualquer conta. Com entrega, alguém está fazendo, e fica. Pelo nome do arquivo só, sem AT,
+  // continua para conferir: o "(1)" do celular é quase sempre outra rota (04/12).
+  const soOlhando = (l: LinhaDoDia) => !l.entregues && !!l.at_id
+    && todas.some(o => o.id !== l.id && o.at_id === l.at_id && (o.entregues > 0 || (o.criado_em || '') < (l.criado_em || '')));
   const paraConferir: ParaConferir[] = [];
   const linhas: LinhaDoDia[] = [];
   for (const l of todas) {
-    const s = suspeitaDaRota(l.arquivo, hoje, l.motorista, motoristas, !!l.doAdmin, l.entregues) ?? (repetida(l) ? {tipo: 'repetida' as const, por: todas.some(o => mesmaPlanilha(l, o) && !!l.at_id && !!o.at_id) ? 'at' as const : 'nome' as const} : null);
+    if (soOlhando(l)) continue;
+    const s = suspeitaDaRota(l.arquivo, hoje, l.motorista, motoristas, !!l.doAdmin, l.entregues) ?? (repetida(l) ? {tipo: 'repetida' as const} : null);
     if (!s) { linhas.push(l); continue; }
     const parecida = parecidaCom(l, s);
     paraConferir.push({...l, suspeita: s, ...(parecida !== undefined ? {parecida} : {}),
