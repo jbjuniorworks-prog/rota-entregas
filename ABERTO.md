@@ -154,6 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O Entreguei longe do pino vira sugestão (12/12, depois da Travessa Cruzeiro do Sul 460 de Mosqueiro; dono: "Tenta entender o motivo que esta ocorrendo esses bugs pra nao ocorrer mais"): na branch `entrega-longe-sugestao`, depende da 043
+
+- Era: toda entrega a até 3 km do pino gravava a porta onde o GPS estava no toque, e ela chegava confirmada para todos.
+- Medido em 12/12, em 9.175 entregas desde 19/09, contra a entrega seguinte de outro motorista na mesma casa: até 150 m
+  do pino da rota, 3% erradas; de 150 m a 1 km, 50%; acima, 65%. 70% das erradas foram tocadas a até 30 m e 2 minutos
+  de outra entrega (várias casas do mesmo lugar). O padrão sozinho não serve de regra: nos casos com prova, aparece em
+  80 erradas e em 80 certas.
+- Agora: o Entreguei a 150 m ou mais do pino que ele seguia vai como `longe` (`entregueLonge`, `geo.ts`). A 043 não
+  conta essa correção para confirmar: chega aos outros como sugestão no Conferir, o pino deles fica, e a porta confirma
+  quando outra entrega cai no mesmo ponto. O aviso de quem entregou diz "Longe do pino: vai para os outros como
+  sugestão, até outra entrega confirmar." O "Separar aqui" é de propósito e fica de fora.
+- Custo: nas certas desse tipo (metade), mais um motorista vai pelo pino antigo antes de a porta confirmar.
+- Ler em 2 a 3 semanas: quantas correções `longe` por semana, quantas viraram confirmadas e em quanto tempo.
+- A 043 roda depois da 042 e antes do merge: sem a coluna, o banco recusa a correção e ela fica presa na fila.
 ## A entrega de quem administra vale como a de um motorista (12/12, Travessa Cruzeiro do Sul 460 de Mosqueiro: a porta da conta do dono, de um Entreguei de 06/12, ficava a ~600 m da casa): na branch `entrega-do-admin`, depende da 042
 
 - Era: toda correção da conta de quem administra tinha o peso dele, inclusive a que o Entreguei grava: passava na

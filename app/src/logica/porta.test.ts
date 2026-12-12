@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {haversine, LONGE_DA_PORTA, longeDaPorta, passaDaPorta} from './geo';
+import {entregueLonge, haversine, LONGE_DA_ENTREGA, LONGE_DA_PORTA, longeDaPorta, passaDaPorta} from './geo';
 
 // Pedro, 26/10: o "Entreguei aqui" dado na base gravou a porta a 18 km. Mais de 3 km do pino que
 // ele seguia, o GPS não é a porta; em 3 km, ainda vale.
@@ -40,5 +40,23 @@ describe('o GPS longe demais do pino não é a porta', () => {
 
   it('sem pino, não tem com o que comparar: fica a regra de sempre', () => {
     expect(longeDaPorta({lat: null, lng: null}, {lat: -10.9, lng: -37.0})).toBe(false);
+  });
+});
+
+// 12/12: o Entreguei a 150 m ou mais do pino estava errado metade das vezes; até ali, 3%. Esse vai como `longe` (043).
+describe('o Entreguei longe do pino', () => {
+  const pino = {lat: -11.06524, lng: -37.136334};
+  const aNorte = (metros: number) => {
+    let lo = 0, hi = 0.01;
+    for (let i = 0; i < 200; i++) { const meio = (lo + hi) / 2; if (haversine(pino, {lat: pino.lat + meio, lng: pino.lng}) < metros) lo = meio; else hi = meio; }
+    return {lat: pino.lat + hi, lng: pino.lng};
+  };
+  it('a partir de 150 m é longe; antes, não', () => {
+    expect(LONGE_DA_ENTREGA).toBe(150);
+    expect(entregueLonge(pino, aNorte(149))).toBe(false);
+    expect(entregueLonge(pino, aNorte(150))).toBe(true);
+  });
+  it('sem pino, não tem com o que comparar: não é longe', () => {
+    expect(entregueLonge({lat: null, lng: null}, aNorte(500))).toBe(false);
   });
 });

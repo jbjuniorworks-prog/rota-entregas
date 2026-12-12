@@ -114,9 +114,9 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.from('pacotes').update({entregue_em: quando}).eq('rota_id', rotaId).in('spx_tn', tns);
       if (error) throw erro(error);
     },
-    async inserirCorrecao(chave, lat, lng, daEntrega) {
+    async inserirCorrecao(chave, lat, lng, daEntrega, longe) {
       // só quando é: a correção de propósito sai como sempre saiu
-      const {error} = await s.from('correcoes').insert({chave_lugar: chave, lat, lng, ...(daEntrega ? {da_entrega: true} : {})});
+      const {error} = await s.from('correcoes').insert({chave_lugar: chave, lat, lng, ...(daEntrega ? {da_entrega: true} : {}), ...(longe ? {longe: true} : {})});
       if (error) throw erro(error);
     },
     async apagarCorrecao(chave, lat, lng) {

@@ -213,10 +213,12 @@ ${alvo.length} entrega(s), ${pacotes} pacote(s).`)) return;
     if (foraDaRegiao({lat, lng})) { soEntregue('O GPS deu um ponto fora da região das entregas.'); return; }
     const longe = vivas.find(p => longeDaPorta(p, {lat, lng}));
     if (longe) { soEntregue(longeDemais(longe as Ponto, {lat, lng}), ARRUMAR_DE_LONGE, {rotulo: PINO_AQUI, fazer: () => porOPinoAqui(longe, lat, lng, precisao)}); return; }
-    const {guardou} = portaDaEntrega(vivas, lat, lng, precisao);
-    status(`Entregue${quantas}, com a porta marcada aqui (±${margem} m).` + (guardou
-      ? ' Vai para os outros motoristas como porta confirmada.'
-      : ` ${faltaNaChave(vivas[0].texto)}, a porta vale só para hoje.`) + daqui, 10000, () => {
+    const {guardou, deLonge} = portaDaEntrega(vivas, lat, lng, precisao);
+    // longe do pino a nuvem guarda como sugestão (043): dizer "confirmada" seria mentir
+    status(`Entregue${quantas}, com a porta marcada aqui (±${margem} m).` + (!guardou
+      ? ` ${faltaNaChave(vivas[0].texto)}, a porta vale só para hoje.`
+      : deLonge ? ' Longe do pino: vai para os outros como sugestão, até outra entrega confirmar.'
+        : ' Vai para os outros motoristas como porta confirmada.') + daqui, 10000, () => {
       // desfazer a entrega volta a porta junto (desfazerPorta, em marcarEntregue)
       status(desfeita('Desfeito: a entrega voltou para a lista e o pino para onde estava.', desfazerEntrega()), 4000);
     }, {rotulo: 'Não foi na porta', fazer: () => naoFoiNaPorta(vivas)});

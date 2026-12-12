@@ -2,7 +2,7 @@
 import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
-import {haversine, longeDaPorta, marcarIsoladas, noPino, passaDaPorta} from '../logica/geo';
+import {entregueLonge, haversine, longeDaPorta, marcarIsoladas, noPino, passaDaPorta} from '../logica/geo';
 import type {Operacao} from '../logica/fila';
 import {avisoGuardou} from '../logica/memoria';
 import {medidor} from '../logica/telemetria';
@@ -965,10 +965,12 @@ export function cancelarQualPorta() {
 
 // A porta vista por quem acabou de entregar nela. Correção e passagem saem da MESMA leitura, e é
 // esse par no mesmo ponto que a `posicoes` da nuvem aceita como confirmação: o próximo motorista
-// já recebe a porta confirmada, sem esperar um segundo motorista passar lá. Sem as perguntas de
-// juntar do `corrigirPosicao`: estas já saíram da rota, não há parada para juntar com elas.
+// já recebe a porta confirmada, sem esperar um segundo motorista passar lá. Longe do pino que ele
+// seguia (`deLonge`), metade dessas portas estava errada (12/12): a nuvem a guarda como sugestão até
+// outra entrega cair no mesmo ponto (043). Sem as perguntas de juntar do `corrigirPosicao`: estas já
+// saíram da rota, não há parada para juntar com elas.
 // `daEntrega`: falso no "Separar aqui", que é de propósito e fica com o peso de quem administra (042).
-export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao: number, daEntrega = true): {guardou: boolean} {
+export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao: number, daEntrega = true): {guardou: boolean; deLonge: boolean} {
   const longe = ps.some(x => x.lat != null && x.lng != null && haversine(x as Ponto, {lat, lng}) > MUDOU_MUITO);
   // todas antes de lembrar qualquer uma: as do mesmo endereço dividem a mesma memória
   const quando = Date.now();
@@ -976,12 +978,14 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
     lat: p.lat, lng: p.lng, exibido: p.exibido, precisao: p.precisao, precisaoAntes: p.precisaoAntes, fonte: p.fonte,
     ...(p.sugestao ? {sugestao: p.sugestao} : {}), porta: {lat, lng}, memoria: memoria.fotografar(p), quando,
   }));
-  let guardou = false;
+  let guardou = false, deLonge = false;
   ps.forEach((p, i) => {
     const seguia = {lat: p.lat, lng: p.lng};
+    const desta = daEntrega && entregueLonge(seguia, {lat, lng});
+    deLonge ||= desta;
     delete p.sugestao;
     Object.assign(p, {lat, lng, precisao: 'manual', exibido: `Sua localização na porta (±${Math.round(precisao)} m)`, fonte: 'motorista', portaAntes: antes[i]});
-    guardou = memoria.lembrar(p, quando, true, daEntrega) || guardou;
+    guardou = memoria.lembrar(p, quando, true, daEntrega, desta) || guardou;
     const chave = chaveDaParada(p, e().cidade);
     if (chave) segurarPorta(p, chave, lat, lng, precisao, seguia);
   });
@@ -989,7 +993,7 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
   else desatualizarRota(longe);
   enviarFila();
   loja.mudou();
-  return {guardou};
+  return {guardou, deLonge};
 }
 
 // Todo desfazer da entrega passa aqui, do aviso ou da lista, e a porta que o "aqui" marcou volta

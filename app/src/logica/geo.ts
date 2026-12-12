@@ -20,6 +20,13 @@ export const NO_PINO = 30;
 export function noPino(seguia: {lat?: number | null; lng?: number | null}, gps: Ponto): boolean {
   return seguia.lat != null && seguia.lng != null && haversine({lat: seguia.lat, lng: seguia.lng}, gps) <= NO_PINO;
 }
+// O Entreguei a isto ou mais do pino que ele seguia vai para a nuvem como `longe` (043): chega aos outros como
+// sugestão, e só confirma a porta quando outra entrega cai no mesmo ponto. Medido em 12/12, em 9.175 entregas, contra a
+// entrega seguinte de outro motorista na mesma casa: até 150 m, 3% erradas; de 150 m a 1 km, 50%; acima, 65%.
+export const LONGE_DA_ENTREGA = 150;
+export function entregueLonge(seguia: {lat?: number | null; lng?: number | null}, gps: Ponto): boolean {
+  return seguia.lat != null && seguia.lng != null && haversine({lat: seguia.lat, lng: seguia.lng}, gps) >= LONGE_DA_ENTREGA;
+}
 // Pedro, 26/10: pôs em dia, na base, a rota da manhã, e o "Entreguei aqui" gravou como porta da
 // mercearia e de um condomínio da Chico Mendes o lugar onde ele estava, a 18 km, com GPS de ±4 m.
 // Mais longe que isto do pino que ele seguia, o GPS não é a porta de ninguém: a entrega vale, e
