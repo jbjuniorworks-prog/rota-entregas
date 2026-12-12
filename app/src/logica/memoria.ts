@@ -15,18 +15,19 @@ export interface Lembrada {
 // gravável: vai junto da parada para o desfazer que vem depois de o app ser reaberto
 export interface FotoDaMemoria {chave: string; valor?: Lembrada}
 
-export function criarMemoria(g: Guarda, cidade: () => string, aoGuardar: (chave: string, lat: number, lng: number) => void = () => {}) {
+export function criarMemoria(g: Guarda, cidade: () => string, aoGuardar: (chave: string, lat: number, lng: number, daEntrega: boolean) => void = () => {}) {
   const todas = () => g.ler<Record<string, Lembrada>>(CHAVES.memoria, {});
   const chave = (p: Parada) => chaveDaParada(p, cidade());
   return {
     quantas: () => Object.keys(todas()).length,
     esquecer: () => g.gravar(CHAVES.memoria, {}),
-    lembrar(p: Parada, agora = Date.now(), compartilhar = true): boolean {
+    // `daEntrega`: a porta vista no Entreguei, não marcada de propósito
+    lembrar(p: Parada, agora = Date.now(), compartilhar = true, daEntrega = false): boolean {
       const k = chave(p);
       if (!k || p.lat == null || p.lng == null) return false;
       const m = todas();
       m[k] = {lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), quando: agora, porta: chavePorta(p.texto) || undefined};
-      if (compartilhar) aoGuardar(k, m[k].lat, m[k].lng);
+      if (compartilhar) aoGuardar(k, m[k].lat, m[k].lng, daEntrega);
       return g.gravar(CHAVES.memoria, m);
     },
     fotografar(p: Parada): FotoDaMemoria | null {

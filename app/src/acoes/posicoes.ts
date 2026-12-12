@@ -980,7 +980,7 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
     const seguia = {lat: p.lat, lng: p.lng};
     delete p.sugestao;
     Object.assign(p, {lat, lng, precisao: 'manual', exibido: `Sua localização na porta (±${Math.round(precisao)} m)`, fonte: 'motorista', portaAntes: antes[i]});
-    guardou = memoria.lembrar(p) || guardou;
+    guardou = memoria.lembrar(p, quando, true, true) || guardou;
     const chave = chaveDaParada(p, e().cidade);
     if (chave) segurarPorta(p, chave, lat, lng, precisao, seguia);
   });

@@ -29,7 +29,8 @@ export interface PacoteNuvem {
 export type Operacao =
   | {tipo: 'rota'; chave: string; at_id: string | null; arquivo: string; pacotes: PacoteNuvem[]}
   | {tipo: 'entregue'; rota: string; tns: string[]; quando: string | null}
-  | {tipo: 'correcao'; chave: string; lat: number; lng: number}
+  // `daEntrega`: a porta vista no Entreguei. Para o banco (042), a de quem administra vale como a de um motorista.
+  | {tipo: 'correcao'; chave: string; lat: number; lng: number; daEntrega?: true}
   | {tipo: 'desfazerCorrecao'; chave: string; lat: number; lng: number}
   | {tipo: 'observacao'; chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}
   | {tipo: 'lugar'; nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}
@@ -78,7 +79,7 @@ export interface ClienteNuvem {
   criarRota(id: string, atId: string | null, arquivo: string): Promise<void>;
   inserirPacotes(rotaId: string, pacotes: PacoteNuvem[]): Promise<void>;
   marcarEntregue(rotaId: string, tns: string[], quando: string | null): Promise<void>;
-  inserirCorrecao(chave: string, lat: number, lng: number): Promise<void>;
+  inserirCorrecao(chave: string, lat: number, lng: number, daEntrega?: boolean): Promise<void>;
   apagarCorrecao(chave: string, lat: number, lng: number): Promise<void>;
   inserirObservacao(o: {chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}): Promise<void>;
   inserirLugar(l: {nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}): Promise<void>;
@@ -157,7 +158,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         if (!id) return 'descartar';
         await c.marcarEntregue(id, op.tns, op.quando);
       } else if (op.tipo === 'correcao') {
-        await c.inserirCorrecao(op.chave, op.lat, op.lng);
+        await c.inserirCorrecao(op.chave, op.lat, op.lng, !!op.daEntrega);
       } else if (op.tipo === 'observacao') {
         await c.inserirObservacao(op);
       } else if (op.tipo === 'lugar') {
