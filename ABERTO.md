@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A rota do dono no painel do Admin (11/12, dono, com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar"): na branch `admin-rota-com-entrega`
+## A rota do dono no painel do Admin (11/12, dono, com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar"): publicado em 11/12 (#125)
 
 - Era: a rota na conta de quem administra só entrava em "Rotas de hoje" com uma marcação de pino dele num endereço
   dela (regra de 19/10, para esconder os testes). No banco, de 20/11 a 09/12 todas as rotas dele com entrega tinham
@@ -163,6 +163,11 @@ Fora da lista:
   é a do João, mesmo AT) não têm entrega e continuam fora.
 - Ficou de fora: antes da primeira entrega a rota dele ainda não aparece; ainda não há como separar, sem entrega,
   a rota dele de uma planilha que ele só abriu para olhar.
+- A publicação só passou na terceira tentativa: na primeira falhou `conta.spec.ts:1124` (a conferência); na segunda,
+  `mapa.spec.ts:1724` (o toque no pino do condomínio), nas duas vezes de cada uma.
+  - O da conferência era o teste: ele esperava uma ordem fixa entre duas marcações criadas com o relógio da hora, e o
+    app as mostra da mais nova para a mais antiga. Consertado no #126.
+  - O do condomínio passa 10 de 10 aqui. Causa não identificada.
 - Teste instável: os de troca de conta com envio preso em `comercial.spec.ts` (:296 em 11/12, :464 em 09/12)
   falham uma vez na suíte inteira e passam sozinhos (10 de 10 e 25 de 25). Causa não identificada.
 
