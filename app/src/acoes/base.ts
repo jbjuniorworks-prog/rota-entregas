@@ -9,8 +9,8 @@ export const e = () => loja.e;
 export const ui = loja.ui;
 
 export const fila = criarFila(guarda);
-export const memoria = criarMemoria(guarda, () => e().cidade, (chave, lat, lng) => {
-  fila.enfileirar({tipo: 'correcao', chave, lat, lng});
+export const memoria = criarMemoria(guarda, () => e().cidade, (chave, lat, lng, daEntrega) => {
+  fila.enfileirar({tipo: 'correcao', chave, lat, lng, ...(daEntrega ? {daEntrega: true as const} : {})});
   enviarFila();
 });
 

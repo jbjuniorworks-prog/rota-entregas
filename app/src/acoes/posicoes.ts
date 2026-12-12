@@ -896,7 +896,7 @@ function separarAqui(p: Parada, complemento: string, lat: number, lng: number, p
   if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) { status('Porta não separada.', 3000); return; }
   marcarSeparada(p, e().cidade);
   contar(botao);
-  portaDaEntrega([p], lat, lng, precisao);
+  portaDaEntrega([p], lat, lng, precisao, false);
   status(`Separada: a entrada "${complemento}" tem a porta dela, aqui. A porta de ${enderecoCurto(p)} continua a mesma para os outros clientes.`, 8000);
 }
 
@@ -967,7 +967,8 @@ export function cancelarQualPorta() {
 // esse par no mesmo ponto que a `posicoes` da nuvem aceita como confirmação: o próximo motorista
 // já recebe a porta confirmada, sem esperar um segundo motorista passar lá. Sem as perguntas de
 // juntar do `corrigirPosicao`: estas já saíram da rota, não há parada para juntar com elas.
-export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao: number): {guardou: boolean} {
+// `daEntrega`: falso no "Separar aqui", que é de propósito e fica com o peso de quem administra (042).
+export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao: number, daEntrega = true): {guardou: boolean} {
   const longe = ps.some(x => x.lat != null && x.lng != null && haversine(x as Ponto, {lat, lng}) > MUDOU_MUITO);
   // todas antes de lembrar qualquer uma: as do mesmo endereço dividem a mesma memória
   const quando = Date.now();
@@ -980,7 +981,7 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
     const seguia = {lat: p.lat, lng: p.lng};
     delete p.sugestao;
     Object.assign(p, {lat, lng, precisao: 'manual', exibido: `Sua localização na porta (±${Math.round(precisao)} m)`, fonte: 'motorista', portaAntes: antes[i]});
-    guardou = memoria.lembrar(p) || guardou;
+    guardou = memoria.lembrar(p, quando, true, daEntrega) || guardou;
     const chave = chaveDaParada(p, e().cidade);
     if (chave) segurarPorta(p, chave, lat, lng, precisao, seguia);
   });

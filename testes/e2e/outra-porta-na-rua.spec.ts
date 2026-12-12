@@ -55,6 +55,17 @@ test('separar aqui: a porta do complemento fica onde ele está, e a do número n
   expect(correcoes()[0]).toMatchObject({lat: gps.lat, lng: gps.lng});
 });
 
+// A 042 tira o peso de quem administra da correção do Entreguei. O "Separar aqui" é de propósito: sai sem a marca.
+test('separar aqui é de propósito: a correção sai sem a marca da entrega', async ({page, context, nuvem}) => {
+  page.on('dialog', d => void d.accept());
+  await naOutraPorta(page, context);
+  await page.locator(`${PINO} [data-acao="outra-porta"]`).click();
+  const correcoes = () => nuvem.pedidos.filter(p => p.caminho === 'correcoes' && p.metodo === 'POST')
+    .flatMap(p => p.corpo as {chave_lugar: string; da_entrega?: boolean}[]);
+  await expect.poll(() => correcoes().length, {timeout: 20_000}).toBeGreaterThan(0);
+  expect(correcoes()[0]).not.toHaveProperty('da_entrega');
+});
+
 test('sem complemento não há outra porta: o botão não aparece', async ({page, context}) => {
   await abrir(page);
   await carregar(page, ROTA_A);
