@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## O Entreguei longe do pino vira sugestão (12/12, depois da Travessa Cruzeiro do Sul 460 de Mosqueiro; dono: "Tenta entender o motivo que esta ocorrendo esses bugs pra nao ocorrer mais"): na branch `entrega-longe-sugestao`, depende da 043
+## O Entreguei longe do pino vira sugestão (12/12, depois da Travessa Cruzeiro do Sul 460 de Mosqueiro; dono: "Tenta entender o motivo que esta ocorrendo esses bugs pra nao ocorrer mais"): publicado em 12/12 (#129, 043 rodada pelo dono)
 
 - Era: toda entrega a até 3 km do pino gravava a porta onde o GPS estava no toque, e ela chegava confirmada para todos.
 - Medido em 12/12, em 9.175 entregas desde 19/09, contra a entrega seguinte de outro motorista na mesma casa: até 150 m
@@ -167,8 +167,10 @@ Fora da lista:
   sugestão, até outra entrega confirmar." O "Separar aqui" é de propósito e fica de fora.
 - Custo: nas certas desse tipo (metade), mais um motorista vai pelo pino antigo antes de a porta confirmar.
 - Ler em 2 a 3 semanas: quantas correções `longe` por semana, quantas viraram confirmadas e em quanto tempo.
-- A 043 roda depois da 042 e antes do merge: sem a coluna, o banco recusa a correção e ela fica presa na fila.
-## A entrega de quem administra vale como a de um motorista (12/12, Travessa Cruzeiro do Sul 460 de Mosqueiro: a porta da conta do dono, de um Entreguei de 06/12, ficava a ~600 m da casa): na branch `entrega-do-admin`, depende da 042
+- A 043 rodou depois da 042, antes do merge; as colunas e a `posicoes_com` responderam pela API em 12/12. Ainda
+  não visto num celular.
+
+## A entrega de quem administra vale como a de um motorista (12/12, Travessa Cruzeiro do Sul 460 de Mosqueiro: a porta da conta do dono, de um Entreguei de 06/12, ficava a ~600 m da casa): publicado em 12/12 (#128, 042 rodada pelo dono)
 
 - Era: toda correção da conta de quem administra tinha o peso dele, inclusive a que o Entreguei grava: passava na
   frente de qualquer porta, sem disputa, e chegava como "verificado por quem administra". Medido em 12/12: das 376
@@ -179,7 +181,8 @@ Fora da lista:
   Confirmar) continuam com o peso de quem administra.
 - Não teria evitado a 460 sozinha: lá ninguém tinha entregue antes. Quem pega esse caso é a sugestão da 043.
 - As correções de antes ficam como estavam: o banco não sabe quais foram de entrega.
-- A 042 roda antes do merge: sem a coluna, o banco recusa a correção do Entreguei e ela fica presa na fila.
+- A 042 rodou antes do merge. A regra da disputa não se lê pela API: aparece na primeira entrega do dono longe de
+  uma porta confirmada.
 
 ## A rota do dono no painel do Admin (11/12, dono, com 10 entregas e nenhum pino marcado: "minha rota nunca aparece aqui pra revisar"): publicado em 11/12 (#125)
 
