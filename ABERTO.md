@@ -154,6 +154,20 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A entrada da porta (15/12, dono, com o print da Rua Josefina Leite 22: "sempre pela rua K, mas é por cima, aí é uma puta volta"; "pensei que já estava funcionando assim, a gente na rua criando caminhos"): publicado em 15/12 (#131, 044 rodada pelo dono)
+
+- Era: os desvios (036) e os caminhos (037) só eram gravados; nada no app os lia. A linha ia até o ponto de rua mais
+  perto da porta, que na Josefina 22 é a Rua K, sem passagem, a 88 m dela. Em 14/12 a volta custou ~1,4 km.
+- Agora: no Entreguei, se ele chegou à porta por outro lado que não o fim da linha do app, o trecho dos últimos minutos
+  até a porta vai para `entradas` (`entradaDoRastro`, `entradaDaPorta.ts`). Nas rotas seguintes, de qualquer motorista,
+  a linha e os tempos vão até o começo do trecho e a linha segue o trecho até a porta.
+- Medido em 15/12: das 1.462 chegadas com porta desde 06/12 (919 com caminho), só 10 portas ficam a 40 m ou mais de
+  qualquer rua do mapa, e 2 delas foram entradas por outro lado. É um conserto para poucas portas, as que custam a volta.
+- Josefina 22: a entrada foi gravada a partir do caminho de 14/12 (id 1, na conta do dono), depois da 044.
+- A 044 rodou antes do merge; tabela e funções responderam pela API em 15/12. Ainda não visto num celular na rua.
+- Fica para depois: tirar entradas dos caminhos já gravados (037), ver e apagar no Admin, Waze e Maps até a entrada,
+  usar os desvios repetidos, mandar ao OpenStreetMap as ruas que faltam.
+
 ## O Entreguei longe do pino vira sugestão (12/12, depois da Travessa Cruzeiro do Sul 460 de Mosqueiro; dono: "Tenta entender o motivo que esta ocorrendo esses bugs pra nao ocorrer mais"): publicado em 12/12 (#129, 043 rodada pelo dono)
 
 - Era: toda entrega a até 3 km do pino gravava a porta onde o GPS estava no toque, e ela chegava confirmada para todos.
