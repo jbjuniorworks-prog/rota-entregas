@@ -223,6 +223,22 @@ describe('montar rota', () => {
     expect(rota.areas[0].ordem).toHaveLength(4);
     expect(rota.mlDist).toBeGreaterThanOrEqual(rota.dist - 1e-6);
   });
+  // A entrada da porta (044): o serviço de ruas mede até a entrada, não até a rua mais perto do pino, que pode não ter
+  // passagem. O ponto guardado nos tempos continua o pino: é com ele que se vê se o pino andou (reorganizar.ts).
+  it('com a entrada da porta, os tempos são medidos até a entrada', async () => {
+    const e = estadoVazio();
+    adicionarDaPlanilha(e, B, () => false);
+    const q = e.paradas[1];
+    const entrada: [number, number] = [q.lat! + 0.0017, q.lng!];
+    q.entrada = [entrada, [q.lat!, q.lng!]];
+    const pedidos: {lat: number; lng: number}[][] = [];
+    await montarRota(e, {...servicos, matriz: async pts => { pedidos.push(pts); return servicos.matriz(pts); }});
+    const pts = pedidos.flat();
+    expect(pts.some(x => x.lat === entrada[0] && x.lng === entrada[1])).toBe(true);
+    expect(pts.some(x => x.lat === q.lat && x.lng === q.lng)).toBe(false);
+    const visita = e.rota!.areas[0].tempos!.visitas.find(v => v.ids.includes(q.id))!;
+    expect([visita.lat, visita.lng]).toEqual([q.lat, q.lng]);
+  });
   it('áreas com prazo vêm primeiro', async () => {
     const e = estadoVazio();
     adicionarDaPlanilha(e, B, () => false);

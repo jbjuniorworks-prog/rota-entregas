@@ -1,3 +1,4 @@
+import {alvoDaLinha} from './entradaDaPorta';
 import {haversine} from './geo';
 import {agruparVisitas, custo, otimizar, type Matriz, type Visita} from './otimizacao';
 import type {Area, Estado, Local, Parada, Ponto, Rota, TemposDaArea} from './tipos';
@@ -45,7 +46,10 @@ export async function montarRota(e: Estado, s: ServicosDeRota, aviso: (m: string
     const alvos = pendentesDa(e, a.id);
     const fim: Local | null = a === areas[areas.length - 1] && e.fim ? e.fim : null;
     const visitas = agruparVisitas(alvos);
-    const pts: Ponto[] = [...(pos ? [pos] : []), ...visitas.map(v => v.ponto), ...(fim ? [fim] : [])];
+    // Com a entrada da porta (044), o tempo até a visita é o de chegar à entrada, não à rua mais perto do pino, que pode
+    // não ter passagem. Os pontos guardados nos tempos continuam os pinos: é com eles que se vê se um pino andou.
+    const ate = (v: Visita): Ponto => { const q = v.ps.find(x => x.entrada); return q ? alvoDaLinha(q) : v.ponto; };
+    const pts: Ponto[] = [...(pos ? [pos] : []), ...visitas.map(ate), ...(fim ? [fim] : [])];
     const M = await s.matriz(pts);
     if (!M.porRuas) { rota.porRuas = false; if (M.motivo) rota.motivoSemRuas = M.motivo; }
     const melhor = pts.length === 1 ? [0] : otimizar(pts.length, M.dur, !!pos, !!fim);
