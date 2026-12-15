@@ -195,6 +195,19 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.rpc('registrar_so_hoje', {id_cliente_: id, chave_lugar_: chave, chave_unidade_: unidade, metros_: metros});
       if (error) throw erro(error);
     },
+    async registrarEntrada(id, chave, trecho) {
+      const {error} = await s.rpc('registrar_entrada', {id_cliente_: id, chave_lugar_: chave, trecho_: trecho});
+      if (error) throw erro(error);
+    },
+    async entradas(chaves) {
+      const saida = [];
+      for (let i = 0; i < chaves.length; i += 400) {
+        const {data, error} = await s.rpc('entradas_dos_lugares', {chaves: chaves.slice(i, i + 400)});
+        if (error) throw erro(error);
+        saida.push(...(data || []));
+      }
+      return saida;
+    },
     async registrarCaminho(id, pontos) {
       const {error} = await s.rpc('registrar_caminho', {id_cliente_: id, pontos_: pontos});
       if (error) throw erro(error);

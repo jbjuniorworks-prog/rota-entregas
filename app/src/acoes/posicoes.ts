@@ -2,6 +2,7 @@
 import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
+import {aplicarEntradas} from '../logica/entradaDaPorta';
 import {entregueLonge, haversine, longeDaPorta, marcarIsoladas, noPino, passaDaPorta} from '../logica/geo';
 import type {Operacao} from '../logica/fila';
 import {avisoGuardou} from '../logica/memoria';
@@ -85,6 +86,14 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
       if (!valeAinda()) return vazia();
       aplicarComentarios(e().paradas, r, clienteDe);
     }
+  } catch {}
+  if (!valeAinda()) return vazia();
+  // A entrada da porta (044), pela chave da porta. Separada: sem a 044 rodada ela falha calada. A rota não é
+  // refeita por isso (a ordem mudaria no meio da rua): o caminho até a próxima é pedido de novo, já até a entrada.
+  try {
+    const r = await medidor.medir('banco', () => c.entradas(chaves));
+    if (!valeAinda()) return vazia();
+    if (aplicarEntradas(e().paradas, r, chaveDe)) { ui.desvio = null; ui.manobras = null; }
   } catch {}
   if (!valeAinda()) return vazia();
   loja.mudou();

@@ -17,6 +17,7 @@ import {abrir, irPara, telaBase} from './navegacao';
 import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar';
 import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
+import {aprenderEntrada} from './desvio';
 
 // Quando vale a posição que o mapa já vem seguindo, em vez de pedir uma nova ao GPS.
 const RECENTE = 30000;
@@ -156,6 +157,8 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
     });
     if (aPe) { try { navigator.vibrate?.(200); } catch {} }
   }
+  // por onde ele chegou, se não foi pelo fim da linha do app (044): antes de a porta andar para o GPS
+  if (entregue) aprenderEntrada(p);
   if (entregue && comGps) guardarPassagem(p);
   if (p.rota && p.pacotes && p.pacotes.length) {
     fila.enfileirar({tipo: 'entregue', rota: p.rota, tns: p.pacotes, quando: entregue ? new Date(p.entregueEm!).toISOString() : null});

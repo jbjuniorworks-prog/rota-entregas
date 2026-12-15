@@ -78,6 +78,9 @@ export interface Parada {
   separada?: boolean;
   // o pino da planilha, em metros, das portas do próprio CEP no censo, quando passa de 10 km (longeDoCep.ts)
   longeDoCep?: number;
+  // A entrada da porta (044): o trecho que um motorista fez da rua até esta porta, quando chegou por outro lado que não
+  // o fim da linha do app. A linha vai até o primeiro ponto e segue o trecho (logica/entradaDaPorta.ts).
+  entrada?: [number, number][];
 }
 
 export interface ItemDaParada {

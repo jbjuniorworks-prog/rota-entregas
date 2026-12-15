@@ -223,6 +223,22 @@ describe('montar rota', () => {
     expect(rota.areas[0].ordem).toHaveLength(4);
     expect(rota.mlDist).toBeGreaterThanOrEqual(rota.dist - 1e-6);
   });
+  // A entrada da porta (044): o serviço de ruas mede até a entrada, não até a rua mais perto do pino, que pode não ter
+  // passagem. O ponto guardado nos tempos continua o pino: é com ele que se vê se o pino andou (reorganizar.ts).
+  it('com a entrada da porta, os tempos são medidos até a entrada', async () => {
+    const e = estadoVazio();
+    adicionarDaPlanilha(e, B, () => false);
+    const q = e.paradas[1];
+    const entrada: [number, number] = [q.lat! + 0.0017, q.lng!];
+    q.entrada = [entrada, [q.lat!, q.lng!]];
+    const pedidos: {lat: number; lng: number}[][] = [];
+    await montarRota(e, {...servicos, matriz: async pts => { pedidos.push(pts); return servicos.matriz(pts); }});
+    const pts = pedidos.flat();
+    expect(pts.some(x => x.lat === entrada[0] && x.lng === entrada[1])).toBe(true);
+    expect(pts.some(x => x.lat === q.lat && x.lng === q.lng)).toBe(false);
+    const visita = e.rota!.areas[0].tempos!.visitas.find(v => v.ids.includes(q.id))!;
+    expect([visita.lat, visita.lng]).toEqual([q.lat, q.lng]);
+  });
   it('áreas com prazo vêm primeiro', async () => {
     const e = estadoVazio();
     adicionarDaPlanilha(e, B, () => false);
@@ -305,6 +321,8 @@ describe('fila da nuvem', () => {
       async relatar(id, t) { chamadas.push(`relato ${id} ${t}`); },
       async registrarDesvio(id) { chamadas.push(`desvio ${id}`); },
       async registrarSoHoje(id, k, u, m) { if (falhas.recusar) throw new ErroNuvem(falhas.recusar, false); chamadas.push(`so hoje ${id} ${k} ${u} ${m}`); },
+      async registrarEntrada(id, k, t) { if (falhas.recusar) throw new ErroNuvem(falhas.recusar, false); chamadas.push(`entrada ${id} ${k} ${t.length}`); },
+      async entradas() { return []; },
       async registrarCaminho() {},
       async comentarios() { return []; },
       async marcarComercial(k) { await comercial('comercial ' + k); },
@@ -412,6 +430,22 @@ describe('fila da nuvem', () => {
     f.enfileirar({tipo: 'soHoje', id: 'so-hoje-teste-1', chave: '49000000|150', unidade: null, metros: 500});
     await f.enviar(c);
     expect(chamadas).toEqual(['so hoje so-hoje-teste-1 49000000|150 null 500']);
+  });
+
+  // Antes de o dono rodar a 044, a função não existe: a entrada é aprendizado do app, não trabalho dele.
+  it('entrada da porta recusada pelo servidor sai da fila sem aviso', async () => {
+    const f = criarFila(guardaNaMemoria()), {c} = servidor({recusar: 'function registrar_entrada does not exist'});
+    f.enfileirar({tipo: 'entrada', id: 'entrada-teste-1', chave: '49000000|22', trecho: [[-11, -37], [-11.001, -37]]});
+    await f.enviar(c);
+    expect(f.erro()).toBe('');
+    expect(f.pendentes()).toBe(0);
+  });
+
+  it('entrada da porta vai com o id do celular, a chave e o trecho', async () => {
+    const f = criarFila(guardaNaMemoria()), {c, chamadas} = servidor({});
+    f.enfileirar({tipo: 'entrada', id: 'entrada-teste-1', chave: '49000000|22', trecho: [[-11, -37], [-11.0005, -37], [-11.001, -37]]});
+    await f.enviar(c);
+    expect(chamadas).toEqual(['entrada entrada-teste-1 49000000|22 3']);
   });
 
   it('contador recusado pelo servidor some sem assustar o motorista', async () => {
@@ -680,6 +714,8 @@ describe('desfazer correção já enviada', () => {
       relatar: async () => {},
       registrarDesvio: async () => {},
       registrarSoHoje: async () => {},
+      registrarEntrada: async () => {},
+      entradas: async () => [],
       registrarCaminho: async () => {},
       comentarios: async () => [],
       marcarComercial: async () => {},
