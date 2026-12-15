@@ -68,12 +68,14 @@ describe('a entrada que vem da nuvem', () => {
     const ps = [parada({})];
     expect(aplicarEntradas(ps, [{chave_lugar: 'k', trecho}], () => 'k')).toBe(1);
     expect(ps[0].entrada).toEqual(trecho);
+    // a mesma de novo: nada mudou, e a rota não precisa refazer as contas
+    expect(aplicarEntradas(ps, [{chave_lugar: 'k', trecho: trecho.map(x => [...x] as [number, number])}], () => 'k')).toBe(0);
   });
 
   test('o pino foi para outro lugar: a entrada não vale, e a de antes sai', () => {
     const longe = em(0, -300);
     const ps = [parada({lat: longe.lat, lng: longe.lng, entrada: trecho})];
-    expect(aplicarEntradas(ps, [{chave_lugar: 'k', trecho}], () => 'k')).toBe(0);
+    expect(aplicarEntradas(ps, [{chave_lugar: 'k', trecho}], () => 'k')).toBe(1);
     expect(ps[0].entrada).toBeUndefined();
   });
 

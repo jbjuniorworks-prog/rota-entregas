@@ -51,20 +51,21 @@ export interface EntradaDaNuvem {
   trecho: [number, number][];
 }
 
-// Põe em cada parada por entregar a entrada do seu lugar, se o trecho termina no pino dela. Devolve quantas têm.
+// Põe em cada parada por entregar a entrada do seu lugar, se o trecho termina no pino dela. Devolve em quantas a
+// entrada mudou (chegou, trocou ou saiu): só então a rota precisa das contas de novo.
 export function aplicarEntradas(ps: Parada[], entradas: EntradaDaNuvem[], chaveDe: (p: Parada) => string | null): number {
   const porChave = new Map(entradas.map(x => [x.chave_lugar, x.trecho]));
-  let n = 0;
+  let mudaram = 0;
   for (const p of ps) {
     if (p.entregue || p.lat == null || p.lng == null) continue;
     const k = chaveDe(p), t = k ? porChave.get(k) : undefined;
     const fim = t && t.length >= 2 ? t[t.length - 1] : null;
-    if (fim && haversine({lat: fim[0], lng: fim[1]}, {lat: p.lat, lng: p.lng}) <= ENTRADA_DO_PINO_M) {
-      p.entrada = t;
-      n++;
-    } else delete p.entrada;
+    const nova = fim && haversine({lat: fim[0], lng: fim[1]}, {lat: p.lat, lng: p.lng}) <= ENTRADA_DO_PINO_M ? t : undefined;
+    if (JSON.stringify(nova) === JSON.stringify(p.entrada)) continue;
+    if (nova) p.entrada = nova; else delete p.entrada;
+    mudaram++;
   }
-  return n;
+  return mudaram;
 }
 
 // Até onde pedir o caminho ao serviço de ruas: a entrada, se a parada tem uma; senão o pino.
