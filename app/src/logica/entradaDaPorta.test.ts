@@ -46,6 +46,15 @@ describe('a entrada da porta, pelo caminho que ele fez', () => {
     expect(haversine({lat: t[0][0], lng: t[0][1]}, em(0, 116))).toBeLessThan(2);
   });
 
+  test('parado na porta, o GPS grava de minuto em minuto: a espera não é buraco', () => {
+    // como em 14/12: depois de chegar, um ponto a cada 61 s enquanto ele entregava
+    const chegando = rastro([[0, 116], [0, 87], [0, 54], [0, 22], [0, 10]], 0);
+    const parado = rastro([[5, 18], [5, 18]], 4 * 10_000 + 61_000, 61_000);
+    const t = entradaDoRastro([...chegando, ...parado], porta, fimDaLinha)!;
+    expect(t).not.toBeNull();
+    expect(haversine({lat: t[0][0], lng: t[0][1]}, em(0, 116))).toBeLessThan(2);
+  });
+
   test('chegada toda colada na porta (andou em volta dela): não vem de fora, nada se aprende', () => {
     expect(entradaDoRastro(rastro([[30, 30], [20, 40], [-10, 35], [-20, 15], [0, 5]]), porta, fimDaLinha)).toBeNull();
   });

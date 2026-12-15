@@ -19,8 +19,11 @@ export const CHEGADA_M = 200;
 export const PORTA_NA_RUA_M = 40;
 // a chegada passou a menos que isto do fim da linha do app: ele veio pelo caminho do app
 export const PASSOU_PELO_FIM_M = 30;
-// um buraco maior que este no rastro (GPS sem sinal, app fechado) corta a chegada: o que vem antes não emenda
+// um buraco maior que este no rastro (GPS sem sinal, app fechado), com ele andando mais que BURACO_M nele, corta a
+// chegada: o que vem antes não emenda. Parado na porta o celular grava de minuto em minuto (14/12: 60,06 s entre os
+// dois últimos pontos), e essa espera não é buraco.
 export const BURACO_MS = 60_000;
+export const BURACO_M = 50;
 
 // O trecho da entrada até a porta, quando ele chegou por outro lado que não o fim da linha do app; senão null.
 // `porta`: o pino da entrega. `fimDaLinha`: onde a linha do serviço de ruas acabava, para esta parada.
@@ -30,7 +33,8 @@ export function entradaDoRastro(rastro: PontoDoRastro[], porta: Ponto, fimDaLinh
   const fimAtePorta = haversine(fimDaLinha, porta);
   if (fimAtePorta < PORTA_NA_RUA_M) return null;
   let i = rastro.length - 1;
-  while (i > 0 && haversine(rastro[i - 1], porta) <= CHEGADA_M && rastro[i].quando - rastro[i - 1].quando <= BURACO_MS) i--;
+  const buraco = (j: number) => rastro[j].quando - rastro[j - 1].quando > BURACO_MS && haversine(rastro[j], rastro[j - 1]) > BURACO_M;
+  while (i > 0 && haversine(rastro[i - 1], porta) <= CHEGADA_M && !buraco(i)) i--;
   const chegada = rastro.slice(i);
   // a chegada tem de vir de fora da vizinhança da porta, pelo menos de tão longe quanto o fim da linha
   if (haversine(chegada[0], porta) < fimAtePorta) return null;
