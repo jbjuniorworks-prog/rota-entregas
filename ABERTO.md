@@ -154,6 +154,29 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## Cada planilha com a sua cor (19/12, dono: "já pode aplicar as cores nas planilhas diferentes", depois do Pedro fazer três rotas num celular e dar as cores à mão): publicado em 19/12 (#136)
+
+- Numa área com duas ou mais planilhas, a primeira fica com a cor da área e as outras pegam cores que nenhuma área usa
+  (`coresDasPlanilhas.ts`, `loja.cor`). Pino, número do cartão, lista e Conferir. A ordem da rota não muda.
+- Medido antes e recusado: uma área por planilha. Nos 31 dias de várias planilhas juntas, a rota ficou 13% mais longa
+  (até 44% num dia), porque faz uma área inteira antes da outra. O commit da tentativa ficou só local (`da87d5b`).
+- Planilhas reais, 39 rodadas juntas, antes e depois: distância da rota idêntica, as mesmas contagens de defeito.
+- Fica para depois: o nome da planilha no cartão, para saber de quem é cada cor; mais de seis planilhas repetem cores.
+
+## O painel do dia ao vivo (19/12, dono: "como fazemos pra deixar 100% atualizado essa parte ao vivo?"): publicado em 19/12 (#137)
+
+- Com o Admin na tela, o dia se refaz sozinho a cada 30 s e ao voltar para a aba. Só o dia: as marcações e a
+  conferência não mudam sozinhas. Sem rede, fica a tabela de antes, com a hora em que chegou. O mapa não reenquadra.
+- O celular já mandava cada entrega na hora. O que não chega é o que está sem sinal: nenhum painel mostra isso.
+- Fica para depois: "a caminho" e "sem sinal há X min" pelo GPS que já chega (`caminhos`); tempo real do Supabase.
+
+## A cópia do motorista à frente da do admin (19/12, dono: "são 3 rotas até agora, isso que tá errado tbm"): publicado em 19/12 (#135)
+
+- Era: sem entrega nas duas, ficava a cópia enviada primeiro. O dono abriu a própria planilha às 07:29 e passou para o
+  Pedro (07:44), e o painel mostrava a rota na conta do dono.
+- Agora, sem entrega nas duas, a do motorista fica. Medido: dos 17 dias em que o admin abriu primeiro, o motorista fez
+  11 e o admin 2. Com a primeira entrega, fica a de quem entregou, como antes.
+
 ## A entrada da porta (15/12, dono, com o print da Rua Josefina Leite 22: "sempre pela rua K, mas é por cima, aí é uma puta volta"; "pensei que já estava funcionando assim, a gente na rua criando caminhos"): publicado em 15/12 (#131, 044 rodada pelo dono)
 
 - Era: os desvios (036) e os caminhos (037) só eram gravados; nada no app os lia. A linha ia até o ponto de rua mais
