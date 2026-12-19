@@ -895,14 +895,44 @@ A entrada "${complemento}" de ${enderecoCurto(p)} passa a ter a porta onde você
   comMinhaPosicao((lat, lng, precisao) => separarAqui(p, complemento, lat, lng, precisao, 'outra-porta-aqui'));
 }
 
+// "Cliente diferente com o mesmo número mas não apareceu a opção de registrar novo cliente pra ele" (Luan, 16/12,
+// José Faustino 65): quem percebe é depois de entregar, e a entregue não tinha nada para separar. Só onde a porta
+// era a verificada do número, com complemento: sem porta verificada, a da entrega já é a do número. Verificada antes
+// do "Porta errada" do dia, que é como ele a muda (`mudanca`), ou do Entreguei aqui (`portaAntes`).
+export const podeSerOutroCliente = (p: Parada) => p.entregue && !p.separada
+  && [p.precisao, p.mudanca?.precisao, p.portaAntes?.precisao].includes('confirmado') && !!complementoDaParada(p.texto, p.bairro, e().cidade);
+
+// A porta que a entrega marcou no número sai (a do outro cliente volta para todos) e a entrada ganha a dela onde
+// ele está, como no "Separar aqui" do cartão por entregar.
+export function eraOutroCliente(p: Parada) {
+  const complemento = complementoDaParada(p.texto, p.bairro, e().cidade);
+  if (!complemento || !confirm(`Era outro cliente?
+
+A entrada "${complemento}" de ${enderecoCurto(p)} passa a ter a porta onde você está. A porta verificada do número continua a do outro cliente.`)) return;
+  comMinhaPosicao((lat, lng, precisao) => {
+    if (loja.parada(p.id) !== p || p.separada || !gpsServeParaSeparar(precisao)) return;
+    if (portaDesfazivel(p)) voltarPortas([p]);
+    separarJa(p, complemento, lat, lng, precisao, 'outro-cliente-entregue');
+  });
+}
+
 const enderecoCurto = (p: Parada) => p.texto.split(',').slice(0, 2).join(',').trim();
 
 // A porta do complemento onde ele está, pela chave CEP|número|complemento: a nuvem não tem porta verificada
 // nela, então a marca vale sem disputa, e a do número fica para os outros clientes. A próxima planilha com
 // esse complemento já chega separada (separarAsConhecidas).
 function separarAqui(p: Parada, complemento: string, lat: number, lng: number, precisao: number, botao: string) {
+  if (gpsServeParaSeparar(precisao)) separarJa(p, complemento, lat, lng, precisao, botao);
+}
+
+function gpsServeParaSeparar(precisao: number) {
   const margem = Math.round(precisao);
-  if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) { status('Porta não separada.', 3000); return; }
+  if (margem <= GPS_PRECISO || confirm(`O GPS está impreciso agora (±${margem} m). Separar aqui mesmo assim?`)) return true;
+  status('Porta não separada.', 3000);
+  return false;
+}
+
+function separarJa(p: Parada, complemento: string, lat: number, lng: number, precisao: number, botao: string) {
   marcarSeparada(p, e().cidade);
   contar(botao);
   portaDaEntrega([p], lat, lng, precisao, false);

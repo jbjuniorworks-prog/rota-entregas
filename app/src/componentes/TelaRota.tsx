@@ -165,6 +165,9 @@ function EntregasDoPonto({ps, listaAberta = false}: {ps: Parada[]; listaAberta?:
         <button className="btn contorno" onClick={() => g.ps.forEach(p => A.marcarEntregue(p, false))}>Desfazer</button>
         <button className="btn contorno" onClick={() => A.abrirXarope(g.ps[0])}>Cliente reclamou</button>
       </div>}
+      {/* `data-outro-cliente`, não `data-acao`: na entregue, `data-acao` são os botões de entregar */}
+      {!abertas.length && g.ps.length === 1 && A.podeSerOutroCliente(g.ps[0])
+        && <button className="link" data-outro-cliente={g.ps[0].id} onClick={() => A.eraOutroCliente(g.ps[0])}>Era outro cliente? Separar aqui</button>}
       <DesfazerPorta ps={g.ps} />
       {g.ps.some(p => loja.ui.xarope === p.id) && <MarcarXarope p={g.ps[0]} />}
       {varias ? <EntregasDoEndereco ps={g.ps} aberta={listaAberta} /> : <PacotesDaParada p={g.ps[0]} />}
