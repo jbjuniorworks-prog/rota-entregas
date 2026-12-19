@@ -1,3 +1,4 @@
+import {planilhasNaRota} from './coresDasPlanilhas';
 import {marcarIsoladas, marcarNumerosIncoerentes, marcarPontoGenerico, moverPeloBairro} from './geo';
 import {avisoLongeDoCep} from './longeDoCep';
 import {hojeEmMaceio} from './painel';
@@ -38,12 +39,15 @@ export interface ResumoPlanilha {
   // com o ponto que a planilha repete para vários bairros, e quantas o app já pôs no lugar
   genericas: number;
   genericasNoLugar?: number;
+  // planilhas na rota depois desta leitura, quando ela trouxe mais uma: cada uma com a sua cor
+  planilhas?: number;
 }
 
 export function adicionarDaPlanilha(
   e: Estado, itens: ItemPlanilha[], aplicarMemoria: (p: Parada) => boolean, agora = Date.now(),
 ): {resumo: ResumoPlanilha; rotaDe: (it: ItemPlanilha) => string} {
   const existentes = new Set(e.paradas.map(x => chaveEndereco(x.texto)));
+  const planilhasAntes = planilhasNaRota(e.paradas);
   // O código do pacote não muda quando o endereço muda. Só pelo texto, a parada editada (ou a que
   // o link colado deixava sem texto) não achava par na releitura e entrava de novo: dois pinos da
   // mesma entrega, e ele teve de apagar um (29/09).
@@ -87,6 +91,8 @@ export function adicionarDaPlanilha(
     else if (!temCoord) r.semPosicao++;
   }
   if (!e.cidade) { const c = itens.find(i => i.cidade); if (c) e.cidade = c.cidade; }
+  const planilhas = planilhasNaRota(e.paradas);
+  if (planilhas > 1 && planilhas > planilhasAntes) r.planilhas = planilhas;
   if (r.novas || r.juntas) e.dia = hojeEmMaceio(agora);
   r.genericas = marcarPontoGenerico(e.paradas);
   r.numeros = marcarNumerosIncoerentes(e.paradas);
@@ -214,6 +220,7 @@ export function resumoPlanilha(r: ResumoPlanilha): string {
     + (r.longeDoCep ? ' ' + avisoLongeDoCep(r.longeDoCep) : '')
     + (r.foraDoCep ? ` ${r.foraDoCep} estava(m) longe das portas do próprio CEP: levada(s) para a porta do censo do IBGE, confira.` : '')
     + (r.genericas ? ` ${r.genericas} com um ponto que a planilha repete para bairros diferentes: ${(r.genericasNoLugar || 0) === r.genericas ? 'levada(s) para a porta do censo ou para o bairro, confira no local.' : `${r.genericasNoLugar || 0} levada(s) para a porta do censo ou para o bairro, confira o pino das outras.`}` : '')
+    + (r.planilhas ? ` ${r.planilhas} planilhas na rota, cada uma com a sua cor.` : '')
     + (r.semPosicao ? ` ${r.semPosicao} sem posição, buscando no mapa…` : '');
 }
 
