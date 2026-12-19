@@ -181,6 +181,28 @@ describe('rota para conferir', () => {
     expect(d.paraConferir).toEqual([]);
   });
 
+  // dono, 19/12: as três rotas do dia com o Pedro, e a dele (José) no painel com a conta do admin. Ele abriu às
+  // 07:29, o Pedro às 07:44, nenhum tinha entregado. Nos 17 dias em que o admin abriu primeiro, o motorista fez 11.
+  it('sem entrega nas duas, a cópia do motorista fica e a de quem administra sai, mesmo aberta antes', () => {
+    const rotas = [
+      {id: 'do-admin', motorista: 'Admin', motorista_id: 'adm', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T10:29:00Z', doAdmin: true},
+      {id: 'do-pedro', motorista: 'Pedro', motorista_id: 'ped', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T10:44:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Pedro']});
+    expect(d.linhas.map(l => l.id)).toEqual(['do-pedro']);
+  });
+
+  it('quem administra e está entregando a própria rota fica, e a cópia do motorista sem entrega sai', () => {
+    const rotas = [
+      {id: 'do-admin', motorista: 'Admin', motorista_id: 'adm', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T09:21:00Z', doAdmin: true},
+      {id: 'luan-olhando', motorista: 'Luan', motorista_id: 'lua', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T09:44:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: r.id === 'do-admin' ? antes(10) : null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Luan']});
+    expect(d.linhas.map(l => l.id)).toEqual(['do-admin']);
+  });
+
   it('a parada sem pino por fazer entra uma vez por endereço; a entregue e a de rota para conferir, não', () => {
     const rotas = [{id: 'a', motorista: 'Teste', arquivo: null}, {id: 'b', motorista: 'Admin', arquivo: '01-01-2026 x.xlsx', doAdmin: true}];
     const p = (rota_id: string, chave_lugar: string | null, endereco: string, entregue_em: string | null = null, lat: number | null = null) =>

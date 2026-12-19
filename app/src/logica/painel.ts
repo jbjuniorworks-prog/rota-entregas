@@ -167,8 +167,13 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
   // chegar com outro nome ("DOC-…-WA0010.xlsx" do WhatsApp). O nome fica para a rota sem AT.
   const mesmaPlanilha = (l: LinhaDoDia, o: LinhaDoDia) => o.id !== l.id && (l.at_id && o.at_id ? l.at_id === o.at_id
     : !!o.arquivo && !!l.arquivo && nomeDaPlanilha(o.arquivo) === nomeDaPlanilha(l.arquivo));
-  // a que fica é a que tem entrega; sem entrega nas duas, a primeira enviada
-  const repetida = (l: LinhaDoDia) => !l.entregues && todas.some(o => mesmaPlanilha(l, o) && (o.entregues > 0 || (o.criado_em || '') < (l.criado_em || '')));
+  // A que fica é a que tem entrega. Sem entrega nas duas, a do motorista antes da de quem administra, e depois a
+  // primeira enviada. Dono, 19/12: abriu a própria planilha às 07:29 e passou para o Pedro, que abriu às 07:44, e o
+  // painel mostrava a rota na conta dele. Medido no mesmo dia: dos 17 em que o admin abriu primeiro, o motorista
+  // fez 11 e o admin 2. Com a primeira entrega, a que fica passa a ser a de quem entregou, de um jeito ou de outro.
+  const antesDe = (o: LinhaDoDia, l: LinhaDoDia) => o.entregues > 0
+    || (!o.entregues && (!!o.doAdmin === !!l.doAdmin ? (o.criado_em || '') < (l.criado_em || '') : !o.doAdmin));
+  const repetida = (l: LinhaDoDia) => !l.entregues && todas.some(o => mesmaPlanilha(l, o) && antesDe(o, l));
   // a de outro motorista se procura pelo nome, que é o que a tela diz ter comparado
   const mesmoNome = (l: LinhaDoDia, o: LinhaDoDia) => o.id !== l.id && !!o.arquivo && !!l.arquivo && nomeDaPlanilha(o.arquivo) === nomeDaPlanilha(l.arquivo);
   const resumo = (o: LinhaDoDia): Parecida => ({motorista: o.motorista, criado_em: o.criado_em ?? null, entregues: o.entregues});
@@ -180,7 +185,8 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
       return o ? resumo(o) : null;
     }
     if (s.tipo === 'repetida') {
-      const o = todas.filter(o => mesmaPlanilha(l, o)).sort((a, b) => b.entregues - a.entregues || (a.criado_em || '').localeCompare(b.criado_em || ''))[0];
+      const o = todas.filter(o => mesmaPlanilha(l, o)).sort((a, b) => b.entregues - a.entregues
+        || Number(!!a.doAdmin) - Number(!!b.doAdmin) || (a.criado_em || '').localeCompare(b.criado_em || ''))[0];
       return o ? resumo(o) : null;
     }
     return undefined;
@@ -190,7 +196,7 @@ export function resumirDia(rotas: RotaDoDia[], pacotes: PacoteDoDia[], confirmad
   // do painel inteiro, de qualquer conta. Com entrega, alguém está fazendo, e fica. Pelo nome do arquivo só, sem AT,
   // continua para conferir: o "(1)" do celular é quase sempre outra rota (04/12).
   const soOlhando = (l: LinhaDoDia) => !l.entregues && !!l.at_id
-    && todas.some(o => o.id !== l.id && o.at_id === l.at_id && (o.entregues > 0 || (o.criado_em || '') < (l.criado_em || '')));
+    && todas.some(o => o.id !== l.id && o.at_id === l.at_id && antesDe(o, l));
   const paraConferir: ParaConferir[] = [];
   const linhas: LinhaDoDia[] = [];
   for (const l of todas) {
