@@ -28,10 +28,12 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', {day: '2
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
 const diaExtenso = (dia: string) => new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'});
 
-function mostrarNoMapa(pontos: Marca[], quadro: {foco?: Marca[]; enquadrar?: Marca[]} = {}) {
-  if (!pontos.length) { status('Nada com posição para mostrar.', 3000); return; }
-  loja.ui.marcas = {pontos, foco: quadro.foco, enquadrar: quadro.enquadrar, vez: (loja.ui.marcas?.vez || 0) + 1};
-  if (window.innerWidth < 900) window.scrollTo(0, 0);
+// `manter`: redesenha sem mexer no mapa nem na página, para a atualização sozinha do dia não tirar ele de onde
+// estava olhando
+function mostrarNoMapa(pontos: Marca[], quadro: {foco?: Marca[]; enquadrar?: Marca[]; manter?: boolean} = {}) {
+  if (!pontos.length) { if (!quadro.manter) status('Nada com posição para mostrar.', 3000); return; }
+  loja.ui.marcas = {pontos, foco: quadro.foco, enquadrar: quadro.enquadrar, vez: (loja.ui.marcas?.vez || 0) + 1, ...(quadro.manter ? {manter: true} : {})};
+  if (window.innerWidth < 900 && !quadro.manter) window.scrollTo(0, 0);
   loja.mudou(false);
 }
 
@@ -72,6 +74,10 @@ export function TelaAdmin() {
   const [visto] = useState(() => guarda.ler<number | null>(CHAVES.adminVisto, null));
 
   const [lendo, setLendo] = useState(false);
+  // a hora em que o painel do dia chegou, pela carga inteira ou pela atualização sozinha
+  const [diaEm, setDiaEm] = useState<number | null>(null);
+  const lendoAgora = useRef(false);
+  const motoristasAgora = useRef<Adm.Motorista[]>([]);
   // Cada carga tem a sua vez: a resposta de uma anterior, chegando atrasada, não mexe na tela da
   // atual. Antes uma ação no meio da carga (Aprovar, Marcar, Apagar) pedia outra e era ignorada.
   const vez = useRef(0);
@@ -82,11 +88,12 @@ export function TelaAdmin() {
     const atual = () => vez.current === minha;
     setErro('');
     setLendo(true);
+    lendoAgora.current = true;
     const falha = (err: unknown) => { if (atual()) setErro((err as Error).message); };
     const pMotoristas = Adm.listarMotoristas();
     const pRotas = Adm.listarRotasDoPeriodo();
     await Promise.all([
-      pMotoristas.then(m => { if (atual()) setMotoristas(m); }, falha),
+      pMotoristas.then(m => { if (atual()) { setMotoristas(m); motoristasAgora.current = m; } }, falha),
       // O painel do dia sai da lista de rotas, sem esperar a contagem delas, que ele não usa (revisão
       // de 19/10). Um erro nele fica nele. Os nomes dos motoristas dizem de quem é a planilha.
       pRotas.then(async r => {
@@ -94,6 +101,7 @@ export function TelaAdmin() {
         const d = await Adm.resumoDeHoje(r, ms.filter(m => m.papel === 'motorista').map(m => m.nome)).catch(err => ({erro: (err as Error).message}));
         if (!atual()) return;
         setDia(d);
+        setDiaEm(Date.now());
         // O mapa do Admin abre no dia, e o Atualizar refaz o dia, enquanto ele não pediu outra coisa. Dia
         // sem posição nenhuma não abre: o "Nada com posição para mostrar" a cada carga apagava o aviso
         // de quem tinha acabado de agir (o encerrar a conferência, no teste do GitHub de 19/10).
@@ -112,8 +120,34 @@ export function TelaAdmin() {
       // sem a 022 rodada ela falha, e o resto do Admin tem de abrir mesmo assim
       Adm.listarEmConferencia().then(c => { if (atual()) setConferencia(c); }, err => { if (atual()) setConferencia({erro: (err as Error).message}); }),
     ]);
-    if (atual()) setLendo(false);
+    if (atual()) { setLendo(false); lendoAgora.current = false; }
   };
+  // Ao vivo (dono, 19/12: "como fazemos pra deixar 100% atualizado essa parte ao vivo?"): o celular manda cada
+  // entrega na hora, e o Admin só lia ao abrir e no Atualizar. Com a tela à vista, o dia se refaz sozinho a cada
+  // 30 s e ao voltar para ela. Só o dia: as marcações e a conferência, onde ele decide, não mudam debaixo do dedo.
+  // Falhando (sem rede), a tabela de antes fica, com a hora em que chegou.
+  const atualizarDia = async () => {
+    if (lendoAgora.current || document.visibilityState !== 'visible') return;
+    const minha = vez.current;
+    try {
+      const ms = motoristasAgora.current;
+      const d = await Adm.resumoDeHoje(await Adm.listarRotasDoPeriodo(), ms.filter(m => m.papel === 'motorista').map(m => m.nome));
+      if (vez.current !== minha || lendoAgora.current) return;
+      setDia(d);
+      setDiaEm(Date.now());
+      if (loja.ui.marcas && loja.ui.marcas.vez === vezDoDia) verDiaNoMapa(d, coresDe(ms), rotaNoMapa, true);
+    } catch {
+      // fica a de antes; a próxima tentativa é daqui a 30 s
+    }
+  };
+  const atualizarDiaAgora = useRef(atualizarDia);
+  atualizarDiaAgora.current = atualizarDia;
+  useEffect(() => {
+    const t = setInterval(() => void atualizarDiaAgora.current(), DIA_A_CADA);
+    const voltou = () => { if (document.visibilityState === 'visible') void atualizarDiaAgora.current(); };
+    document.addEventListener('visibilitychange', voltou);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', voltou); };
+  }, []);
   // aberto de novo, o Admin volta a mostrar o dia de todos; só o Atualizar mantém o motorista escolhido
   useEffect(() => { rotaNoMapa = undefined; carregar(); }, []);
   const nConferir = Array.isArray(conferencia) ? contarConferencia(conferencia) : 0;
@@ -187,7 +221,7 @@ export function TelaAdmin() {
         {t && <MarcadasPorMotorista lista={t.recentes} visto={visto} {...doLugar} />}
       </div>
       <div>
-        <RotasDeHoje dia={dia} corDe={corDe} />
+        <RotasDeHoje dia={dia} corDe={corDe} diaEm={diaEm} />
         {/* depois do que espera decisão: a busca é de quando ele já sabe o que quer arrumar */}
         <ProcurarLugar />
         <RevisarPlanilha />
@@ -274,12 +308,15 @@ const duracao = (min: number) => min < 60 ? `${min} min` : `${Math.floor(min / 6
 const textoDaSituacao = (l: LinhaDoDia) => l.situacao === 'parada' ? `Parada há ${duracao(l.parada)}`
   : l.situacao === 'na rua' ? 'Na rua' : l.situacao === 'terminou' ? 'Terminou' : 'Não começou';
 
-function RotasDeHoje({dia, corDe}: {dia: Dia | {erro: string} | null; corDe: (id: string) => string}) {
+const DIA_A_CADA = 30_000;
+
+function RotasDeHoje({dia, corDe, diaEm}: {dia: Dia | {erro: string} | null; corDe: (id: string) => string; diaEm: number | null}) {
   const [aberta, setAberta] = useState<string | null>(null);
   const [revisando, setRevisando] = useState<string | null>(null);
   return <section className="cartao-painel" data-secao="Rotas de hoje">
     <div className="cab-cartao"><h3>Rotas de hoje</h3>
       {dia && !('erro' in dia) && dia.pontos.length > 0 && <button className="link" data-dia-no-mapa onClick={() => verDiaNoMapa(dia, corDe)}>Ver o dia no mapa</button>}</div>
+    {diaEm != null && <div className="info" data-dia-em>Atualiza sozinho a cada 30 s. Última às {new Date(diaEm).toLocaleTimeString('pt-BR')}.</div>}
     {!dia && <div className="info">Carregando…</div>}
     {dia && 'erro' in dia && <div className="info">Sem o painel do dia; as rotas estão mais abaixo.</div>}
     {dia && !('erro' in dia) && !dia.linhas.length && <div className="info">Nenhuma rota enviada hoje.</div>}
@@ -1216,7 +1253,7 @@ let vezDoDia = -1;
 // a rota de um motorista que ele escolheu ver: o Atualizar redesenha ela, e não o dia todo
 let rotaNoMapa: string | undefined;
 // Sem `soRota`, o dia de todos; com ela, só a rota daquele motorista: as entregues com a cor dele e ✓, as que faltam em cinza.
-function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string) {
+function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string, manter = false) {
   const cor = new Map(dia.linhas.map(l => [l.id, corDe(l.motorista_id || '')]));
   const nome = new Map(dia.linhas.map(l => [l.id, l.motorista]));
   const um = new Map<string, Marca & {feitos: number; total: number}>();
@@ -1231,7 +1268,7 @@ function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string) 
       texto: `${nome.get(p.rota_id)} · ${p.endereco}${tudo ? ' · entregue' : m.feitos ? ` · ${m.feitos} de ${m.total} entregues` : ''}`});
     um.set(k, m);
   }
-  mostrarNoMapa([...um.values()].map(({feitos, total, ...m}) => m));
+  mostrarNoMapa([...um.values()].map(({feitos, total, ...m}) => m), {manter});
   vezDoDia = loja.ui.marcas?.vez ?? -1;
   rotaNoMapa = soRota && um.size ? soRota : undefined;
 }
