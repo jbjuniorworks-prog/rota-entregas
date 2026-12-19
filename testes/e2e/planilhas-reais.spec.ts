@@ -80,6 +80,9 @@ for (const [nome, arqs] of casos) test(`@real ${nome}`, async ({page}) => {
     const e = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!));
     res.paradas = e.paradas.length;
     res.semPosicao = e.paradas.filter((p: any) => p.lat == null).length;
+    // as áreas que a leitura deu (uma cor por planilha que não se mistura, 19/12) e o tamanho da rota, para comparar
+    res.areas = e.areas.length;
+    res.dist = Math.round(e.rota?.dist || 0);
     const pts = e.paradas.filter((p: any) => p.lat != null).filter((_: any, i: number) => i % 5 === 0);
     res.z17 = await medir(page, 17, pts);
     res.z19 = await medir(page, 19, pts);

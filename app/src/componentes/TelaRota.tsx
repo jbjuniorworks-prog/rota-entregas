@@ -147,7 +147,7 @@ function EntregasDoPonto({ps, listaAberta = false}: {ps: Parada[]; listaAberta?:
       <div className="linha-entrega">
         {/* como no pino do mapa: o primeiro número e quantas mais. Os 23 numa faixa só não
             quebravam linha e espremiam o endereço para fora da tela (12/10) */}
-        <div className="badge" style={{background: loja.area(g.ps[0].area).cor}}>{rotuloDe(g.ps[0])}{varias ? `+${g.ps.length - 1}` : ''}</div>
+        <div className="badge" style={{background: loja.cor(g.ps[0])}}>{rotuloDe(g.ps[0])}{varias ? `+${g.ps.length - 1}` : ''}</div>
         <div className="txt">
           {/* a parada da Shopee, à vista: é por ela que se acha o pacote no carro (dono, 30/11: "o P4, P5 sempre tem
               que estar à vista"); o número do círculo é a ordem do app */}
@@ -244,7 +244,7 @@ function EntregasDoEndereco({ps, aberta = false}: {ps: Parada[]; aberta?: boolea
   return <><details className="do-endereco" open={aberta || ps.length <= 3 || ps.some(p => p.separada)}>
     <summary>As {ps.length} entregas deste endereço</summary>
     {ps.map((p, i) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={p.id} data-item={p.id}>
-      <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}</span>
+      <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</span>
       {variasDaShopee && etiquetaDaParada([p]) && <span className="etiqueta-parada">{etiquetaDaParada([p])}</span>}
       {/* separada, o nome abre o cartão só dela, com o Arrumar o pino */}
       {p.separada
@@ -316,7 +316,7 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
     return `${d.rua}${d.numero ? ', ' + d.numero : ''} · ${so}`;
   };
   const linha = (p: Parada) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={p.id} data-item={p.id}>
-    <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}</span>
+    <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</span>
     <span className="o-que-muda">{textoDe(p)}{(p.unidades || 1) > 1 ? ` · ${p.unidades} pacotes` : ''}</span>
     {p.entregue
       ? <button className="quadrado ok marcado" aria-label={`Desfazer ${rotuloDe(p)}`} data-acao="desfazer-uma" onClick={() => A.marcarEntregue(p, false)}><Icone nome="check" /></button>
@@ -365,7 +365,7 @@ function LinhaDoEndereco({ps}: {ps: Parada[]}) {
   const etiqueta = etiquetaDaParada(abertas.length ? abertas : ps);
   const p = ps[0];
   return <div className={`sub-entrega linha-endereco${abertas.length ? '' : ' feito'}`} data-endereco={ps.map(x => x.id).join('+')}>
-    <span className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}{ps.length > 1 ? `+${ps.length - 1}` : ''}</span>
+    <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}{ps.length > 1 ? `+${ps.length - 1}` : ''}</span>
     <button className="o-que-muda abrir-endereco" data-acao="abrir-endereco" onClick={() => A.abrir({pino: ps.map(x => x.id), folha: 'proxima'})}>
       {etiqueta && <span className="etiqueta-parada">{etiqueta}</span>} <b>{titulo}</b>{resto && <small>{resto}</small>}
     </button>
@@ -522,7 +522,7 @@ function CartaoProxima() {
     return <div className="folha proxima minimizada" data-folha="proxima">
       <IndoAte />
       <button className="linha-minimizada" aria-label="Mostrar a próxima entrega" onClick={() => A.minimizarCartao(false)}>
-        <span className="badge" style={{background: loja.area(alvo.area).cor}}>{rotuloDe(alvo)}</span>
+        <span className="badge" style={{background: loja.cor(alvo)}}>{rotuloDe(alvo)}</span>
         {/* de qual parada pegar os pacotes, à vista sem abrir (dono, 28/11) */}
         {etiqueta && <span className="etiqueta-parada" data-etiqueta>{etiqueta}</span>}
         <span className="end-curto">{alvo.texto}</span>
@@ -549,7 +549,7 @@ function CartaoProxima() {
       <button className="minimizar" aria-label="Minimizar" onClick={() => A.minimizarCartao(true)}><Icone nome="baixo" /></button>
     </div>
     <div className="linha-entrega">
-      <div className="badge grande-badge" style={{background: loja.area(alvo.area).cor}}>{rotuloDe(alvo)}</div>
+      <div className="badge grande-badge" style={{background: loja.cor(alvo)}}>{rotuloDe(alvo)}</div>
       <div className="txt">
         <div className="rotulo-proxima" data-rotulo-proxima>{indo ? 'Indo até' : 'Próxima'}{daShopee.length ? ` · ${textoDasParadas(daShopee)}` : alvo.adicional ? ' · ADS' : ''}{pacotes > 1 ? ` · ${pacotes} pacotes` : ''}{perna && perna.dur ? ` · ${fmtMin(perna.dur)}` : ''}</div>
         <div className="endereco">{alvo.texto}</div>
@@ -611,7 +611,7 @@ function LinhaParada({p}: {p: Parada}) {
   const {ui} = useLoja();
   return <>
     <div className={`parada ${p.entregue ? 'feito' : ''}`} data-item={p.id}>
-      <div className="badge" style={{background: loja.area(p.area).cor}}>{rotuloDe(p)}</div>
+      <div className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</div>
       {/* sem local não tem pino para abrir */}
       <button className="txt" onClick={() => p.lat != null && A.focar(p.id)}>
         <span className="end">{p.texto}</span><Meta p={p} />

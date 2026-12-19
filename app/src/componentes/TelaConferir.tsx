@@ -107,10 +107,9 @@ function DiasAnteriores({busca}: {busca: string}) {
 function ItemConferir({p, pacotes}: {p: Parada; pacotes?: string[]}) {
   const {e, ui} = useLoja();
   const sel = ui.selecionada === p.id;
-  const a = loja.area(p.area);
   return <div className={`item ${sel ? 'sel' : ''}`} data-item={p.id}>
     <button className="topo" aria-expanded={sel} onClick={() => A.mudar(() => { ui.selecionada = sel ? null : p.id; })}>
-      <span className="badge" style={{background: a.cor}}>{rotuloDe(p)}</span>
+      <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</span>
       <span className="txt">
         <span className="orig">{p.texto}</span><Meta p={p} />
         {/* a etiqueta colorida já diz isto; repetir a mesma frase logo acima é ruído em cada um dos 83 cartões */}

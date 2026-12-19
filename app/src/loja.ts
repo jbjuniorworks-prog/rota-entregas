@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import {carregarEstado, guardaEm, salvarEstado} from './logica/guarda';
 import type {PosicaoCompartilhada} from './logica/compartilhadas';
+import {corNaPaleta, type Paleta, paletaDasPlanilhas} from './logica/coresDasPlanilhas';
 import type {Grupo} from './logica/grupos';
 import type {Manobra} from './logica/manobras';
 import type {NomeNoMapa} from './logica/nomesNoMapa';
@@ -137,6 +138,8 @@ const ouvintes = new Set<() => void>();
 const avisar = () => { versao++; ouvintes.forEach(f => f()); };
 
 let indice: {lista: Parada[]; quantas: number; onde: Map<string, Parada>} | null = null;
+// a paleta das planilhas, refeita uma vez por mudança: o mapa pede a cor de cada pino a cada desenho
+let paleta: {versao: number; lista: Parada[]; quantas: number; cores: Paleta} | null = null;
 
 export const loja = {
   get e(): Estado { return estado; },
@@ -159,6 +162,13 @@ export const loja = {
     return indice.onde.get(id);
   },
   area: (id: string) => estado.areas.find(a => a.id === id) || estado.areas[0],
+  // a cor do pino e do número: a da planilha, quando a área tem mais de uma (19/12)
+  cor(p: Pick<Parada, 'area' | 'rota'>): string {
+    if (!paleta || paleta.versao !== versao || paleta.lista !== estado.paradas || paleta.quantas !== estado.paradas.length) {
+      paleta = {versao, lista: estado.paradas, quantas: estado.paradas.length, cores: paletaDasPlanilhas(estado.areas, estado.paradas)};
+    }
+    return corNaPaleta(paleta.cores, loja.area(p.area), p);
+  },
 };
 
 let temporizador: ReturnType<typeof setTimeout> | undefined;
