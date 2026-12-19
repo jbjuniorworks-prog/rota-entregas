@@ -1,4 +1,4 @@
-import {longeDaPorta, proximaAPe} from '../logica/geo';
+import {haversine, longeDaPorta, NO_PINO, proximaAPe} from '../logica/geo';
 import {diaCurto, oQueFazerNoDiaNovo} from '../logica/diaNovo';
 import {backupRecente, CHAVES, estadoVazio, resetarDia} from '../logica/guarda';
 import {aplicarGrupos, circular, gruposValidos, tirarGrupos as tirarOsGrupos} from '../logica/grupos';
@@ -11,6 +11,7 @@ import {faltaNaChave} from '../logica/texto';
 import type {Parada, Ponto} from '../logica/tipos';
 import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
+import {nuvem} from '../servicos/nuvem';
 import {linhaDaRota, matriz} from '../servicos/ruas';
 import {contar, desatualizarRota, e, enviarFila, fila, memoria, ui} from './base';
 import {abrir, irPara, telaBase} from './navegacao';
@@ -216,10 +217,16 @@ ${alvo.length} entrega(s), ${pacotes} pacote(s).`)) return;
     if (foraDaRegiao({lat, lng})) { soEntregue('O GPS deu um ponto fora da região das entregas.'); return; }
     const longe = vivas.find(p => longeDaPorta(p, {lat, lng}));
     if (longe) { soEntregue(longeDemais(longe as Ponto, {lat, lng}), ARRUMAR_DE_LONGE, {rotulo: PINO_AQUI, fazer: () => porOPinoAqui(longe, lat, lng, precisao)}); return; }
+    // A porta verificada que o "Porta errada" do dia tirou do lugar: a mais de NO_PINO dela, a marca de motorista
+    // chega à nuvem como disputa (030) e o dono decide. Na Estrada Aguachuma, 66 (18/12), o Luan leu "porta
+    // confirmada", e a porta dos outros continuou a 750 m.
+    const emDisputa = nuvem.perfil?.papel !== 'admin' && vivas.some(p => p.mudanca?.precisao === 'confirmado'
+      && p.mudanca.lat != null && p.mudanca.lng != null && haversine({lat: p.mudanca.lat, lng: p.mudanca.lng}, {lat, lng}) > NO_PINO);
     const {guardou, deLonge} = portaDaEntrega(vivas, lat, lng, precisao);
     // longe do pino a nuvem guarda como sugestão (043): dizer "confirmada" seria mentir
     status(`Entregue${quantas}, com a porta marcada aqui (±${margem} m).` + (!guardou
       ? ` ${faltaNaChave(vivas[0].texto)}, a porta vale só para hoje.`
+      : emDisputa ? ' Vai para o dono conferir. Para os outros motoristas, a porta não muda até ele decidir.'
       : deLonge ? ' Longe do pino: vai para os outros como sugestão, até outra entrega confirmar.'
         : ' Vai para os outros motoristas como porta confirmada.') + daqui, 10000, () => {
       // desfazer a entrega volta a porta junto (desfazerPorta, em marcarEntregue)
