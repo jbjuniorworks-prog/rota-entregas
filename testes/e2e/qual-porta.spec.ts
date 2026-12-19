@@ -130,6 +130,46 @@ test('a 24 m da porta verificada, com complemento: pergunta qual porta', async (
   expect(caixas).toEqual([]);
 });
 
+// Ele percebe que era outro cliente depois de entregar (Luan, 16/12): a entregue na porta verificada do número
+// oferece separar. Se o "Porta errada" do dia tinha mudado a porta do número, ela sai da nuvem.
+async function entregueNaVerificada(page: Page, context: any, {complemento, portaErrada = false}: {complemento?: string; portaErrada?: boolean} = {}) {
+  const r = await naPortaVerificada(page, context, {metros: 24, ...(complemento != null ? {complemento} : {})});
+  if (portaErrada) {
+    await page.locator(`${PINO} [data-acao="porta-errada"]`).click();
+    await page.locator(`${PERGUNTA} [data-endereco-todo]`).click();
+    await expect.poll(() => dela(page, r.alvo.id)).toMatchObject({lat: r.gps.lat, lng: r.gps.lng});
+  }
+  await page.locator(`${PINO} [data-acao="entregue"]`).click();
+  await expect(page.locator('#status')).toContainText('Entregue');
+  await verNoMapa(page, r.gps.lat, r.gps.lng, 18);
+  await page.locator(`.pino[data-ids*="${r.alvo.id}"]`).first().click();
+  await expect(page.locator(PINO)).toContainText('Entregue');
+  return r;
+}
+
+test('entregue na porta verificada, com complemento: "Era outro cliente?" separa onde ele está', async ({page, context, nuvem}) => {
+  page.on('dialog', d => void d.accept());
+  const {alvo, gps} = await entregueNaVerificada(page, context);
+  await page.locator(`${PINO} [data-outro-cliente]`).click();
+  await expect.poll(() => dela(page, alvo.id)).toMatchObject({lat: gps.lat, lng: gps.lng, separada: true});
+  await expect.poll(() => correcoes(nuvem).length, {timeout: 20_000}).toBeGreaterThan(0);
+  expect(correcoes(nuvem).every((c: any) => c.chave_lugar.endsWith('|casa de esquina azul')), JSON.stringify(correcoes(nuvem))).toBe(true);
+  await expect(page.locator('#status')).toContainText('continua a mesma para os outros clientes');
+});
+
+test('"Era outro cliente?" depois do "Porta errada": a porta que ele pôs no número sai da nuvem', async ({page, context, nuvem}) => {
+  page.on('dialog', d => void d.accept());
+  await entregueNaVerificada(page, context, {portaErrada: true});
+  await expect.poll(() => correcoes(nuvem).length, {timeout: 20_000}).toBeGreaterThan(0);
+  await page.locator(`${PINO} [data-outro-cliente]`).click();
+  await expect.poll(() => nuvem.pedidos.filter((p: any) => p.caminho === 'correcoes' && p.metodo === 'DELETE').length, {timeout: 20_000}).toBeGreaterThan(0);
+});
+
+test('entregue sem complemento: nada para separar', async ({page, context}) => {
+  await entregueNaVerificada(page, context, {complemento: ''});
+  await expect(page.locator(`${PINO} [data-outro-cliente]`)).toHaveCount(0);
+});
+
 // Dono, 06/12, na rua: o pino era a porta verificada de outro cliente do mesmo número, a 3,4 km. Longe assim o
 // "Porta errada" oferece o "Pôr o pino aqui", e esse botão só perguntava "Mudar a porta verificada?": a marca dele
 // foi para a porta do número e levou junto a do outro cliente. Com complemento, ele pergunta qual porta, como perto.
