@@ -765,7 +765,7 @@ export default function Mapa() {
     if (querAdmin) {
       marcado.current = marcasAdmin!.vez;
       const enquadrar = marcasAdmin!.enquadrar || marcasAdmin!.foco || marcasAdmin!.pontos;
-      if (enquadrar.length) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
+      if (enquadrar.length && !marcasAdmin!.manter) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
     }
     if (querEnquadrar) {
       enquadrado.current = ui.enquadrar;

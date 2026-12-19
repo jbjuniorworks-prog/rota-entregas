@@ -54,7 +54,8 @@ export interface Ui {
   extra: {rotulo: string; fazer: () => void} | null;
   // `foco`: as marcas do assunto, sempre como pino; `enquadrar`: o que o mapa mostra ao abrir (sem ele, o foco, e
   // sem foco, todos os pontos)
-  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]; enquadrar?: Marca[]} | null;
+  // `manter`: redesenho da atualização sozinha do Admin, sem enquadrar de novo
+  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]; enquadrar?: Marca[]; manter?: boolean} | null;
   // Onde o motorista está, e para onde está apontado. O mapa mostrava os pinos e não mostrava
   // ele: sem se ver no meio deles não dá para saber para que lado sair da esquina.
   // velocidade em m/s, só andando (acoes/posicoes.ts): o mapa prevê com ela entre uma leitura e outra
