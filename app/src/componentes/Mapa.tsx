@@ -544,7 +544,7 @@ export default function Mapa() {
         apagado: g.ps.every(x => x.entregue || x.adiada)};
     }));
     const desenho = [
-      pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, p.stop, p.adicional, p.unidades, rotuloDe(p),
+      pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, loja.cor(p), p.stop, p.adicional, p.unidades, rotuloDe(p),
         (p.reclamacoes || []).map(r => r.motivo).join('+'), ehComercial(p)].join(',')).join(';')).join('/'),
       e.inicio && [e.inicio.lat, e.inicio.lng, e.inicio.exibido].join(','),
       e.fim && [e.fim.lat, e.fim.lng, e.fim.exibido].join(','),
@@ -580,7 +580,7 @@ export default function Mapa() {
         const letra = escolhendo ? letraDoPino(escolhidas, g.ps.map(x => x.id)) : '';
         // circulado: a cor que a área do grupo vai ter quando ele montar a rota
         const k = g.ps.map(x => grupoDe.get(x.id)).find(x => x != null);
-        const cor = letra ? '#111827' : k != null ? cores[k % cores.length] : loja.area(p.area).cor;
+        const cor = letra ? '#111827' : k != null ? cores[k % cores.length] : loja.cor(p);
         const apagado = p.entregue || !!p.adiada;
         const so = g.ps.length === 1;
         const rotulo = letra || (p.entregue ? '✓' : p.adiada ? '⏸' : rotuloDe(p)) + (so ? '' : `+${g.ps.length - 1}`);
