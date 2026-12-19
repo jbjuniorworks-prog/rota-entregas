@@ -108,15 +108,26 @@ test('sem complemento não há o que separar: a pergunta de antes', async ({page
   await expect(page.locator(PERGUNTA)).toHaveCount(0);
 });
 
-// a 20 m é a mesma porta (a nuvem junta tudo até 30 m): separar ali não muda nada na próxima planilha
+// a 10 m é a mesma casa: ele só está chegando o pino para a frente da porta, como o Luan no José Faustino 66 (16/12)
 test('perto da porta verificada: a pergunta de antes', async ({page, context}) => {
   const caixas: string[] = [];
   page.on('dialog', d => { caixas.push(d.message()); void d.dismiss(); });
-  await naPortaVerificada(page, context, {metros: 20});
+  await naPortaVerificada(page, context, {metros: 10});
   await page.locator(`${PINO} [data-acao="porta-errada"]`).click();
   await expect.poll(() => caixas.length).toBe(1);
   expect(caixas[0]).toMatch(/^Mudar a porta verificada de /);
   await expect(page.locator(PERGUNTA)).toHaveCount(0);
+});
+
+// Luan, 16/12, José Faustino 65: o cliente novo morava na casa a 24 m da porta verificada do outro, e até 30 m o app
+// trocava a porta do número sem perguntar
+test('a 24 m da porta verificada, com complemento: pergunta qual porta', async ({page, context}) => {
+  const caixas: string[] = [];
+  page.on('dialog', d => { caixas.push(d.message()); void d.dismiss(); });
+  await naPortaVerificada(page, context, {metros: 24});
+  await page.locator(`${PINO} [data-acao="porta-errada"]`).click();
+  await expect(page.locator(PERGUNTA)).toContainText(/Você está a 2\d m da porta verificada de /);
+  expect(caixas).toEqual([]);
 });
 
 // Dono, 06/12, na rua: o pino era a porta verificada de outro cliente do mesmo número, a 3,4 km. Longe assim o
