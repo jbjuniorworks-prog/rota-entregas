@@ -463,6 +463,81 @@ describe('condomínio e casa do lado na mesma parada', () => {
   });
 });
 
+// Luan, 19/12: o mesmo condomínio escrito de jeitos diferentes virava endereços diferentes. O cartão contava
+// "2 endereços", escondia o Waze, e pedia um Entreguei para cada jeito (três no 145). Medido em 19/12: 420 vezes
+// o mesmo CEP e número divididos pelo texto, em 189 de 315 rotas; 356 com os pontos a até 50 m.
+describe('o mesmo número no mesmo CEP é o mesmo endereço', () => {
+  // 1 m de latitude
+  const M = 1 / 111320;
+  const em = (id: string, texto: string, norte = 0, extra: Partial<Parada> = {}) =>
+    ({id, area: 'a', ml: null, texto, unidades: null, comercial: false, lat: -10.94 + norte * M, lng: -37.06, exibido: '', precisao: 'planilha', candidatos: [], entregue: false, ...extra}) as Parada;
+  const ids = (g: ReturnType<typeof agruparPorEndereco>) => g.map(x => x.ps.map(p => p.id));
+
+  it('com o nome antigo da rua: Rua Cinco e Rua Antônio Valdione de Sá', () => {
+    expect(ids(agruparPorEndereco([
+      em('1', 'R Cinco, 145, Flamboyant 403, CEP 49095-803'),
+      em('2', 'Rua Antônio Valdione de Sá, 145, Edf cedro 202, CEP 49095-803', 3),
+      em('3', 'R Antônio V de Sá (Rua Cinco), 145, Espat. 301, CEP 49095-803', 2),
+    ]))).toEqual([['1', '2', '3']]);
+  });
+
+  it('com o nome do condomínio no campo da rua', () => {
+    expect(ids(agruparPorEndereco([
+      em('1', 'Rua Antônio Valdione de Sá, 55, Bloco acácias 203, CEP 49095-803'),
+      em('2', 'Rua Antônio Valdione de Sá Condomínio vivendas do bosque, 55, CEP 49095-803', 19),
+    ]))).toEqual([['1', '2']]);
+  });
+
+  it('com o tipo da rua duas vezes: Rua estrada da Jabotiana e Estrada da Jabotiana', () => {
+    expect(ids(agruparPorEndereco([
+      em('1', 'Estrada da Jabotiana, 518, Ao lado da mercearia, CEP 49095-800'),
+      em('2', 'Rua estrada da Jabotiana, 518, Em frente a barbearia, CEP 49095-800', 13),
+    ]))).toEqual([['1', '2']]);
+  });
+
+  it('a letra da porta continua separando: o 85A e o 85B são condomínios diferentes', () => {
+    expect(ids(agruparPorEndereco([
+      em('a', 'Avenida Quirino, 85A, Alameda das Águas, CEP 49040-700'),
+      em('b', 'Rua Projetada, 85B, Alameda dos Jardins, CEP 49040-700'),
+    ]))).toEqual([['a'], ['b']]);
+  });
+
+  it('a mais de 50 m, o mesmo CEP e número continuam separados', () => {
+    expect(ids(agruparPorEndereco([
+      em('1', 'Rua Central, 35, CEP 49100-123'),
+      em('2', 'Rua das Palmeiras, 35, CEP 49100-123', 60),
+    ]))).toEqual([['1'], ['2']]);
+  });
+
+  it('o CEP geral da cidade não junta ruas diferentes', () => {
+    expect(ids(agruparPorEndereco([
+      em('1', 'Rua Central, 35, CEP 49100-000'),
+      em('2', 'Rua das Palmeiras, 35, CEP 49100-000'),
+    ]))).toEqual([['1'], ['2']]);
+  });
+
+  // Na P3 do Luan, a Shopee numerou o 518 como #23 e #27, com o 525 e um condomínio no meio: na rota, a 16 e a 19.
+  it('na rota, as do mesmo endereço ficam juntas dentro da parada da Shopee', async () => {
+    const e = {
+      cidade: 'Aracaju', tamTrecho: 9, voltar: false, ordemDoApp: false,
+      inicio: {id: 'inicio', lat: -10.9600, lng: -37.0451, exibido: 'saída'},
+      areas: [{id: 'a', nome: 'Verde', cor: '#16a34a', prazo: ''}], areaAtual: 'a', areasManual: false,
+      pernas: {} as Record<string, {dur: number; dist: number}>, rota: null,
+      paradas: [
+        em('680', 'Estrada da Jabotiana, 680, CEP 49095-823', 0, {stop: '3', ml: '22'}),
+        em('518b', 'Rua estrada da Jabotiana, 518, Em frente a barbearia, CEP 49095-800', 0, {stop: '3', ml: '23'}),
+        em('525', 'Estrada da Jabotiana, 525, CEP 49095-823', 5, {stop: '3', ml: '25'}),
+        em('518m', 'Estrada da Jabotiana, 518, Ao lado da mercearia, CEP 49095-800', 10, {stop: '3', ml: '27'}),
+      ],
+    };
+    const r = await montarRotaDoEstado(e as never, {
+      matriz: async (pts: Ponto[]) => { const m = pts.map(a => pts.map(b => haversine(a, b))); return {dur: m, dist: m, porRuas: true}; },
+      linha: async () => null,
+    });
+    expect(r.areas[0].ordem).toEqual(['680', '518b', '518m', '525']);
+  });
+});
+
 describe('balão de pacotes no mapa', () => {
   const parada = (id: string, texto: string, lat: number, lng: number, extra: any = {}) =>
     ({id, area: 'a', ml: null, texto, unidades: null, comercial: false, lat, lng, exibido: '', precisao: 'planilha', candidatos: [], entregue: false, ...extra}) as any;

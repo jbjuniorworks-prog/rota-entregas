@@ -1,6 +1,6 @@
 import {alvoDaLinha} from './entradaDaPorta';
 import {haversine} from './geo';
-import {agruparVisitas, custo, otimizar, type Matriz, type Visita} from './otimizacao';
+import {agruparPorEndereco, agruparVisitas, custo, otimizar, type Matriz, type Visita} from './otimizacao';
 import type {Area, Estado, Local, Parada, Ponto, Rota, TemposDaArea} from './tipos';
 
 export interface ServicosDeRota {
@@ -59,7 +59,12 @@ export async function montarRota(e: Estado, s: ServicosDeRota, aviso: (m: string
     const chave = (x: Parada) => [x.stop ? +x.stop : SEM_NUMERO, x.ml ? +x.ml : SEM_NUMERO, e.paradas.indexOf(x)];
     const antes = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
     const visita = (i: number): Visita => visitas[i - off];
-    for (const v of visitas) v.ps.sort((x, y) => antes(chave(x), chave(y)));
+    for (const v of visitas) {
+      v.ps.sort((x, y) => antes(chave(x), chave(y)));
+      // o mesmo endereço junto, na vez da primeira dele: a Shopee numerou o 518 do Luan como #23 e #27, com outras
+      // duas no meio, e ele voltava à mesma porta (19/12)
+      v.ps = agruparPorEndereco(v.ps).flatMap(g => g.ps) as typeof v.ps;
+    }
     const seqML = visitas.map((_, i) => i + off).sort((i, j) => antes(chave(visita(i).ps[0]), chave(visita(j).ps[0])));
     if (pos) seqML.unshift(0);
     if (fim) seqML.push(pts.length - 1);

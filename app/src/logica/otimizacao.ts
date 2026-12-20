@@ -1,5 +1,5 @@
 import {haversine, MESMO_LUGAR, PERTO_A_PE, RAIO_BLOCO, RAIO_VISITA} from './geo';
-import {analisarLinha, chaveEndereco, decompor, letraDaPorta, mesmaPortaPeloNome, mesmoEndereco, normal} from './texto';
+import {analisarLinha, cepENumero, chaveEndereco, decompor, letraDaPorta, mesmaPortaPeloNome, mesmoEndereco, normal} from './texto';
 import type {Local, Parada, Ponto} from './tipos';
 
 export type Matriz = number[][];
@@ -195,7 +195,7 @@ export function agruparVisitas(ps: (Parada & Ponto)[], raio = RAIO_VISITA): Visi
       const d = haversine(x.ponto, p);
       if (d <= raio) return true;
       if (chave && x.chave === chave) return d <= PERTO_A_PE;
-      return d <= MESMO_LUGAR && (mesmoEndereco([x.ps[0].texto, p.texto]) || mesmaPortaPeloNome(x.ps[0], p));
+      return d <= MESMO_LUGAR && (mesmoEndereco([x.ps[0].texto, p.texto]) || mesmaPortaPeloNome(x.ps[0], p)) || mesmoNumeroNoCep(x.ps[0], p);
     });
     if (v) v.ps.push(p);
     else out.push({ponto: {lat: p.lat, lng: p.lng}, chave, ps: [p]});
@@ -224,11 +224,24 @@ export interface PorEndereco {
   pacotes: number;
 }
 
+// O mesmo número no mesmo CEP de rua, a até 50 m, é a mesma casa, escrito como for (Luan, 19/12): "R Cinco, 145" e
+// "Rua Antônio Valdione de Sá, 145" (o nome antigo), o condomínio no campo da rua, "Rua estrada da Jabotiana". Pelo
+// texto eram endereços diferentes: o cartão contava "2 endereços" e escondia o Waze, cada jeito pedia o seu Entreguei,
+// e na rota o 518 ficou como a 16 e a 19. A porta no banco já era uma só (chaveLugar é CEP e número). Medido em
+// 19/12: 420 divididos assim em 189 de 315 rotas, 356 com os pontos a até 50 m; acima disso há de tudo, inclusive
+// ruas diferentes num CEP de loteamento. A letra continua separando (o 85A e o 85B).
+export const MESMO_NUMERO_NO_CEP = 50;
+export function mesmoNumeroNoCep(a: Parada, b: Parada): boolean {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return false;
+  const k = cepENumero(a.texto);
+  return !!k && k === cepENumero(b.texto) && haversine(a as Ponto, b as Ponto) <= MESMO_NUMERO_NO_CEP;
+}
+
 export function agruparPorEndereco(paradas: Parada[]): PorEndereco[] {
   const out: PorEndereco[] = [];
   for (const p of paradas) {
     const chave = chaveEndereco(p.texto).split('|').slice(0, 2).join('|');
-    const g = out.find(x => x.chave === chave);
+    const g = out.find(x => x.chave === chave || x.ps.some(q => mesmoNumeroNoCep(q, p)));
     const pacotes = p.unidades || 1;
     if (g) { g.ps.push(p); g.pacotes += pacotes; continue; }
     out.push({chave, titulo: p.texto.split(',').slice(0, 2).join(',').trim(), ps: [p], pacotes});

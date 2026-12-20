@@ -1131,6 +1131,13 @@ export function chaveLugar(texto: string, bairro: string | undefined, cidade: st
   return ['r', rua, numero, b, normal(cidade)].join('|');
 }
 
+// A porta pelo CEP de rua e o número com a letra, como o banco guarda (chaveLugar), mas só quando há os dois: sem
+// CEP, ou com o geral da cidade, ou sem número, não diz que dois textos são a mesma casa.
+export function cepENumero(texto: string): string | null {
+  const k = chaveLugar(texto, undefined, '');
+  return k && !k.startsWith('r|') && /\|\d/.test(k) ? k : null;
+}
+
 // O que é só desta entrega no endereço: o complemento, sem o bairro e a cidade que a planilha
 // repete, e sem o "na"/"no" da frente, que a mesma mercearia vem com e sem (26/10).
 const ARTIGO_NA_FRENTE = /^(?:n[ao]s?|em|[ao]s?|ao)\s+/;
