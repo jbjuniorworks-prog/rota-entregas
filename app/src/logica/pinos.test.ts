@@ -287,3 +287,14 @@ describe('os balões que cabem', () => {
     expect(c.b).toBeCloseTo(300, 0);
   });
 });
+
+// Luan, 19/12: o 518 escrito de dois jeitos, um no ponto da Shopee e o outro no do IBGE, a 13 m: dois pinos no zoom máximo.
+describe('o mesmo número no mesmo CEP é um pino', () => {
+  it('no zoom máximo, escrito de jeitos diferentes, a 13 m', () => {
+    const ps = [
+      parada('mercearia', 'Estrada da Jabotiana, 518, Ao lado da mercearia, CEP 49095-800', 0),
+      parada('barbearia', 'Rua estrada da Jabotiana, 518, Em frente a barbearia, CEP 49095-800', 13),
+    ];
+    expect(ids(empilhar(ps, tela(0.29), () => 0, true))).toEqual([['mercearia', 'barbearia']]);
+  });
+});

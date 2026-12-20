@@ -1,4 +1,5 @@
 import {haversine, MESMO_LUGAR, RAIO_BLOCO} from './geo';
+import {mesmoNumeroNoCep} from './otimizacao';
 import {mesmaPortaPeloNome, mesmoEndereco} from './texto';
 import type {Parada, Ponto} from './tipos';
 
@@ -21,9 +22,10 @@ const estadoDe = (p: Parada) => p.entregue ? 'e' : p.adiada ? 'a' : 'p';
 // Separada pelo motorista para ter o seu pino (26/10): não entra na pilha de ninguém, nem recebe.
 const sozinha = (p: Parada) => !!p.separada && !p.entregue;
 
-// O mesmo lugar, que nenhum zoom separa: o mesmo endereço a até 150 m, ou a mesma porta pelo nome.
+// O mesmo lugar, que nenhum zoom separa: o mesmo endereço a até 150 m, a mesma porta pelo nome, ou o mesmo número no
+// mesmo CEP a até 50 m, escrito como for (otimizacao.ts, mesmoNumeroNoCep).
 const mesmoLugar = (a: Parada, b: Parada) => haversine(a as Ponto, b as Ponto) <= MESMO_LUGAR
-  && (mesmoEndereco([a.texto, b.texto]) || mesmaPortaPeloNome(a, b));
+  && (mesmoEndereco([a.texto, b.texto]) || mesmaPortaPeloNome(a, b)) || mesmoNumeroNoCep(a, b);
 
 // O pino de uma pilha é desenhado na primeira dela pela ordem da rota, e é com essa que as outras
 // se medem: o grupo nasce dela. Nascendo da primeira da planilha, a pilha decidia por um ponto e
