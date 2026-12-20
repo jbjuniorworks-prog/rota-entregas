@@ -163,6 +163,17 @@ describe('no zoom máximo, casa diferente não divide pino', () => {
     const ps = [parada('feita', 'Rua Recanto, 30', 0, {entregue: true}), parada('falta', 'Rua Recanto, 32', 1)];
     expect(ids(juntarAsQueSeCobrem(empilhar(ps, z19, () => 0, true)))).toEqual([['feita'], ['falta']]);
   });
+
+  // Luan, 19/12, no 518: "eu aperto aqui e só aparece um... está debaixo no mesmo lugar". Duas entregas do mesmo
+  // número escritas de jeitos diferentes, entregues ali, com a porta no mesmo ponto: um pino em cima do outro.
+  it('as entregues que se cobrem também viram um pino só', () => {
+    const ps = [
+      parada('mercearia', 'Estrada da Jabotiana, 518, Ao lado da mercearia', 0, {entregue: true}),
+      parada('barbearia', 'Rua estrada da Jabotiana, 518, Em frente a barbearia', 0.1, {entregue: true}),
+      parada('falta', 'Estrada da Jabotiana, 525', 1),
+    ];
+    expect(ids(juntarAsQueSeCobrem(empilhar(ps, z19, () => 0, true)))).toEqual([['mercearia', 'barbearia'], ['falta']]);
+  });
 });
 
 // Luan, pelo dono, 18/11: as paradas do topo são os pinos do mapa, não as paradas da Shopee.
