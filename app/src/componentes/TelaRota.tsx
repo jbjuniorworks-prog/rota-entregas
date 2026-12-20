@@ -344,7 +344,8 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
           {aproxime && <div className="info" data-aproxime>{aproxime}</div>}
           {/* a próxima (ou a do Ir até aqui), se está neste pino, vem aberta: é nela que ele está */}
           {daVez && <><div className="achado">A próxima</div><EntregasDoPonto ps={daVez.ps} /></>}
-          <div className="achado">{daVez ? 'Também neste pino' : `${enderecos.length} endereços`} · toque no endereço para abrir o cartão dele</div>
+          {/* "Não aparecia o botão de o Waze ou maps" (Luan, 19/12): o Waze é de um endereço, e está no cartão dele */}
+          <div className="achado">{daVez ? 'Também neste pino' : `${enderecos.length} endereços`} · toque no endereço para o Waze e o Entreguei aqui</div>
           {enderecos.filter(g => g !== daVez).map(g => <LinhaDoEndereco key={g.chave} ps={g.ps} />)}
         </>
         : <EntregasDoPonto ps={ps} listaAberta />}

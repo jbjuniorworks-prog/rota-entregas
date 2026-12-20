@@ -109,6 +109,16 @@ test('três endereços num pino: uma linha cada, e tocar no endereço abre o car
   await expect(page.locator(`${CARTAO} .linha-endereco`)).toHaveCount(3);
 });
 
+// Luan, 19/12: "quando eu apertava na parada dois não aparecia o botão de o Waze ou maps". Num pino de vários
+// endereços que não é o da próxima, o Waze está no cartão de cada endereço, e a lista não dizia isso.
+test('a lista diz que o Waze está no endereço, e o cartão dele tem o Waze', async ({page}) => {
+  await tresEnderecos(page, false);
+  const cartao = page.locator(CARTAO);
+  await expect(cartao).toContainText('3 endereços · toque no endereço para o Waze e o Entreguei aqui');
+  await cartao.locator('.linha-endereco').filter({hasText: 'Palmeiras'}).locator('[data-acao="abrir-endereco"]').click();
+  await expect(cartao.locator('[data-acao="waze"]')).toBeVisible();
+});
+
 test('a próxima, quando está no pino, vem aberta no alto da lista, com o Entreguei aqui à mão', async ({page}) => {
   await tresEnderecos(page, true);
   const cartao = page.locator(CARTAO);
