@@ -154,6 +154,21 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## O mesmo prédio escrito de jeitos diferentes (19/12, dois vídeos do Luan no privado do celular de teste; dono: "são bugs de endereço, entender o que houve em cada caso"): publicado em 20/12 (#139, #140, #141)
+
+- O que ele disse veio em texto, citando cada vídeo, às 20:29 e 20:30, e na fala dos vídeos, transcrita no PC (local).
+  O vigia do grupo não pega conversa privada: os vídeos ficaram sem ninguém ver até o dono perguntar.
+- No nº 145, "R Cinco" é o nome antigo da Antônio Valdione de Sá: o mesmo condomínio virou três endereços, e ele tocou
+  três vezes em Entreguei. No nº 55, o nome do condomínio no campo da rua deu "2 endereços", e o pino, que não era o da
+  próxima, mostrou só a lista, sem o Waze. No 518, "Rua estrada da Jabotiana" e "Estrada da Jabotiana" viraram dois
+  pinos e as paradas 16 e 19; entregues, ficaram uma embaixo da outra no zoom máximo.
+- #141: mesmo CEP de rua e número (com a letra) a até 50 m é o mesmo endereço no cartão, nos pinos, nas visitas, e
+  juntas na ordem da parada. Medido no banco: 420 divididos em 189 de 315 rotas, 356 a até 50 m. Planilhas reais,
+  157 rodadas: 159 pinos a menos no zoom 21, nenhum defeito novo, distância igual (-0,005%).
+- #139: entregues que se cobrem viram um pino no zoom máximo. #140: a lista do pino diz que o Waze está no endereço.
+- Fica para depois: o ponto das duas do 518 continua diferente (Shopee e IBGE); acima de 50 m não junta; o vigia
+  pegar também o privado dos motoristas.
+
 ## Cada planilha com a sua cor (19/12, dono: "já pode aplicar as cores nas planilhas diferentes", depois do Pedro fazer três rotas num celular e dar as cores à mão): publicado em 19/12 (#136)
 
 - Numa área com duas ou mais planilhas, a primeira fica com a cor da área e as outras pegam cores que nenhuma área usa
