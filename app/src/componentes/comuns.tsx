@@ -155,10 +155,16 @@ export const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', {ho
 // porta" porque no cartão da entregue já existe o Desfazer da entrega, e são coisas diferentes.
 // `data-desfazer-porta`, não `data-acao`: na entregue, `data-acao` são os botões de entregar.
 export function DesfazerPorta({ps}: {ps: Parada[]}) {
-  const quando = ps.map(p => portaDesfazivel(p)?.quando).filter((q): q is number => q != null);
-  if (!quando.length) return null;
+  const vivas = ps.map(p => portaDesfazivel(p)).filter(d => d != null);
+  if (!vivas.length) return null;
+  const quando = hhmm(Math.max(...vivas.map(d => d.quando)));
+  // o toque no pino emprestado não guardou porta (21/12): dizer "Porta marcada" seria mentir
+  if (vivas.every(d => d.soNestaRota)) return <div className="desfazer-porta" data-desfazer-porta>
+    <span className="info">Pino posto só nesta rota às {quando}.</span>
+    <button className="link" onClick={() => { A.contar('desfazer-pino'); A.desfazerAPorta(ps); }}>Voltar o pino</button>
+  </div>;
   return <div className="desfazer-porta" data-desfazer-porta>
-    <span className="info">Porta marcada por você às {hhmm(Math.max(...quando))}.</span>
+    <span className="info">Porta marcada por você às {quando}.</span>
     <button className="link" onClick={() => { A.contar('desfazer-porta'); A.desfazerAPorta(ps); }}>Desfazer a porta</button>
   </div>;
 }

@@ -606,7 +606,9 @@ function desfazerMudanca(p: Parada): number {
 export function desfazerAPorta(ps: Parada[]) {
   const vivas = ps.filter(p => portaDesfazivel(p));
   if (!vivas.length) return;
-  if (!confirm(`Desfazer a porta que você marcou em ${vivas[0].texto.split(',').slice(0, 2).join(',')}?
+  const onde = vivas[0].texto.split(',').slice(0, 2).join(',');
+  const soPino = vivas.every(p => portaDesfazivel(p)?.soNestaRota);
+  if (!confirm(soPino ? `Voltar o pino de ${onde} para onde estava antes?` : `Desfazer a porta que você marcou em ${onde}?
 
 O pino volta para onde estava antes.`)) return;
   voltarPortas(vivas);
@@ -699,7 +701,11 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
   for (const x of [p, ...juntas]) {
     delete x.sugestao;
     Object.assign(x, {lat, lng, precisao: 'manual', exibido, fonte: 'motorista'});
-    guardou = memoria.lembrar(x) || guardou;
+    const guardouEsta = memoria.lembrar(x);
+    guardou = guardouEsta || guardou;
+    // Sem porta guardada não há o que apagar na nuvem: o desfazer só volta o pino (21/12, celular de teste: o
+    // "Desfazer a porta" mandava apagar uma marca que nunca subiu, e o cartão dizia "Porta marcada por você").
+    if (!guardouEsta && x.mudanca) Object.assign(x.mudanca, {memoria: null, soNestaRota: true});
     // no ponto da porta emprestada, nem o nome do lugar aprende ali (memoria.ts, naEmprestada)
     if (!naEmprestada(x)) guardarNome(x, lat, lng);
   }

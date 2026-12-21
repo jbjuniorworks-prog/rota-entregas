@@ -12,6 +12,8 @@ import type {Parada, PortaAntes} from './tipos';
 export interface PortaDesfazivel {
   de: 'mudanca' | 'entrega';
   quando: number;
+  // o pino mudou sem virar porta: o cartão não diz "Porta marcada" e o desfazer não chama a nuvem
+  soNestaRota?: boolean;
 }
 
 const valeAinda = (p: Parada, a: PortaAntes | undefined, hoje: string): a is PortaAntes & {quando: number} =>
@@ -20,7 +22,7 @@ const valeAinda = (p: Parada, a: PortaAntes | undefined, hoje: string): a is Por
 export function portaDesfazivel(p: Parada, agora = Date.now()): PortaDesfazivel | null {
   const hoje = hojeLocal(agora);
   // a mudança vem depois da entrega quando as duas existem: é a que está no pino
-  if (valeAinda(p, p.mudanca, hoje)) return {de: 'mudanca', quando: p.mudanca.quando};
+  if (valeAinda(p, p.mudanca, hoje)) return {de: 'mudanca', quando: p.mudanca.quando, ...(p.mudanca.soNestaRota ? {soNestaRota: true} : {})};
   if (valeAinda(p, p.portaAntes, hoje)) return {de: 'entrega', quando: p.portaAntes.quando};
   return null;
 }
