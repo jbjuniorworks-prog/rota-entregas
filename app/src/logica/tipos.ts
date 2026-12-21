@@ -114,6 +114,8 @@ export interface PortaAntes {
   memoria: FotoDaMemoria | null;
   // quando a porta foi marcada: o Desfazer do cartão vale só no mesmo dia. Falta nas de antes de 25/11.
   quando?: number;
+  // o toque mudou o pino e não guardou porta (o pino emprestado, memoria.ts): voltar fica neste celular (21/12)
+  soNestaRota?: boolean;
 }
 
 export type MotivoReclamacao = 'jogado' | 'vizinho';

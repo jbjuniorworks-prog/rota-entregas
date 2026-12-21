@@ -140,6 +140,47 @@ test.describe('arrumar o pino emprestado', () => {
     await expect(aviso(page)).toContainText('Ficou só nesta rota: é a porta de outro endereço sem número, e não vira a porta deste.');
   });
 
+  // 21/12, no celular de teste: depois do toque que não guardou nada, o cartão dizia "Porta marcada por você" e o
+  // "Desfazer a porta" mandava apagar na nuvem uma marca que nunca subiu.
+  const apagados = (nuvem: NuvemFalsa) => nuvem.pedidos.filter(p => p.caminho === 'correcoes' && p.metodo === 'DELETE');
+  const cartaoDela = (page: Page) => page.locator('[data-item]').filter({hasText: 'Rua Inventada Teste'});
+
+  test('tocar no próprio pino: o cartão não diz que marcou a porta, diz que o pino ficou só nesta rota', async ({page, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    portaAntiga(nuvem);
+    await carregarSn(page, PERTO);
+    await expect.poll(async () => (await parada(page)).precisao, {timeout: 15_000}).toBe('emprestada');
+    await marcar(page, {lat: PORTA.lat - 0.00005, lng: PORTA.lng});
+    const desfazer = cartaoDela(page).locator('[data-desfazer-porta]');
+    await expect(desfazer).toContainText(/Pino posto só nesta rota às \d\d:\d\d\./);
+    await expect(desfazer).not.toContainText('Porta marcada');
+    await expect(desfazer.getByRole('button', {name: 'Desfazer a porta'})).toHaveCount(0);
+  });
+
+  test('tocar no próprio pino e voltar pelo cartão: o pino volta, sem pedido de apagar na nuvem', async ({page, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    portaAntiga(nuvem);
+    await carregarSn(page, PERTO);
+    await expect.poll(async () => (await parada(page)).precisao, {timeout: 15_000}).toBe('emprestada');
+    await marcar(page, {lat: PORTA.lat - 0.00005, lng: PORTA.lng});
+    await cartaoDela(page).locator('[data-desfazer-porta] button').click();
+    await expect.poll(async () => (await parada(page)).precisao).toBe('emprestada');
+    await page.waitForTimeout(1500);
+    expect(apagados(nuvem)).toEqual([]);
+  });
+
+  test('tocar no próprio pino e voltar pelo aviso: o pino volta, sem pedido de apagar na nuvem', async ({page, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    portaAntiga(nuvem);
+    await carregarSn(page, PERTO);
+    await expect.poll(async () => (await parada(page)).precisao, {timeout: 15_000}).toBe('emprestada');
+    await marcar(page, {lat: PORTA.lat - 0.00005, lng: PORTA.lng});
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await expect.poll(async () => (await parada(page)).precisao).toBe('emprestada');
+    await page.waitForTimeout(1500);
+    expect(apagados(nuvem)).toEqual([]);
+  });
+
   test('tocar em outro ponto grava esse ponto na chave do complemento', async ({page, nuvem}) => {
     page.on('dialog', d => d.accept());
     portaAntiga(nuvem);
