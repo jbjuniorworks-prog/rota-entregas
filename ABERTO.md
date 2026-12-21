@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): PR aberto, esperando o merge
+## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código
 
 - A chave do S/N com CEP era "CEP|sn", uma porta para todo S/N do CEP. Medido no banco: 5 das 49 chaves S/N misturavam
   complementos, e 2 eram de fato lugares diferentes (já separados à mão). Agora é "CEP|sn|<complemento>", e "CEP|sn|-"
@@ -171,7 +171,11 @@ Fora da lista:
   13; com nenhum dos dois, 2. Depois da regravação, 36 complementos ganhariam porta própria.
 - Fica para depois: o S/N sem CEP (chave pela rua), ligar o S/N ao número quando o complemento é um ponto conhecido
   (PR 2, a casa de cuia é o 137), a família do "-, Casa", e o Definir do Admin sugerir o Separar quando o pacote tem
-  complemento (Aguachuma 12, 21/12).
+  complemento (Aguachuma 12, 21/12), e o leitor de endereços: "Travessa I 115 / Estrada Três Porquinhos, S/N" é lido
+  como o nº 115 (21/12; a marca do Luan e do dono resolveu aquela grafia, não a leitura).
+- Sem teste no celular de verdade. O que conferir no banco: o Arrumar confirmado no pino laranja sem mover não cria
+  marca nenhuma, nem na chave nova nem na antiga; escolher outro ponto cria uma marca só na chave nova, nesse ponto.
+  Até a regravação, as marcas feitas antes de 21/12 seguem na chave antiga.
 
 ## O mesmo prédio escrito de jeitos diferentes (19/12, dois vídeos do Luan no privado do celular de teste; dono: "são bugs de endereço, entender o que houve em cada caso"): publicado em 20/12 (#139, #140, #141)
 
