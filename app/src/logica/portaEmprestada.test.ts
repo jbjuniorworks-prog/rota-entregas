@@ -132,6 +132,14 @@ describe('as portas separadas antes de 21/12', () => {
     expect(p.emprestada).toBeUndefined();
   });
 
+  // verificada só quando é do mesmo complemento: a separada de outro S/N do CEP é a porta de outro cliente
+  it('a separada de outro complemento do CEP não é herdada', () => {
+    const p = parada();
+    emprestar([p], [porta('49000123|sn|s n outro predio teste', 'confirmado', LONGE)]);
+    expect(p.precisao).not.toBe('confirmado');
+    expect([p.lat, p.lng]).toEqual([PERTO.lat, PERTO.lng]);
+  });
+
   it('a geral nunca é copiada para a chave de hoje', () => {
     const p = parada();
     const todos = comAsSeparadasAntigas([p], [porta(GERAL)], chaveDe, CIDADE);
