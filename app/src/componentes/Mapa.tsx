@@ -256,6 +256,9 @@ export default function Mapa() {
   const camadaLacos = useRef<L.LayerGroup | null>(null);
   const camadaNomes = useRef<L.LayerGroup | null>(null);
   const camadaTracos = useRef<L.LayerGroup | null>(null);
+  // o ponto do "Onde estou" esperando o "Pôr aqui" (main.tsx, Armado), e a vez que o mapa já foi até ele
+  const previaOndeEstou = useRef<L.CircleMarker | null>(null);
+  const previaVez = useRef(0);
   const nomesFeitos = useRef<NomeNoMapa[] | null>(null);
   const lacosFeitos = useRef<Grupo[] | null>(null);
   const pinos = useRef<Record<string, NoMapa>>({});
@@ -798,6 +801,21 @@ export default function Mapa() {
         }
       }
     } else if (pediuEu && eu) m.setView([eu.lat, eu.lng], Math.max(m.getZoom(), ZOOM_DE_MIM));
+  });
+
+  // O "Onde estou" do Arrumar só mostra o ponto (21/12): o mapa vai até ele, com um anel em volta da bolinha do GPS. O anel
+  // não recebe toque: tocar ali é tocar no mapa, que escolhe o ponto tocado.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    const q = ui.tela === 'rota' && ui.posicionando && ui.ondeEstou?.id === ui.posicionando ? ui.ondeEstou : null;
+    if (!q) { previaOndeEstou.current?.remove(); previaOndeEstou.current = null; return; }
+    if (!previaOndeEstou.current) previaOndeEstou.current = L.circleMarker([q.lat, q.lng], {radius: 16, color: '#1d4ed8', weight: 3, dashArray: '5 5', fillOpacity: 0.12, interactive: false}).addTo(m);
+    else previaOndeEstou.current.setLatLng([q.lat, q.lng]);
+    if (previaVez.current !== q.vez) {
+      previaVez.current = q.vez;
+      m.setView([q.lat, q.lng], Math.max(m.getZoom(), ZOOM_DO_FOCO));
+    }
   });
 
   // Circulando (16/10): um dedo desenha o círculo, e o mapa só mexe com dois. Arrastar com um dedo

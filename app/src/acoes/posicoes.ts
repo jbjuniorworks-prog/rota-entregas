@@ -354,6 +354,7 @@ function terminouDePosicionar() {
 
 export function pararDePosicionar() {
   ui.posicionando = null;
+  ui.ondeEstou = null;
   loja.mudou(false);
   terminouDePosicionar();
 }
@@ -395,6 +396,8 @@ export function tocouNoMapa(lat: number, lng: number) {
   const alvo = ui.posicionando;
   if (!alvo) return;
   ui.posicionando = null;
+  // o toque no mapa escolhe o ponto, mesmo com o do "Onde estou" à vista
+  ui.ondeEstou = null;
   if (alvo === 'fim') {
     e().fim = {id: 'fim', lat, lng, exibido: 'Local marcado no mapa'};
     desatualizarRota();
@@ -831,7 +834,10 @@ Use só se você está na porta desta entrega.`)) {
   corrigirPosicao(p, lat, lng, 'Local definido', `Sua localização na porta (±${Math.round(precisao)} m)`);
 }
 
-// "Onde estou", na faixa do "Arrumar o pino": o mesmo que tocar no mapa, no ponto do GPS.
+// "Onde estou", na faixa do "Arrumar o pino". Gravava no toque (30/11); em 21/12, no celular de teste, um toque que
+// mirava o alto do mapa caiu nele e gravou a porta no GPS, a 7 km do endereço. Agora ele só leva o mapa ao GPS e mostra
+// o ponto; quem grava é o "Pôr aqui", com o ponto e a distância na tela. Medido antes: de 30/11 a 21/12, nenhum
+// motorista usou o botão, então o segundo toque não pesa na rua.
 export function arrumarOndeEstou() {
   const alvo = ui.posicionando;
   const p = alvo && alvo !== 'fim' ? loja.parada(alvo) : null;
@@ -839,12 +845,23 @@ export function arrumarOndeEstou() {
   contar('arrumar-onde-estou');
   comMinhaPosicao((lat, lng, precisao) => {
     if (ui.posicionando !== alvo) return;
-    const margem = Math.round(precisao);
-    if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Pôr o pino aqui mesmo assim?`)) { status('Pino não alterado.', 3000); return; }
-    ui.posicionando = null;
-    moverPino(p, lat, lng, 'Local definido', `Sua localização na porta (±${margem} m)`);
-    terminouDePosicionar();
+    status('');
+    ui.ondeEstou = {id: p.id, lat, lng, precisao, vez: (ui.ondeEstou?.vez || 0) + 1};
+    loja.mudou(false);
   });
+}
+
+export function porOndeEstou() {
+  const q = ui.ondeEstou;
+  const p = q && ui.posicionando === q.id ? loja.parada(q.id) : null;
+  if (!q || !p) return;
+  contar('por-onde-estou');
+  const margem = Math.round(q.precisao);
+  if (margem > GPS_PRECISO && !confirm(`O GPS está impreciso agora (±${margem} m). Pôr o pino aqui mesmo assim?`)) { status('Pino não alterado.', 3000); return; }
+  ui.ondeEstou = null;
+  ui.posicionando = null;
+  moverPino(p, q.lat, q.lng, 'Local definido', `Sua localização na porta (±${margem} m)`);
+  terminouDePosicionar();
 }
 
 function marcarNaPorta(p: Parada, lat: number, lng: number, precisao: number, perguntarSoHoje = true) {
