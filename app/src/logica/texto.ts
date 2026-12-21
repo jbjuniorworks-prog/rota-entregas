@@ -1122,6 +1122,11 @@ export function chaveLugar(texto: string, bairro: string | undefined, cidade: st
   // grava portas (chavesDoLugar) já guardava "85a". Medido: 109 de 21.260 pacotes têm letra, em 45 chaves.
   const numero = d.numero ? d.numero + letraDaPorta(t, d.numero) : (SEM_NUMERO.test(texto) ? 'sn' : referencia ? 'sn ' + referencia : null);
   if (!numero) return null;
+  // S/N com CEP: a porta é a do complemento (21/12). "CEP|sn" era uma porta só para todo S/N do CEP, e a Ed. Reserva
+  // Aimoré, na Rodovia dos Náufragos, abriu verificada na porta do "Próximo a Universo do Saber", a 7,3 km de onde o
+  // Luan entregou. Sem complemento útil ("Casa", "chamar no WhatsApp") a chave é outra, a do "-": nem eles dizem
+  // qual é a porta. A "CEP|sn" antiga não é mais gravada nem lida como verificada (portaEmprestada.ts).
+  if (numero === 'sn' && d.cep && !/000$/.test(d.cep)) return `${d.cep}|sn|${complementoUtilSn(segmentosDoComplemento(d.resto, bairro, cidade)) || '-'}`;
   if (d.cep && !/000$/.test(d.cep)) return d.cep + '|' + numero;
   // sem número, o "S/N" fica grudado no nome da rua: tira, senão "SN" e "S/N" viram chaves
   // diferentes para a mesma porta
@@ -1150,12 +1155,56 @@ export function complementoDaParada(texto: string, bairro: string | undefined, c
     .join(' ').slice(0, 80);
 }
 
+// O complemento que identifica a porta de um S/N (21/12). Mesma regra em ferramentas/chave-rua.mjs
+// (`complementoUtilSn`), com teste comparando as duas: a porta gravada pela ferramenta tem de ser achada pelo app.
+// Sai só o que não muda o lugar: artigo e preposição ("Cetas do Ibama" e "Cetas Ibama" são o mesmo), o próprio S/N,
+// e o trecho que é instrução ("chamar no WhatsApp"). "Perto" e "próximo" ficam, como uma palavra só: a "mercearia X"
+// é a mercearia, e "perto da mercearia X" é outra casa. Só palavras genéricas ("Casa", "fundos") não dizem a porta.
+const VAZIAS_SN = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'no', 'na', 'nos', 'nas', 'em', 'e', 'ao', 'aos',
+  'um', 'uma', 'pra', 'para', 'pro', 's', 'n', 'sn']);
+const MESMA_PALAVRA_SN: Record<string, string> = {perto: 'proximo', prox: 'proximo', proxima: 'proximo', proximos: 'proximo'};
+const SO_GENERICAS_SN = new Set(['casa', 'residencia', 'sem', 'complemento', 'nenhum', 'nao', 'tem', 'numero', 'fundos', 'terreo', 'frente', 'lado', 'proximo']);
+const INSTRUCAO_SN = /\b(whats\w*|wpp|zap\w*|ligar|ligue|liga|ligacao|chamar|chame|chama|interfone|campainha|telefone|horario)\b/;
+const SO_O_SN = /^(?:s\s*[/.]?\s*n[º°o]?|sem\s+n(?:[º°o]|[uú]m(?:ero)?|[uú]mera[cç][aã]o)?\.?)(?:\s+|$)/i;
+export function complementoUtilSn(segmentos: string[]): string {
+  const palavras: string[] = [];
+  for (const s of segmentos) {
+    const t = normal(s.trim().replace(SO_O_SN, ' ')).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || INSTRUCAO_SN.test(t)) continue;
+    for (const w of t.split(' ')) if (!VAZIAS_SN.has(w)) palavras.push(MESMA_PALAVRA_SN[w] || w);
+  }
+  return palavras.every(w => SO_GENERICAS_SN.has(w)) ? '' : palavras.join(' ').slice(0, 80);
+}
+
+// os pedaços do complemento, sem o bairro e a cidade que a planilha repete (como em complementoDaParada)
+function segmentosDoComplemento(resto: string[], bairro: string | undefined, cidade: string): string[] {
+  const fora = new Set([normal(bairro), ...cidade.split(/[,-]/).map(normal)].filter(Boolean));
+  return resto.filter(s => !fora.has(normal(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()));
+}
+
+export const CHAVE_SN = /^\d{8}\|sn\|/;
+
+// As chaves de antes de 21/12 de um S/N com CEP, que o app só consulta para estimar. A `geral` ("CEP|sn") juntava
+// todo S/N do CEP: a porta dela nunca é verificada para um complemento, e nada mais é gravado nela. A `separada` é
+// a que o "Separar" e o "Só esta entrada" gravavam para aquele complemento ("CEP|sn|<complemento como veio>"):
+// alguém disse que aquela é a porta daquele complemento, e ela vale como a nova. Sem complemento útil não há
+// separada: um "S/N, Casa" separado antes não diz qual casa é, como a chave nova do "-".
+export function chavesAntigasSn(p: {texto: string; bairro?: string}, cidade: string): {geral: string; separada: string | null} | null {
+  const k = chaveLugar(p.texto, p.bairro, cidade);
+  if (!k || !CHAVE_SN.test(k)) return null;
+  const geral = k.slice(0, 11), c = complementoDaParada(p.texto, p.bairro, cidade);
+  return {geral, separada: c && !k.endsWith('|-') ? `${geral}|${c}`.slice(0, 300) : null};
+}
+
+export const ehChaveAntigaSn = (k: string): boolean => /^\d{8}\|sn$/.test(k);
+
 // A porta da entrega que o motorista separou leva o complemento junto: o "Chico Mendes, 67" da
 // mercearia e o do condomínio, 1,4 km um do outro, eram uma chave só, e marcar um levava o outro.
 // As que ninguém separou continuam com a chave de sempre, e nada do que já está gravado muda.
 export function chaveDaParada(p: {texto: string; bairro?: string; separada?: boolean}, cidade: string): string | null {
   const k = chaveLugar(p.texto, p.bairro, cidade);
-  if (!k || !p.separada) return k;
+  // a do S/N já traz o complemento: separar não tem o que acrescentar
+  if (!k || !p.separada || CHAVE_SN.test(k)) return k;
   const c = complementoDaParada(p.texto, p.bairro, cidade);
   return c ? `${k}|${c}`.slice(0, 300) : k;
 }
