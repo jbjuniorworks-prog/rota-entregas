@@ -23,6 +23,7 @@
     "test:ui": "playwright test --grep @ui --workers 1",
     "test:real": "playwright test --grep @real --workers 6",
     "portas": "node ferramentas/portas.mjs",
+    "previa-sn": "vite-node ferramentas/previa-sn.ts",
     "na-rua": "node ferramentas/na-rua.mjs",
     "verificados": "node ferramentas/verificados.mjs",
     "celular": "node ferramentas/celular.mjs",
