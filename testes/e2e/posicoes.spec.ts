@@ -650,7 +650,7 @@ test('"Sem N" guarda a porta para os outros como o S/N, e sem número o aviso di
   await clicarMapa(page, -10.9412, -37.0456);
   await expect(aviso(page)).toContainText('guardado para as próximas rotas');
   const correcoes = () => nuvem.pedidos.filter(p => p.caminho === 'correcoes' && p.metodo === 'POST').flatMap(p => p.corpo as Record<string, unknown>[]);
-  await expect.poll(() => correcoes().map(c => c.chave_lugar)).toContain('49000413|sn');
+  await expect.poll(() => correcoes().map(c => c.chave_lugar)).toContain('49000413|sn|invasao rua b proximo casa 26');
 
   await linhaDe(page, 'Travessa Teste Outra', 'Marcar no mapa').getByRole('button', {name: 'Marcar no mapa'}).click();
   await clicarMapa(page, -10.9420, -37.0460);

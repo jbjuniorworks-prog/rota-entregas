@@ -140,7 +140,8 @@ function ItemConferir({p, pacotes}: {p: Parada; pacotes?: string[]}) {
       </select></>}
       {/* Longe dos botões de todo dia: um toque errado numa rota de 83 apaga uma parada, e
           ninguém percebe até ela não aparecer. Aqui só chega quem abriu o cartão de propósito. */}
-      {p.candidatos && p.candidatos.length > 1 && <div className="cands"><div className="info">Outras posições encontradas:</div>
+      {/* a porta emprestada de outro S/N mora só aqui (portaEmprestada.ts): mesmo sozinha, ela aparece */}
+      {p.candidatos && (p.candidatos.length > 1 || p.candidatos.some(c => c.fonte === 'porta emprestada')) && <div className="cands"><div className="info">Outras posições encontradas:</div>
         {p.candidatos.map((c, k) => <button key={k} onClick={() => A.escolherCandidato(p, k)}><Tag p={c} /><br />{c.exibido}</button>)}
       </div>}
       <div className="linha"><button className="btn peq apagar" onClick={() => { A.contar('remover'); A.remover(p); }}>Remover esta parada</button></div></>}

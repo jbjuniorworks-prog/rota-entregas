@@ -1,6 +1,6 @@
 import type {FotoDaMemoria} from './memoria';
 
-export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'ruim' | 'nao' | 'pendente';
+export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'emprestada' | 'ruim' | 'nao' | 'pendente';
 
 export interface Ponto {
   lat: number;
@@ -43,6 +43,9 @@ export interface Parada {
   entregueEm?: number | null;
   adiada?: boolean;
   sugestao?: {lat: number; lng: number; distancia: number | null};
+  // S/N sem porta própria: a porta antiga "CEP|sn" do CEP, que só estima (portaEmprestada.ts). Guardada para a memória
+  // não aprender este ponto como a porta dele (memoria.ts). `distancia`: até o ponto da planilha, ou da busca.
+  emprestada?: {lat: number; lng: number; distancia: number | null};
   // "cliente xarope": já reclamou de pacote jogado ou deixado com vizinho (018)
   reclamacoes?: Reclamacao[];
   // comentários do lugar (034), de todos os motoristas, sem o nome; e o seu, escrito ou apagado

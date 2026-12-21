@@ -26,6 +26,8 @@ export interface ResumoPlanilha {
   confirmadas: number;
   // a porta que quem administra marcou pelo mapa (040): o pino vai para ela, sem ser verificada
   estimadas?: number;
+  // S/N sem porta própria, com o pino na porta antiga de outro S/N do CEP (portaEmprestada.ts)
+  emprestadas?: number;
   sugestoes: number;
   // juntadas pela planilha e separadas sozinhas: alguém já tinha separado e marcado um complemento
   separadas?: number;
@@ -210,6 +212,7 @@ export function resumoPlanilha(r: ResumoPlanilha): string {
     + (r.lembradas ? ` ${r.lembradas} com a posição que você já tinha corrigido.` : '')
     + (r.confirmadas ? ` ${r.confirmadas} com endereço verificado.` : '')
     + (r.estimadas ? ` ${r.estimadas} com a porta estimada por quem administra: confira na porta.` : '')
+    + (r.emprestadas ? ` ${r.emprestadas} sem número com o pino estimado pela porta de outro endereço sem número do CEP: confira na porta.` : '')
     + (r.sugestoes ? ` ${r.sugestoes} com sugestão de outro motorista: veja em Conferir.` : '')
     + (r.separadas ? ` ${r.separadas} endereço(s) com as entregas separadas pelo complemento, como já tinham sido separadas antes.` : '')
     + (r.xaropes ? ` ${r.xaropes} de cliente xarope: veja o pino antes de entregar.` : '')

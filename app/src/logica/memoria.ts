@@ -25,6 +25,9 @@ export function criarMemoria(g: Guarda, cidade: () => string, aoGuardar: (chave:
     lembrar(p: Parada, agora = Date.now(), compartilhar = true, daEntrega = false, longe = false): boolean {
       const k = chave(p);
       if (!k || p.lat == null || p.lng == null) return false;
+      // A porta emprestada de outro S/N (portaEmprestada.ts) é palpite: confirmar o pino nela, ou escolhê-la em
+      // Conferir, não a ensina como a porta deste complemento. O GPS da entrega ensina, mesmo ali: é onde ele estava.
+      if (!daEntrega && naEmprestada(p)) return false;
       const m = todas();
       m[k] = {lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), quando: agora, porta: chavePorta(p.texto) || undefined};
       if (compartilhar) aoGuardar(k, m[k].lat, m[k].lng, daEntrega, longe);
@@ -70,5 +73,13 @@ export function criarMemoria(g: Guarda, cidade: () => string, aoGuardar: (chave:
 
 export type Memoria = ReturnType<typeof criarMemoria>;
 
-export const avisoGuardou = (guardou: boolean, texto: string) =>
-  guardou ? ' e guardado para as próximas rotas.' : `. ${faltaNaChave(texto)}, não deu para guardar para as próximas rotas.`;
+// No ponto da porta emprestada, ou a menos de 15 m dele (MESMA_PORTA, outraPorta.ts): o toque no próprio pino, no
+// "Arrumar", cai a alguns metros da ponta. Mais longe que isso, ele mudou o lugar.
+export const PERTO_DA_EMPRESTADA = 15;
+export const naEmprestada = (p: Parada): boolean =>
+  !!p.emprestada && p.lat != null && p.lng != null && haversine(p as Ponto, p.emprestada) < PERTO_DA_EMPRESTADA;
+
+export const avisoGuardou = (guardou: boolean, p: Parada) =>
+  guardou ? ' e guardado para as próximas rotas.'
+    : naEmprestada(p) ? '. Ficou só nesta rota: é a porta de outro endereço sem número, e não vira a porta deste.'
+    : `. ${faltaNaChave(p.texto)}, não deu para guardar para as próximas rotas.`;

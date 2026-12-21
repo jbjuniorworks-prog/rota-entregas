@@ -1166,7 +1166,7 @@ describe('o que o Colar link do mapa faz com o que veio colado', () => {
 describe('endereço sem número também precisa de chave', () => {
   it('S/N com CEP vira chave, como qualquer porta', () => {
     expect(chaveLugar('Alameda Vereador Lucilo da Costa Pinto SN, CEP 49025-100', '', 'Aracaju, SE'))
-      .toBe('49025100|sn');
+      .toBe('49025100|sn|-'); // sem complemento: a chave de "nada útil" do CEP (21/12)
     expect(chaveLugar('Alameda Vereador Lucilo da Costa Pinto S/N', 'Jardins', 'Aracaju, SE'))
       .toBe('r|alameda vereador lucilo da costa pinto|sn|jardins|aracaju, se');
     // e os dois jeitos de escrever caem na mesma chave
@@ -1183,7 +1183,7 @@ describe('endereço sem número também precisa de chave', () => {
   // Pedro, 19/10: a planilha escreveu "Sem N", e a porta marcada valeu só para o dia. Inventados.
   it('"Sem N" e "sem número" são o S/N por extenso', () => {
     expect(chaveLugar('Travessa Teste Inventada, Sem N, Invasão Rua B Próx Casa 26, CEP 49000-413', '', 'Aracaju'))
-      .toBe('49000413|sn');
+      .toBe('49000413|sn|invasao rua b proximo casa 26');
     const sn = chaveLugar('Travessa Teste Inventada S/N', 'Bairro Teste', 'Aracaju');
     for (const jeito of ['Sem N', 'sem nº', 'Sem Número', 'sem numero', 'Sem Numeração'])
       expect(chaveLugar(`Travessa Teste Inventada ${jeito}`, 'Bairro Teste', 'Aracaju'), jeito).toBe(sn);
@@ -1251,7 +1251,8 @@ describe('"Nr" antes do número da porta', () => {
 
   it('os jeitos que já valiam continuam iguais', () => {
     for (const jeito of ['15', 'nº 15', 'n 15', 'n. 15']) expect(chave(jeito), jeito).toBe('49000123|15');
-    expect(chave('S/N')).toBe('49000123|sn');
+    // o S/N leva o complemento desde 21/12: "Casa no Galpão" é a referência desta casa
+    expect(chave('S/N')).toBe('49000123|sn|casa galpao');
   });
 
   it('o "Nr" do complemento não vira o número da porta', () => {

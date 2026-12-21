@@ -2,10 +2,11 @@
 import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
+import {aplicarEmprestadas, chavesAntigasDasParadas, comAsSeparadasAntigas} from '../logica/portaEmprestada';
 import {aplicarEntradas} from '../logica/entradaDaPorta';
 import {entregueLonge, haversine, longeDaPorta, marcarIsoladas, noPino, passaDaPorta} from '../logica/geo';
 import type {Operacao} from '../logica/fila';
-import {avisoGuardou} from '../logica/memoria';
+import {avisoGuardou, naEmprestada} from '../logica/memoria';
 import {medidor} from '../logica/telemetria';
 import {hojeEmMaceio} from '../logica/painel';
 import {marcarPortasVerificadas, porQueNaoVerificou, type PacoteDaRota, type PortasDaRota} from '../logica/verificacao';
@@ -29,8 +30,8 @@ import {anotarNoCaminho, marcarNoCaminho} from './caminho';
 import {vigiarCaminho} from './desvio';
 import {revisaoComercial} from './comerciais';
 
-export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; xaropes: number}> {
-  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, xaropes: 0});
+export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; emprestadas: number; xaropes: number}> {
+  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, emprestadas: 0, xaropes: 0});
   const saida = vazia();
   const c = clienteNuvem();
   if (!c) return saida;
@@ -41,11 +42,15 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
   const chaveDe = (p: Parada) => chaveDaParada(p, e().cidade);
   const chaves = [...new Set(e().paradas.filter(p => !p.entregue).map(chaveDe).filter((k): k is string => !!k))];
   if (!chaves.length) return saida;
+  // as chaves de S/N de antes de 21/12, só para estimar (portaEmprestada.ts)
+  const antigas = chavesAntigasDasParadas(e().paradas, e().cidade);
   try {
-    const r = await medidor.medir('banco', () => c.posicoes(chaves));
+    const todas = await medidor.medir('banco', () => c.posicoes([...new Set([...chaves, ...antigas])]));
     if (!valeAinda()) return vazia();
+    const r = comAsSeparadasAntigas(e().paradas, todas, chaveDe, e().cidade);
     Object.assign(saida, aplicarCompartilhadas(e().paradas, r, chaveDe));
-    if (saida.confirmadas || saida.minhas || saida.estimadas) desatualizarRota();
+    saida.emprestadas = aplicarEmprestadas(e().paradas, r, chaveDe, e().cidade).noPino;
+    if (saida.confirmadas || saida.minhas || saida.estimadas || saida.emprestadas) desatualizarRota();
     // o que a barra oferecia acabou de entrar
     ui.pinosNovos = null;
   } catch {}
@@ -177,8 +182,10 @@ export async function verPinosNovos() {
   const chaves = [...new Set(e().paradas.filter(p => !p.entregue).map(chaveDe).filter((k): k is string => !!k))];
   if (!chaves.length) return;
   pinosPerguntados = Date.now();
+  // a separada de antes de 21/12 de um S/N vale como a de hoje; a geral antiga só estima, e não vem por aqui
+  const antigas = chavesAntigasDasParadas(e().paradas, e().cidade);
   let resultados;
-  try { resultados = await c.posicoes(chaves); } catch { return; }
+  try { resultados = comAsSeparadasAntigas(e().paradas, await c.posicoes([...new Set([...chaves, ...antigas])]), chaveDe, e().cidade); } catch { return; }
   const {movem, ficam, entregas} = separarAsQueMovem(e().paradas, resultados, chaveDe);
   if (ficam.length) aplicarCompartilhadas(e().paradas, ficam, chaveDe);
   // Dono, 06/12: a porta de um complemento separada depois da rota carregada (o Admin, ou outro motorista no
@@ -265,18 +272,21 @@ export function guardarNome(p: Parada, lat: number, lng: number) {
   if (op) fila.enfileirar(op);
 }
 
-// `seguia` é o pino de antes de qualquer mudança: é ele que diz se a entrega foi "no pino"
-function opDaPassagem(p: Parada, chave: string, lat: number, lng: number, precisao: number, seguia: {lat?: number | null; lng?: number | null}): Operacao {
+// `seguia` é o pino de antes de qualquer mudança: é ele que diz se a entrega foi "no pino". No pino da porta emprestada
+// de outro S/N (portaEmprestada.ts) a passagem vai, mas não como "no pino": essa sozinha verificaria a porta, e o pino
+// estava ali por empréstimo. Com outra entrega no mesmo ponto, ela verifica.
+type Seguia = {lat?: number | null; lng?: number | null; precisao?: string};
+function opDaPassagem(p: Parada, chave: string, lat: number, lng: number, precisao: number, seguia: Seguia): Operacao {
   const rua = decompor(p.texto).rua;
   return {
     tipo: 'observacao', chave, lat: +lat.toFixed(6), lng: +lng.toFixed(6), precisao: Math.round(precisao),
     endereco: p.texto.slice(0, 300), rua: rua.slice(0, 200), ruaChave: chaveRua(rua).slice(0, 200),
-    ...(noPino(seguia, {lat, lng}) ? {noPino: true} : {}),
+    ...(seguia.precisao !== 'emprestada' && noPino(seguia, {lat, lng}) ? {noPino: true} : {}),
   };
 }
 
 // A passagem e o lugar de uma entrega esperam o prazo de desfazer antes de entrar na fila.
-function segurarPorta(p: Parada, chave: string, lat: number, lng: number, precisao: number, seguia: {lat?: number | null; lng?: number | null}) {
+function segurarPorta(p: Parada, chave: string, lat: number, lng: number, precisao: number, seguia: Seguia) {
   const lugar = opDoLugar(p, lat, lng);
   fila.segurar(p.id, [opDaPassagem(p, chave, lat, lng, precisao, seguia), ...(lugar ? [lugar] : [])], Date.now() + ESPERA_DA_PORTA);
 }
@@ -690,7 +700,8 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
     delete x.sugestao;
     Object.assign(x, {lat, lng, precisao: 'manual', exibido, fonte: 'motorista'});
     guardou = memoria.lembrar(x) || guardou;
-    guardarNome(x, lat, lng);
+    // no ponto da porta emprestada, nem o nome do lugar aprende ali (memoria.ts, naEmprestada)
+    if (!naEmprestada(x)) guardarNome(x, lat, lng);
   }
   if (p.adiada) marcarIsoladas(e().paradas);
   else desatualizarRota(longe);
@@ -699,7 +710,7 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
   const depois = p.adiada ? ' Quando quiser, toque em "Voltar para a rota".'
     : e().rota ? ' A sequência continua de pé: só o tempo e a distância ficaram velhos.'
     : prefixo === 'Local corrigido' ? ' Monte a rota de novo.' : '';
-  status(prefixo + quantas + avisoGuardou(guardou, p.texto) + depois, 10000, desfazer);
+  status(prefixo + quantas + avisoGuardou(guardou, p) + depois, 10000, desfazer);
 }
 
 // "Só esta entrega, hoje" (dono, 09/12: "uma cliente me mandou a localização do trabalho dela"). Levar o pino até lá
@@ -1019,7 +1030,7 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
   }));
   let guardou = false, deLonge = false;
   ps.forEach((p, i) => {
-    const seguia = {lat: p.lat, lng: p.lng};
+    const seguia = {lat: p.lat, lng: p.lng, precisao: p.precisao};
     const desta = daEntrega && entregueLonge(seguia, {lat, lng});
     deLonge ||= desta;
     delete p.sugestao;
@@ -1158,7 +1169,7 @@ export function escolherCandidato(p: Parada, k: number) {
   const guardou = memoria.lembrar(p, Date.now(), false);
   status('Local escolhido' + (guardou
     ? ' e guardado neste celular. Para valer para os outros motoristas, use "Marcar no mapa" ou toque em "Estou aqui" na porta.'
-    : avisoGuardou(false, p.texto)), 10000, desfazer);
+    : avisoGuardou(false, p)), 10000, desfazer);
   desatualizarRota(longe);
   loja.mudou();
   focar(p.id);

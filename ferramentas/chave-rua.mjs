@@ -60,15 +60,35 @@ export const ruaCompleta = rua => {
   return w.join(' ');
 };
 
+// Espelho de `complementoUtilSn` do app (app/src/logica/texto.ts): o complemento que identifica a porta de um S/N
+// com CEP (21/12). O teste app/src/logica/texto.test.ts compara as duas. Recebe o complemento escrito, com os
+// pedaços separados por vírgula, sem o bairro e a cidade.
+const VAZIAS_SN = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'no', 'na', 'nos', 'nas', 'em', 'e', 'ao', 'aos',
+  'um', 'uma', 'pra', 'para', 'pro', 's', 'n', 'sn']);
+const MESMA_PALAVRA_SN = {perto: 'proximo', prox: 'proximo', proxima: 'proximo', proximos: 'proximo'};
+const SO_GENERICAS_SN = new Set(['casa', 'residencia', 'sem', 'complemento', 'nenhum', 'nao', 'tem', 'numero', 'fundos', 'terreo', 'frente', 'lado', 'proximo']);
+const INSTRUCAO_SN = /\b(whats\w*|wpp|zap\w*|ligar|ligue|liga|ligacao|chamar|chame|chama|interfone|campainha|telefone|horario)\b/;
+const SO_O_SN = /^(?:s\s*[/.]?\s*n[º°o]?|sem\s+n(?:[º°o]|[uú]m(?:ero)?|[uú]mera[cç][aã]o)?\.?)(?:\s+|$)/i;
+export const complementoUtilSn = complemento => {
+  const palavras = [];
+  for (const s of String(complemento || '').split(',')) {
+    const t = normal(s.trim().replace(SO_O_SN, ' ')).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || INSTRUCAO_SN.test(t)) continue;
+    for (const w of t.split(' ')) if (!VAZIAS_SN.has(w)) palavras.push(MESMA_PALAVRA_SN[w] || w);
+  }
+  return palavras.every(w => SO_GENERICAS_SN.has(w)) ? '' : palavras.join(' ').slice(0, 80);
+};
+
 // As duas formas de chave que o app usa para o mesmo lugar: pelo CEP, quando a linha tem CEP, e
 // pela rua + bairro, quando não tem. Grava-se nas duas, porque a linha do Meli chega ora com CEP
 // (cartão aberto) ora sem (cartão fechado).
-export const chavesDoLugar = ({rua, numero, cep, bairro, cidade}) => {
+// S/N com CEP leva o complemento (21/12): "CEP|sn" sozinho era uma porta para todo S/N do CEP, e não se grava mais.
+export const chavesDoLugar = ({rua, numero, cep, bairro, cidade, complemento}) => {
   // "4.650" é a porta 4650, como no `decompor` do app
   const n = String(numero || '').trim().toLowerCase().replace(/^(\d{1,2})\.(\d{3})(?!\d)/, '$1$2');
   if (!n) return [];
   const saida = [];
-  if (cep && !/000$/.test(cep)) saida.push(cep + '|' + n);
+  if (cep && !/000$/.test(cep)) saida.push(n === 'sn' ? `${cep}|sn|${complementoUtilSn(complemento) || '-'}` : cep + '|' + n);
   const r = ruaCompleta(rua), b = normal(bairro || '');
   if (r && b) saida.push(['r', r, n, b, normal(cidade)].join('|'));
   return saida;
