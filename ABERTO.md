@@ -154,6 +154,25 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
+## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): PR aberto, esperando o merge
+
+- A chave do S/N com CEP era "CEP|sn", uma porta para todo S/N do CEP. Medido no banco: 5 das 49 chaves S/N misturavam
+  complementos, e 2 eram de fato lugares diferentes (já separados à mão). Agora é "CEP|sn|<complemento>", e "CEP|sn|-"
+  quando o complemento não diz a porta. O "-, Casa" e o S/N sem CEP ficam como eram.
+- A porta antiga continua no banco e só serve de estimativa: até 300 m do ponto da Shopee o pino vai para ela, em
+  laranja; mais longe, sem o ponto da Shopee ou sem ponto nenhum, ela fica só em Conferir. Os 300 m são a regra
+  combinada com o dono, não um limite medido: o histórico tinha só os dois casos.
+- Ela não ensina a porta: o Arrumar confirmado em cima dela não grava, e o Entreguei ali não manda o "no pino". O
+  Admin recusa gravar na chave antiga.
+- **A regravação do banco não está aprovada.** `npm run previa-sn` mostra o que ela faria, sem gravar. Em 21/12: 40
+  chaves antigas; 66 passagens iriam para a chave do endereço delas; 41 marcas iriam para uma chave nova e 21
+  ficariam por dúvida (8 sem entrega candidata no dia, entre elas as duas da casa de cuia, e 13 cujo complemento não
+  diz a porta). Comparando a porta antiga com o ponto da Shopee, 18 a até 300 m e 7 a mais; só com o GPS da entrega,
+  13; com nenhum dos dois, 2. Depois da regravação, 36 complementos ganhariam porta própria.
+- Fica para depois: o S/N sem CEP (chave pela rua), ligar o S/N ao número quando o complemento é um ponto conhecido
+  (PR 2, a casa de cuia é o 137), a família do "-, Casa", e o Definir do Admin sugerir o Separar quando o pacote tem
+  complemento (Aguachuma 12, 21/12).
+
 ## O mesmo prédio escrito de jeitos diferentes (19/12, dois vídeos do Luan no privado do celular de teste; dono: "são bugs de endereço, entender o que houve em cada caso"): publicado em 20/12 (#139, #140, #141)
 
 - O que ele disse veio em texto, citando cada vídeo, às 20:29 e 20:30, e na fala dos vídeos, transcrita no PC (local).
