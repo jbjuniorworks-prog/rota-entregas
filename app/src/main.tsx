@@ -18,6 +18,7 @@ import {CartaoAntiga, TopoAntiga} from './componentes/TelaAntiga';
 import {FaixaDaCurva, FolhaRota, SobreOMapa, TopoRota} from './componentes/TelaRota';
 import {loja, SEM_ESPACO, status, useLoja} from './loja';
 import {haversine} from './logica/geo';
+import {metrosLegiveis} from './logica/manobras';
 import {rotuloDe} from './logica/rotulo';
 import type {Parada, Ponto} from './logica/tipos';
 import {guardarLeitor} from './servicos/arquivos';
@@ -48,6 +49,16 @@ function depoisDeAparecer(fazer: () => void) {
 // Diz qual pino o próximo toque no mapa vai mudar, até ele tocar ou cancelar.
 function Armado({alvo}: {alvo: string}) {
   const p = alvo === 'fim' ? null : loja.parada(alvo);
+  const gps = p && loja.ui.ondeEstou?.id === alvo ? loja.ui.ondeEstou : null;
+  // O ponto do "Onde estou" já está no mapa: grava só com o "Pôr aqui" (21/12). Tocar no mapa ainda escolhe outro ponto.
+  if (p && gps) {
+    const longe = p.lat != null && p.lng != null ? ` Fica a ${metrosLegiveis(haversine(p as Ponto, gps))} do pino.` : '';
+    return <div className="armado" data-armado>
+      <span>{`Seu GPS (±${Math.round(gps.precisao)} m) está no ponto azul.${longe} Pôr o pino de ${rotuloDe(p)} ali?`}</span>
+      <button className="btn peq" data-acao="por-onde-estou" onClick={A.porOndeEstou}>Pôr aqui</button>
+      <button className="btn peq" onClick={A.pararDePosicionar}>Cancelar</button>
+    </div>;
+  }
   return <div className="armado" data-armado>
     <span>{p ? `Toque no mapa, no local da entrega ${rotuloDe(p)} · ${p.texto.split(',').slice(0, 2).join(',')}.` : 'Toque no mapa, onde você quer terminar.'}</span>
     {p && <button className="btn peq" data-acao="onde-estou" onClick={A.arrumarOndeEstou}>Onde estou</button>}

@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, aviso, carregar, expect, menu, montar, test, ROTA_A} from './apoio';
+import {abrir, aviso, carregar, clicarMapa, expect, menu, montar, test, ROTA_A} from './apoio';
 
 // Pedro, 26/10: pôs em dia, na base, a rota da manhã, e o "Entreguei aqui" gravou a 18 km a porta
 // da mercearia e a de um condomínio da Chico Mendes, confirmadas para todos. Mais de 3 km do pino,
@@ -167,8 +167,9 @@ test.describe('na porta, com o pino longe: pôr o pino onde ele está', () => {
     await expect.poll(async () => perto((await estado(page)).paradas.find(p => p.id === alvo.id)!, gps)).toBe(true);
   });
 
-  test('"Arrumar o pino" tem o "Onde estou": o pino vai para o GPS sem procurar no mapa', async ({page, context}) => {
-    page.on('dialog', d => d.accept());
+  // 21/12, no celular de teste: um toque que mirava o alto do mapa caiu no "Onde estou" e gravou a porta no GPS, a 7 km
+  // do endereço. Desde então o "Onde estou" só mostra o ponto; quem grava é o "Pôr aqui", com o ponto na tela.
+  async function ondeEstou(page: Page, context: import('@playwright/test').BrowserContext) {
     await abrir(page);
     await carregar(page, ROTA_A);
     await montar(page);
@@ -179,8 +180,46 @@ test.describe('na porta, com o pino longe: pôr o pino onde ele está', () => {
     await page.locator('.pino.alvo').click();
     await page.getByRole('button', {name: 'Arrumar o pino'}).first().click();
     await page.locator('[data-armado] [data-acao="onde-estou"]').click();
+    await expect(page.locator('[data-armado] [data-acao="por-onde-estou"]')).toBeVisible();
+    return {alvo, gps};
+  }
+
+  test('"Onde estou" sozinho não grava: o pino fica, nada vai para a nuvem, e a faixa mostra a distância', async ({page, context, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    const {alvo} = await ondeEstou(page, context);
+    await expect(page.locator('[data-armado]')).toContainText('a 6,5 km do pino');
+    await page.waitForTimeout(1500);
+    expect(enviados(nuvem, 'correcoes')).toEqual([]);
+    expect((await estado(page)).paradas.find(p => p.id === alvo.id)).toMatchObject({lat: alvo.lat, lng: alvo.lng});
+  });
+
+  test('"Onde estou" e depois "Pôr aqui": o pino vai para o GPS', async ({page, context}) => {
+    page.on('dialog', d => d.accept());
+    const {alvo, gps} = await ondeEstou(page, context);
+    await page.locator('[data-armado] [data-acao="por-onde-estou"]').click();
     await expect(aviso(page)).toContainText('Local definido');
     await expect(page.locator('[data-armado]'), 'o modo de tocar no mapa acabou').toHaveCount(0);
     await expect.poll(async () => perto((await estado(page)).paradas.find(p => p.id === alvo.id)!, gps)).toBe(true);
+  });
+
+  test('"Onde estou" e depois "Cancelar": nada muda e nada vai para a nuvem', async ({page, context, nuvem}) => {
+    page.on('dialog', d => d.accept());
+    const {alvo} = await ondeEstou(page, context);
+    await page.locator('[data-armado]').getByRole('button', {name: 'Cancelar'}).click();
+    await expect(page.locator('[data-armado]')).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(enviados(nuvem, 'correcoes')).toEqual([]);
+    expect((await estado(page)).paradas.find(p => p.id === alvo.id)).toMatchObject({lat: alvo.lat, lng: alvo.lng});
+  });
+
+  test('"Onde estou" e depois um toque no mapa: vale o ponto tocado, não o GPS', async ({page, context}) => {
+    page.on('dialog', d => d.accept());
+    const {alvo} = await ondeEstou(page, context);
+    const ali = {lat: alvo.lat + 0.0003, lng: alvo.lng + 0.0003};
+    await clicarMapa(page, ali.lat, ali.lng);
+    await expect.poll(async () => {
+      const q = (await estado(page)).paradas.find(p => p.id === alvo.id)!;
+      return Math.hypot(q.lat - ali.lat, q.lng - ali.lng) * 111320 < 2;
+    }).toBe(true);
   });
 });
