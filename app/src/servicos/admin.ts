@@ -1,5 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
+import {ehChaveAntigaSn} from '../logica/texto';
 import {agruparConferencia, marcadasDoMesmoPonto, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
 import {hojeEmMaceio, resumirDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
@@ -613,7 +614,15 @@ export async function pacotesDaMarca(motorista: string, chave: string): Promise<
 }
 
 // devolve o id da marca, para o Desfazer da revisão apagá-la com volta
+// "CEP|sn" juntava todo S/N do CEP numa porta só (21/12): desde então nada é gravado nela, nem por quem administra.
+// O S/N de uma rota nova tem a chave do complemento; o de antes espera a regravação das chaves antigas.
+export const CHAVE_ANTIGA_SN = 'Endereço sem número com a chave de antes de 21/12, que juntava todo S/N do CEP: a porta não é gravada nela. Marque pelo pacote de uma rota nova.';
+function recusarAntigaSn(chave: string) {
+  if (ehChaveAntigaSn(chave)) throw new Error(CHAVE_ANTIGA_SN);
+}
+
 export async function confirmarPosicao(chave: string, lat: number, lng: number): Promise<number | null> {
+  recusarAntigaSn(chave);
   const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng}).select('id');
   falhou(error);
   const id = (data as {id?: number}[] | null)?.[0]?.id;
@@ -625,6 +634,7 @@ export async function confirmarPosicao(chave: string, lat: number, lng: number):
 // gravá-la), grava como antes e diz que foi como verificada.
 export const FALTA_040 = 'falta rodar o supabase/040_porta_estimada.sql: a porta foi como verificada';
 export async function estimarPosicao(chave: string, lat: number, lng: number): Promise<{id: number | null; estimada: boolean}> {
+  recusarAntigaSn(chave);
   const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng, estimada: true}).select('id');
   if (error && (error.code === 'PGRST204' || error.code === '42501' || /estimada/.test(error.message || ''))) {
     return {id: await confirmarPosicao(chave, lat, lng), estimada: false};

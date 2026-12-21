@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, aba, aviso, clicarMapa, expect, linhaDe, montar, test, type NuvemFalsa} from './apoio';
+import {abrir, aba, aviso, clicarMapa, expect, linhaDe, menu, montar, test, type NuvemFalsa} from './apoio';
 
 // 21/12: a Ed. Reserva Aimoré (S/N) abriu verificada na porta de outro S/N do CEP, a 7,3 km de onde o Luan entregou.
 // Desde então a porta do S/N é a do complemento, e a antiga "CEP|sn" só serve de estimativa (portaEmprestada.ts).
@@ -151,3 +151,30 @@ test.describe('arrumar o pino emprestado', () => {
   });
 });
 
+// O pacote de antes de 21/12 tem a chave antiga gravada: quem administra não grava porta nela
+test.describe('a chave antiga no Admin', () => {
+  test.use({papel: 'admin'});
+
+  test('marcar pela revisão a porta de um S/N com a chave antiga é recusado, com o motivo', async ({page, nuvem}) => {
+    const LUAN = {id: '00000000-0000-4000-8000-0000000000aa', nome: 'Luan Inventado', papel: 'motorista', ativo: true};
+    const dia = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+    nuvem.tabelas = {
+      perfis: [LUAN],
+      rotas: [{id: 'r-luan', motorista_id: LUAN.id, arquivo: 'Luan Inventado.xlsx', dia, criado_em: new Date(Date.now() - 200 * 60e3).toISOString(),
+        perfis: {nome: LUAN.nome, papel: 'motorista'}}],
+      pacotes: [{rota_id: 'r-luan', chave_lugar: GERAL, endereco: TEXTO, cep: '49000-123', parada: 2, precisao: 'planilha',
+        entregue_em: null, spx_tn: null, sequencia: 1, bairro: 'Bairro Teste', lat: -10.95, lng: -37.07}],
+    };
+    nuvem.rpc = {posicoes: []};
+    await abrir(page);
+    await menu(page, /^Admin/);
+    await page.locator('[data-revisar="r-luan"]').click();
+    await page.locator('[data-revisao-motivo="sem-porta"] > summary').click();
+    page.on('dialog', d => d.accept());
+    await page.locator(`[data-revisar-item="${GERAL}"] [data-revisar-marcar]`).click();
+    await clicarMapa(page, -10.96, -37.06);
+    await expect(aviso(page)).toContainText('a porta não é gravada nela');
+    await page.waitForTimeout(1000);
+    expect(correcoes(nuvem)).toEqual([]);
+  });
+});
