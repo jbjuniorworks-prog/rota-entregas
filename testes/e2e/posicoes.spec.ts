@@ -358,6 +358,31 @@ test.describe('corrigir pela localização do motorista', () => {
     await expect(page.getByRole('button', {name: 'Melhor caminho'})).toBeVisible();
     await expect(page.locator('[data-folha="proxima"]')).toHaveCount(0);
   });
+
+  // Celular de teste, 22/12: o endereço colado depois de montar, que não foi achado, não entra na rota. Removê-lo
+  // desmontava a rota inteira, e montar de novo precisa de rede.
+  test('remover uma parada que não está na rota deixa a rota montada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const proxima = await page.locator('.proxima .endereco').innerText();
+    await colar(page);
+    await page.getByLabel(/Endereços da área/).fill('Rua Teste Que Nao Existe 7, CEP 49000-999');
+    await page.getByRole('button', {name: /^Adicionar em/}).click();
+    await expect.poll(() => page.evaluate(() => {
+      const e = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+      const q = e.paradas.find((x: any) => x.texto.startsWith('Rua Teste Que Nao Existe'));
+      return q && q.lat == null && !e.rota.areas.some((a: any) => a.ordem.includes(q.id)) ? q.id : null;
+    }), {timeout: 40_000}).not.toBeNull();
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').filter({hasText: 'Rua Teste Que Nao Existe'});
+    await cartao.locator('.topo').click();
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await expect(page.locator('[data-item]').filter({hasText: 'Rua Teste Que Nao Existe'})).toHaveCount(0);
+    await aba(page, '3. Rota');
+    await expect(page.locator('[data-folha="proxima"] .endereco'), 'a rota continua montada').toHaveText(proxima);
+  });
 });
 
 test.describe('a entrega marcada na porta vira posição para a base', () => {
