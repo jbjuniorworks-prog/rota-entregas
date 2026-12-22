@@ -90,6 +90,10 @@ export function FaixaDaCurva() {
     if (!f || !area) { raiz.removeProperty('--faixa-baixo'); return; }
     raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(f.getBoundingClientRect().bottom - area.getBoundingClientRect().top) + 10) + 'px');
   });
+  // Com a lista aberta o mapa é uma tira de 14% da tela, e a faixa, por cima de tudo, cobria o começo da lista e o aviso
+  // do Refazer a rota (celular de teste, 21/12). Abrir espaço para ela faria a lista pular a cada mensagem, na hora do
+  // toque no check; fora da lista ela volta.
+  if (!ui.pino && ui.folha === 'lista') return null;
   const m = ui.manobras, eu = ui.euAqui;
   if (!A.guiaLigado() || !m || !eu || !e.rota || destinoDaVez(e.rota, loja.parada, ui.irAte)?.id !== m.para) return null;
   const porta = loja.parada(m.para);
