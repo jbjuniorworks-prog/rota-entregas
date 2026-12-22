@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A revisão dos caminhos da rua (21–22/12, dono: "faz todos os caminhos possíveis dos entregadores na rua"; "pode fazer todos, um PR cada"): publicado em 22/12 (#147 a #159)
+## A revisão dos caminhos da rua (21–22/12, dono: "faz todos os caminhos possíveis dos entregadores na rua"; "pode fazer todos, um PR cada"): publicado em 22/12 (#147 a #163)
 
 - Feita no celular de teste com o build isolado (banco falso no PC). Primeiro com a rota-d inventada, depois com uma planilha real lida da produção e gravando só no PC.
 - Uma mudança por PR:
@@ -179,8 +179,11 @@ Fora da lista:
 - As planilhas reais com os seis juntos (160 rodadas) deram o mesmo mapa da main.
 - **Achados da terceira rodada (22/12):**
   - marcando um lugar no mapa, a faixa da curva fica embaixo do aviso de "toque no mapa": escondida durante a marcação no #160, conferido no celular;
-  - no "Arrumar o pino" pelo cartão do pino, o cartão "Neste pino" continua aberto, sobra do mapa uma tira de ~80 px (~190 px com o #160) e
-    o pino que se arruma pode ficar fora dela. Mexer no cartão espera o dono;
+  - com a faixa fora, o + e o − do mapa iam para trás do aviso de "toque no mapa": abaixo dele no #162;
+  - no "Arrumar o pino" pelo cartão do pino, o cartão "Neste pino" continuava aberto, e sobrava do mapa uma tira de ~80 px
+    (~190 px com o #160), com o pino que se arruma podendo ficar fora dela. Dono, depois de ver o protótipo no celular:
+    "pode fazer o PR do cartão saindo". No #163, em tela estreita o painel sai enquanto se marca, o mapa vai até o pino
+    sem mudar o zoom, e marcado o cartão volta com o pino no lugar novo acima dele. Deitado, o cartão fica ao lado;
   - marcado o endereço colado sem local, o aviso diz "A sequência continua de pé", mas ele ainda não está na rota. A
     rota refeita sozinha o põe ~13 s depois.
 - **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
