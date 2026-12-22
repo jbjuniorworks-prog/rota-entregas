@@ -116,3 +116,52 @@ test.describe('a rota se refaz sozinha quando o pino de uma que falta anda demai
     await expect(aviso(page)).not.toContainText(REFEITA);
   });
 });
+
+// Celular de teste, 21/12: com o GPS pulando, a rota refeita sozinha chegou logo depois de uma entrega e tomou o lugar do
+// aviso dela. O Desfazer à vista passou a ser o da rota: quem tocasse para desfazer a entrega desfazia a rota.
+test.describe('a rota refeita sozinha não toma o lugar do aviso de uma entrega', () => {
+  test.use({viewport: {width: 412, height: 915}});
+
+  // Arruma um pino, e 7 s depois (a rota se refaz aos 10 s) entrega a próxima pela lista. Guarda cada texto do aviso
+  // com a hora em que apareceu.
+  async function entregaNaEspera(page: Page, context: BrowserContext) {
+    await comRotaMontada(page, context);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__avisos = [] as {t: number; texto: string}[];
+      const s = document.querySelector('#status')!;
+      new MutationObserver(() => {
+        const texto = s.classList.contains('on') ? (s.textContent || '') : '';
+        if (w.__avisos.at(-1)?.texto !== texto) w.__avisos.push({t: performance.now(), texto});
+      }).observe(s, {subtree: true, childList: true, characterData: true, attributes: true});
+    });
+    await levarParaOFim(page, 3);
+    const t0 = Date.now();
+    // fecha o cartão do pino arrumado; a primeira da lista é a próxima da ordem, e entregá-la não muda a ordem
+    await page.locator(`${PINO}`).getByRole('button', {name: 'Fechar'}).click();
+    const proxima = page.locator('[data-folha="lista"] button[aria-label="Entregue"], [data-folha="proxima"] [data-acao="entregue"]').first();
+    await expect(proxima).toBeVisible();
+    await page.waitForTimeout(Math.max(0, 7_000 - (Date.now() - t0)));
+    await proxima.click();
+    await expect(aviso(page)).toContainText('Entregue');
+  }
+  // quanto tempo o aviso da entrega ficou, até outro texto tomar o lugar
+  const duracaoDaEntrega = (page: Page) => page.evaluate(() => {
+    const a = (window as any).__avisos as {t: number; texto: string}[];
+    const i = a.findIndex(x => x.texto.startsWith('Entregue'));
+    return i < 0 || i + 1 >= a.length ? null : {ms: a[i + 1].t - a[i].t, depois: a[i + 1].texto};
+  });
+
+  test('o aviso da entrega fica o tempo dele inteiro', async ({page, context}) => {
+    await entregaNaEspera(page, context);
+    await expect.poll(() => duracaoDaEntrega(page), {timeout: 20_000}).not.toBeNull();
+    const d = (await duracaoDaEntrega(page))!;
+    expect(d.depois, 'o que veio depois do aviso da entrega').not.toContain(REFEITA);
+    expect(d.ms, 'o aviso da entrega durou').toBeGreaterThan(5_500);
+  });
+
+  test('passado o aviso da entrega, a rota se refaz', async ({page, context}) => {
+    await entregaNaEspera(page, context);
+    await expect(aviso(page)).toContainText(REFEITA, {timeout: 30_000});
+  });
+});

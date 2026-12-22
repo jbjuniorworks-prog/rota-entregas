@@ -93,9 +93,22 @@ export function agendarRefazer() {
 }
 quandoAPosicaoMudar(agendarRefazer);
 
+// O aviso tem uma vaga. Com o GPS pulando, a rota refeita chegou logo depois de uma entrega e tomou o lugar do aviso
+// dela: o Desfazer à vista passou a ser o da rota, e quem tocasse para desfazer a entrega desfazia a rota (celular de
+// teste, 21/12). Com outro Desfazer na tela, espera ele sair; 30 s no máximo, para um aviso preso não segurar a rota.
+const OUTRO_DESFAZER = 2_000;
+let esperando = 0;
+
 export async function refazerSozinha() {
   // sem rede fica o aviso de sempre, com o "Refazer a rota"; a rede voltando, main.tsx agenda de novo
   if (ui.ocupado || !navigator.onLine || !e().rota || e().rota === recusada || !andouDemais(e())) return;
+  if (ui.desfazer && esperando < 15) {
+    esperando++;
+    clearTimeout(espera);
+    espera = setTimeout(() => void refazerSozinha(), OUTRO_DESFAZER);
+    return;
+  }
+  esperando = 0;
   const {rota: velha, pernas, inicio, areas} = e();
   const voltar = () => Object.assign(e(), {rota: velha, pernas, inicio, areas});
   ui.ocupado = true;
