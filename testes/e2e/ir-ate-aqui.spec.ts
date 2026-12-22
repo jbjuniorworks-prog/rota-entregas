@@ -66,3 +66,23 @@ test('entregue a escolhida pelo cartão, a navegação volta sozinha para a orde
   await expect(page.locator('[data-indo-ate]')).toHaveCount(0);
   await expect(page.locator('[data-folha="proxima"] [data-rotulo-proxima]')).toContainText('Próxima');
 });
+
+// Celular de teste, 21/12: a faixa "Indo até P3, fora da ordem da rota" tinha 80 px em cima do cartão, que não cresce.
+// O Waze e o Depois desciam para o corte da tela (893-939 em 915), e o Entreguei para baixo dele.
+test('indo até um pino, o Waze e o Depois continuam inteiros na tela', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await montar(page);
+  const e = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!));
+  const ordem: string[] = e.rota.areas.flatMap((x: any) => x.ordem);
+  const escolhida = e.paradas.find((p: any) => p.id === ordem[4]);
+  await page.locator(`.pino[data-ids*="${escolhida.id}"]`).first().click();
+  await page.locator('[data-acao="ir-ate-aqui"]').first().click();
+  const folha = page.locator('[data-folha="proxima"]');
+  await expect(folha.locator('[data-rotulo-proxima]')).toContainText('Indo até');
+  for (const nome of ['Waze', 'Depois']) {
+    const b = await folha.locator('a, button').filter({hasText: new RegExp(`^${nome}$`)}).first().boundingBox();
+    expect(b!.y + b!.height, nome).toBeLessThanOrEqual(915);
+  }
+});
+
