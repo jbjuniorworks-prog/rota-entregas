@@ -41,21 +41,21 @@ export function TelaConferir() {
       {!mostrar.length && !(semRota && buscando) && <div className="info vazio">{semRota
         ? 'Digite o código do pacote ou a rua para procurar nos dias anteriores.'
         : buscando ? 'Nenhuma entrega da rota de hoje com isso.' : 'Nada para conferir agora.'}</div>}
-      {ui.soDuvidas || buscando ? <PorArea ps={mostrar} achados={achados} /> : <Agrupadas />}
+      {ui.soDuvidas || buscando ? <PorArea ps={mostrar} achados={achados} entregar={buscando} /> : <Agrupadas />}
       {/* a chave refaz o bloco a cada letra: resultado de outra busca não fica na tela */}
       {buscando && <DiasAnteriores key={busca} busca={busca} />}
     </div>
   </>;
 }
 
-function PorArea({ps, achados}: {ps: Parada[]; achados?: Map<string, Achado>}) {
+function PorArea({ps, achados, entregar = false}: {ps: Parada[]; achados?: Map<string, Achado>; entregar?: boolean}) {
   const {e} = useLoja();
   return <>{e.areas.map(a => {
     const daArea = ps.filter(p => p.area === a.id);
     if (!daArea.length) return null;
     return <div key={a.id} className="itens">
       {e.areas.length > 1 && <div className="area-cab" style={{'--c': a.cor} as any}><span className="dot" /><span className="txt">{a.nome}</span><span className="info">{daArea.length}</span></div>}
-      {daArea.map(p => <ItemConferir key={p.id} p={p} pacotes={achados?.get(p.id)?.pacotes} />)}
+      {daArea.map(p => <ItemConferir key={p.id} p={p} pacotes={achados?.get(p.id)?.pacotes} entregar={entregar} />)}
     </div>;
   })}</>;
 }
@@ -104,7 +104,7 @@ function DiasAnteriores({busca}: {busca: string}) {
   return <ListaDeAntigas lista={estado} />;
 }
 
-function ItemConferir({p, pacotes}: {p: Parada; pacotes?: string[]}) {
+function ItemConferir({p, pacotes, entregar = false}: {p: Parada; pacotes?: string[]; entregar?: boolean}) {
   const {e, ui} = useLoja();
   const sel = ui.selecionada === p.id;
   return <div className={`item ${sel ? 'sel' : ''}`} data-item={p.id}>
@@ -122,6 +122,14 @@ function ItemConferir({p, pacotes}: {p: Parada; pacotes?: string[]}) {
     <AvisoXarope p={p} />
     <ComentariosDoLugar p={p} />
     <Sugestao p={p} />
+    {/* A entrega fora da ordem pela busca (97 vezes até 16/12, quase todas do Pedro e do Luan) era Estou aqui, Voltar,
+        achar o pino no mapa, Entreguei aqui e fechar o cartão: 8 toques e a digitação (celular de teste, 21/12). Só no
+        resultado da busca: na lista inteira, rolando, um toque errado entregaria outra. Entregue, volta para o mapa. */}
+    {entregar && !p.entregue && <div className="linha">
+      {p.precisao === 'confirmado'
+        ? <button className="btn ok" data-acao="conferir-entregue" onClick={() => { A.contar('conferir-entreguei'); A.marcarEntregue(p, true); A.voltar(); }}>Entreguei</button>
+        : <button className="btn ok" data-acao="conferir-aqui" onClick={() => { A.contar('conferir-entreguei-aqui'); A.entregueAqui([p]); A.voltar(); }}>Entreguei aqui</button>}
+    </div>}
     <div className="linha">
       {p.lat != null && <button className="btn peq" onClick={() => { A.contar('ver'); A.focar(p.id); }}>Ver no mapa</button>}
       <button className="btn peq" onClick={() => { A.contar('aqui'); A.estouAqui(p); }}>Estou aqui</button>
