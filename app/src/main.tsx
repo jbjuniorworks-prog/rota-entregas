@@ -148,7 +148,10 @@ function App() {
   const comMapa = ui.tela === 'rota' || ui.tela === 'admin' || ui.tela === 'antiga';
   if (comMapa) jaTeveMapa.current = true;
   const folha = ui.tela === 'rota' ? ` folha-${ui.pino ? 'pino' : ui.folha}` : '';
-  return <div id="app" className={`tela-${ui.tela}${folha}`}>
+  // Marcando o lugar de uma entrega, o painel sai e o mapa fica com a tela; o aviso de cima diz qual é e tem o Cancelar.
+  // Com o cartão do pino aberto, o mapa à vista era uma tira de ~190 px (celular de teste, 22/12).
+  const marcando = ui.tela === 'rota' && ui.posicionando ? ' marcando' : '';
+  return <div id="app" className={`tela-${ui.tela}${folha}${marcando}`}>
     <div className="cima">
       {ui.tela === 'rota' && <TopoRota />}
       {ui.tela === 'admin' && <Cabecalho titulo="Admin" />}
