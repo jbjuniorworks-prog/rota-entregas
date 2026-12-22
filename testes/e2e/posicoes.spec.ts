@@ -861,6 +861,46 @@ test.describe('porta verificada depois da rota montada', () => {
     expect(rota.desatualizada).toBe(true);
   });
 
+  // Celular de teste, 21/12: a barra ficou mais de 5 min em cima do mapa, sem ×, dizendo "o pino vai para lá" com o
+  // pino parado. O × fecha sem mexer no pino, e a barra só volta com outra porta.
+  test('o × fecha a barra sem mexer no pino, e ela não volta para a mesma porta', async ({page, nuvem}) => {
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const antes = await flores(page);
+    let perguntas = 0;
+    nuvem.rpc = {posicoes: () => { perguntas++; return [{chave_lugar: CHAVE, ...PORTA, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false}]; }};
+    await voltarParaOApp(page, 2);
+    const barra = page.locator('[data-pinos-novos]');
+    await expect(barra).toContainText('O Atualizar leva o pino até lá');
+    await barra.locator('[data-fechar-pinos]').click();
+    await expect(barra).toHaveCount(0);
+    expect(await flores(page)).toMatchObject({lat: antes.lat, lng: antes.lng, precisao: antes.precisao});
+    // a nuvem responde a mesma porta de novo: a barra não volta
+    const jaPerguntou = perguntas;
+    await voltarParaOApp(page, 2);
+    await expect.poll(() => perguntas, 'perguntou de novo à nuvem').toBeGreaterThan(jaPerguntou);
+    await page.waitForTimeout(800);
+    await expect(barra).toHaveCount(0);
+  });
+
+  test('fechada a barra, outra porta verificada a abre de novo', async ({page, nuvem}) => {
+    const OUTRA = '49000199|49';
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const ruaD = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.texto.startsWith('Rua D, 49')));
+    const flores900 = {chave_lugar: CHAVE, ...PORTA, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false};
+    nuvem.rpc = {posicoes: [flores900]};
+    await voltarParaOApp(page, 2);
+    const barra = page.locator('[data-pinos-novos]');
+    await barra.locator('[data-fechar-pinos]').click();
+    await expect(barra).toHaveCount(0);
+    nuvem.rpc = {posicoes: [flores900, {chave_lugar: OUTRA, lat: ruaD.lat + 0.02, lng: ruaD.lng, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false}]};
+    await voltarParaOApp(page, 2);
+    await expect(barra).toContainText('Endereços verificados na nuvem para 2 entregas');
+  });
+
   test('a porta verificada onde o pino já está entra sem barra', async ({page, nuvem}) => {
     await abrir(page);
     await carregar(page, ROTA_A);
