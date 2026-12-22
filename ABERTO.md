@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 05/12/2026.
+Atualizado em 22/12/2026.
 
 ## O que vem agora
 
@@ -153,6 +153,30 @@ Fora da lista:
 - "Falha viva" guarda os defeitos conhecidos sem conserto decidido;
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
+
+## A revisão dos caminhos da rua (21–22/12, dono: "faz todos os caminhos possíveis dos entregadores na rua"; "pode fazer todos, um PR cada"): publicado em 22/12 (#147 a #152)
+
+- Feita no celular de teste com o build isolado (banco falso no PC). Primeiro com a rota-d inventada, depois com uma planilha real lida da produção e gravando só no PC.
+- Uma mudança por PR:
+  - #147: o mapa que ficou em branco sem sinal carrega sozinho;
+  - #148: o aviso de GPS em português;
+  - #149: a barra das portas verificadas fecha no ×;
+  - #150: o painel volta ao começo no Depois e no Conferir;
+  - #151: o Entreguei aqui no resultado da busca do Conferir;
+  - #152: remover uma parada fora da rota não desmonta a rota.
+- Cada um teve o teste falhando antes e passando depois, sabotagem, e2e completo e conferência no celular (o #148 só no e2e).
+- **Decisões do dono, não feitas:**
+  - o pino ir sozinho para a porta verificada (hoje só no Atualizar, regra de 13/10);
+  - remover uma parada da rota tirar só ela da ordem, em vez de desmontar tudo.
+- **Medido e recusado:** tratar o complemento "casa" como sem complemento. Na produção, em 22/12: 1.231 de 26.788 entregas com número têm só "casa". Em 93 números, "casa" convive com outros complementos, e lá é outra porta. Só 3 das 78 portas por complemento são "casa", e nenhuma entrega foi para elas.
+- **Achados ainda sem PR:**
+  - passados os 10 s do aviso, desfazer uma entrega só se faz no fim da lista (11 telas na rota de 80). A busca do Conferir não tem "Desfazer a entrega";
+  - com a lista aberta, a faixa da curva cobre o começo da lista, inclusive o aviso amarelo "Refazer a rota";
+  - o endereço colado que não é achado só aparece no "1" vermelho do Mais. O topo diz "3 de 81 entregas" e "3/80 paradas";
+  - logo depois de uma entrega, um aviso de rota refeita por desvio pode tomar o lugar do aviso da entrega com outro Desfazer (visto com GPS que pulou de ponto, não visto na rua);
+  - o "Ir até aqui" empurra o Waze e o Depois para fora da tela;
+  - remover uma parada não mostra aviso nem Desfazer.
+- **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código
 
