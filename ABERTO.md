@@ -154,7 +154,7 @@ Fora da lista:
 - as medições sem data (Barra dos Coqueiros, regras por tipo de rota, rua de nome genérico no
   mapa) estão nas seções de 09/10.
 
-## A revisão dos caminhos da rua (21–22/12, dono: "faz todos os caminhos possíveis dos entregadores na rua"; "pode fazer todos, um PR cada"): publicado em 22/12 (#147 a #152)
+## A revisão dos caminhos da rua (21–22/12, dono: "faz todos os caminhos possíveis dos entregadores na rua"; "pode fazer todos, um PR cada"): publicado em 22/12 (#147 a #159)
 
 - Feita no celular de teste com o build isolado (banco falso no PC). Primeiro com a rota-d inventada, depois com uma planilha real lida da produção e gravando só no PC.
 - Uma mudança por PR:
@@ -169,13 +169,20 @@ Fora da lista:
   - o pino ir sozinho para a porta verificada (hoje só no Atualizar, regra de 13/10);
   - remover uma parada da rota tirar só ela da ordem, em vez de desmontar tudo.
 - **Medido e recusado:** tratar o complemento "casa" como sem complemento. Na produção, em 22/12: 1.231 de 26.788 entregas com número têm só "casa". Em 93 números, "casa" convive com outros complementos, e lá é outra porta. Só 3 das 78 portas por complemento são "casa", e nenhuma entrega foi para elas.
-- **Achados ainda sem PR:**
-  - passados os 10 s do aviso, desfazer uma entrega só se faz no fim da lista (11 telas na rota de 80). A busca do Conferir não tem "Desfazer a entrega";
-  - com a lista aberta, a faixa da curva cobre o começo da lista, inclusive o aviso amarelo "Refazer a rota";
-  - o endereço colado que não é achado só aparece no "1" vermelho do Mais. O topo diz "3 de 81 entregas" e "3/80 paradas";
-  - logo depois de uma entrega, um aviso de rota refeita por desvio pode tomar o lugar do aviso da entrega com outro Desfazer (visto com GPS que pulou de ponto, não visto na rua);
-  - o "Ir até aqui" empurra o Waze e o Depois para fora da tela;
-  - remover uma parada não mostra aviso nem Desfazer.
+- Os achados da segunda rodada, um PR cada, conferidos no celular com toque de verdade e publicados no mesmo dia:
+  - #154: "Desfazer a entrega" no resultado da busca do Conferir, com confirmação (a porta volta junto);
+  - #155: remover uma parada mostra aviso com Desfazer, que devolve a parada e a rota, mesmo sem rede;
+  - #156: o "Ir até aqui" não empurra mais o Waze e o Depois para fora da tela ("Voltar à ordem" no canto do cartão);
+  - #157: com a lista aberta a faixa da curva some, e volta no mapa;
+  - #158: o endereço colado que não é achado vira aviso "N sem local, fora da rota", com "Marcar no mapa";
+  - #159: a rota refeita sozinha espera o aviso da entrega sair, em vez de tomar o lugar do Desfazer dela.
+- As planilhas reais com os seis juntos (160 rodadas) deram o mesmo mapa da main.
+- **Achados da terceira rodada (22/12):**
+  - marcando um lugar no mapa, a faixa da curva fica embaixo do aviso de "toque no mapa": escondida durante a marcação no #160, conferido no celular;
+  - no "Arrumar o pino" pelo cartão do pino, o cartão "Neste pino" continua aberto, sobra do mapa uma tira de ~80 px (~190 px com o #160) e
+    o pino que se arruma pode ficar fora dela. Mexer no cartão espera o dono;
+  - marcado o endereço colado sem local, o aviso diz "A sequência continua de pé", mas ele ainda não está na rota. A
+    rota refeita sozinha o põe ~13 s depois.
 - **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código
