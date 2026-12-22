@@ -545,8 +545,10 @@ function CartaoProxima() {
   // só o que ele lê antes de tocar. Os avisos da rota e o resto vêm depois, rolando o cartão.
   return <div className="folha proxima" data-folha="proxima">
     <NoTopo chave={alvo.id} />
-    <IndoAte />
+    {/* A faixa do IndoAte tinha 80 px num cartão que não cresce: o Waze e o Depois iam para o corte da tela e o
+        Entreguei para baixo dele (celular de teste, 21/12). O rótulo já diz "Indo até"; aqui fica só a volta. */}
     <div className="topo-folha">
+      {indo && <button className="voltar-ordem" data-indo-ate data-acao="voltar-para-ordem" onClick={A.voltarParaAOrdem}>Voltar à ordem</button>}
       {puxar}
       <button className="minimizar" aria-label="Minimizar" onClick={() => A.minimizarCartao(true)}><Icone nome="baixo" /></button>
     </div>

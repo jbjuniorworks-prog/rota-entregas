@@ -87,6 +87,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .proxima{gap:8px}
 .proxima .puxador{min-height:34px;gap:4px}
 .topo-folha{position:relative;display:flex;justify-content:center}
+.voltar-ordem{position:absolute;left:-6px;top:0;height:38px;padding:0 6px;border:0;background:none;color:var(--pri);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .minimizar{position:absolute;right:-10px;top:0;width:48px;height:38px;border:0;background:none;color:var(--mut);display:grid;place-items:center;cursor:pointer;padding:0}
 .minimizada{padding:6px 12px 8px}
 .linha-minimizada{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--tx);text-align:left;cursor:pointer}
