@@ -383,6 +383,39 @@ test.describe('corrigir pela localização do motorista', () => {
     await aba(page, '3. Rota');
     await expect(page.locator('[data-folha="proxima"] .endereco'), 'a rota continua montada').toHaveText(proxima);
   });
+
+  // Celular de teste, 22/12: remover não dizia nada nem tinha volta. Um toque errado num cartão aberto apagava a
+  // entrega e, se ela estava na rota, a rota inteira, que só se monta de novo com rede.
+  test('o Desfazer do remover devolve a parada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').first();
+    const id = await cartao.getAttribute('data-item');
+    await cartao.locator('.topo').click();
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await expect(page.locator(`[data-item="${id}"]`)).toHaveCount(0);
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await expect(page.locator(`[data-item="${id}"]`)).toHaveCount(1);
+  });
+
+  test('o Desfazer do remover devolve a rota montada, sem rede', async ({page, context}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const proxima = await page.locator('.proxima .endereco').innerText();
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').first();
+    await cartao.locator('.topo').click();
+    await context.setOffline(true);
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await aba(page, '3. Rota');
+    await expect(page.locator('[data-folha="proxima"] .endereco'), 'a rota volta como estava').toHaveText(proxima);
+  });
 });
 
 test.describe('a entrega marcada na porta vira posição para a base', () => {
