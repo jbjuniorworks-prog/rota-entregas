@@ -191,9 +191,12 @@ Fora da lista:
     marcada entrar sozinha na rota.
   - a faixa da curva por cima de um pino fechado (revisão de 22/12): o toque passa por ela e abre o cartão daquele
     pino. Já era assim (estilo.css, `.faixa`, `pointer-events:none`); agora tem teste de guarda em `faixa-telas.spec.ts`,
-    que quebra com a faixa recebendo o toque. No celular, com o dedo, abriu o cartão certo. Fica em aberto, à parte: o
-    pino embaixo da faixa não se vê (a faixa é opaca e o cobriu inteiro, balão junto), então o toque nele só acontece
-    por acaso.
+    que quebra com a faixa recebendo o toque. No celular, com o dedo, abriu o cartão certo. Mas o pino embaixo da faixa
+    não se via (a faixa é opaca e o cobriu inteiro, balão junto). Dono, depois do protótipo no celular: "pode fazer o
+    PR com a mira dentro da faixa". Em pé, a faixa fica encostada embaixo do topo e o mapa começa abaixo dela, com a
+    mira dentro dela, à direita; a mensagem de cima fica por cima do mapa, logo abaixo da faixa, sem empurrar o mapa.
+    Deitado fica como era (o teste do toque através da faixa passou a rodar deitado). Custo: o mapa muda de tamanho
+    quando a faixa aparece ou some, e arrastar começando em cima da faixa não move o mapa.
 - **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código

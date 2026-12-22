@@ -410,3 +410,16 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 /* marcando o lugar de uma entrega no mapa, o painel sai (main.tsx, marcando). Deitado ou no computador o cartão fica numa
    coluna ao lado do mapa, sem cobri-lo: lá ele fica */
 @media (max-width:899.98px){#app.tela-rota.marcando>#painel{display:none}}
+/* a faixa da curva encostada embaixo do topo, e o mapa começa abaixo dela: por cima do mapa ela escondia os pinos da
+   vista à frente, que entram na tela por cima (revisão de 22/12). A mensagem de cima continua por cima do mapa, logo
+   abaixo da faixa: no fluxo, o mapa pularia a cada mensagem. Deitado, a faixa fica na coluna do mapa, como era */
+@media (max-width:899.98px){
+  #app.tela-rota .cima:has(>.sob-o-topo>.faixa)>.sob-o-topo{position:static}
+  #app.tela-rota .sob-o-topo>.faixa,#app.tela-rota .sob-o-topo>#status:not(.on)+.faixa{margin:0;border-radius:0;box-shadow:none}
+  #app.tela-rota .cima:has(>.sob-o-topo>.faixa)>.sob-o-topo>#status{position:absolute;left:0;right:0;top:100%}
+  /* a mira dentro da faixa, à direita (dono, 22/12): no canto do mapa ela cobria pinos. Fixa, porque o mapa corta o que
+     sai dele; a faixa diz onde está (TelaRota.tsx, --faixa-topo). A bússola sobe para onde a mira ficava */
+  #app.tela-rota .sob-o-topo>.faixa{padding-right:72px}
+  #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnEu{position:fixed;right:12px;top:calc(var(--faixa-topo,60px) + (var(--faixa-altura,108px) - 48px) / 2);z-index:1150}
+  #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnNorte{top:12px}
+}
