@@ -83,3 +83,25 @@ test.describe('com o celular deitado', () => {
     expect(await aVista(page, '[data-folha="proxima"] .grande-btn')).toBe(true);
   });
 });
+
+// Celular de teste, 21/12: com a lista aberta o mapa fica com 14% da tela, e a faixa, que fica por cima de tudo, descia
+// sobre o começo da lista: cobria o aviso amarelo do "Refazer a rota". Abrir o mapa até o fim da faixa faria a lista
+// pular a cada mensagem e a cada faixa que aparece ou some, bem na hora do toque no check.
+test.describe('com a lista aberta', () => {
+  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation']});
+
+  test('a faixa não fica por cima da lista', async ({page, context}) => {
+    await andando(page, context);
+    await page.locator('[data-lista]').click();
+    await expect(page.locator('[data-folha="lista"]')).toBeVisible();
+    await expect(page.locator('[data-faixa]')).toHaveCount(0);
+  });
+
+  test('de volta ao mapa, a faixa volta', async ({page, context}) => {
+    await andando(page, context);
+    await page.locator('[data-lista]').click();
+    await expect(page.locator('[data-folha="lista"]')).toBeVisible();
+    await page.getByRole('button', {name: 'Voltar ao mapa'}).click();
+    await expect(page.locator('[data-faixa]')).toBeVisible();
+  });
+});
