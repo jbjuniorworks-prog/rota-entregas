@@ -18,6 +18,7 @@ import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar'
 import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {aprenderEntrada} from './desvio';
+import {motivoSemGps} from '../logica/semGps';
 
 // Quando vale a posição que o mapa já vem seguindo, em vez de pedir uma nova ao GPS.
 const RECENTE = 30000;
@@ -72,7 +73,7 @@ export function gps(aindaVale: () => boolean = () => true): Promise<number | nul
       saidaDefinida(pos.coords.accuracy);
       ok(pos.coords.accuracy);
     }, err => {
-      status('Não consegui o GPS: ' + (err.code === 1 ? 'permissão negada. Libere a localização para este site.' : err.message), 5000);
+      status('Não consegui o GPS: ' + motivoSemGps(err), 5000);
       falha(err);
     }, {enableHighAccuracy: true, timeout: 20000});
   });
