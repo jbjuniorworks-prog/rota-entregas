@@ -120,6 +120,16 @@ test.describe('marcando um lugar no mapa', () => {
     await expect(page.locator('[data-faixa]')).toHaveCount(0);
   });
 
+  // Sem a faixa, o + e o − voltavam para o alto do mapa, atrás do aviso de "toque no mapa" (celular de teste, 22/12, depois
+  // do #160): aproximar para marcar a casa certa ficava só no pinçar.
+  test('o + e o − do mapa ficam à vista, abaixo do aviso', async ({page, context}) => {
+    await andando(page, context);
+    await aba(page, '2. Conferir');
+    await page.locator('[data-item]').first().getByRole('button', {name: 'Marcar no mapa'}).click();
+    await expect(page.locator('#status')).toContainText('Toque no mapa');
+    await expect.poll(() => aVista(page, '.leaflet-control-zoom')).toBe(true);
+  });
+
   test('cancelada a marcação, a faixa volta no mapa', async ({page, context}) => {
     await andando(page, context);
     await aba(page, '2. Conferir');
