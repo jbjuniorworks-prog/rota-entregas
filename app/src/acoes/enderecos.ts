@@ -13,8 +13,8 @@ import {corretorDeNomes, enderecoDoIbge, nomeCorrigidoPeloCenso, portaNoBairroDo
 import {avisoLongeDoCep, marcarLongeDoCep} from '../logica/longeDoCep';
 import {nuvem} from '../servicos/nuvem';
 import {desatualizarRota, e, enviarFila, fila, invalidarRota, memoria, ui} from './base';
-import {irPara} from './navegacao';
-import {avisoCompartilhadas, consultarCompartilhadas, moverPino, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
+import {abrir, irPara} from './navegacao';
+import {avisoCompartilhadas, consultarCompartilhadas, moverPino, posicionar, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {montarRota} from './rota';
 import {semRecarregar} from './versao';
@@ -110,7 +110,14 @@ export async function buscarPendentes(resumoAntes = '', origem: OrigemLista = 'd
   guardarBuscaDaLista(alvo, achadas, origem);
   registrarComoFicou();
   enviarFila();
-  status((resumoAntes ? `${resumoAntes} Busca dos sem posição: ${resultado}` : resultado) + comp, resumoAntes || comp ? 15000 : longe ? 8000 : 4000);
+  // A que a busca não achou fica fora da rota e não tem pino: só aparecia no "1" vermelho do Mais (celular de teste,
+  // 22/12). O aviso diz quantas, e o botão leva direto a marcar a posição (uma) ou à lista delas (várias).
+  const sem = alvo.filter(p => p.lat == null && !p.entregue && loja.parada(p.id) === p);
+  const semTexto = sem.length ? ` ${sem.length} sem local, fora da rota${sem.length === 1 ? ': marque no mapa.' : '.'}` : '';
+  const irAs = sem.length === 1 ? {rotulo: 'Marcar no mapa', fazer: () => posicionar(sem[0].id)}
+    : sem.length ? {rotulo: 'Ver', fazer: () => abrir({tela: 'rota', pino: null, folha: 'lista'})} : null;
+  status((resumoAntes ? `${resumoAntes} Busca dos sem posição: ${resultado}` : resultado) + semTexto + comp,
+    resumoAntes || comp || sem.length ? 15000 : longe ? 8000 : 4000, null, irAs);
 }
 
 // O registro desta busca (026), só com números. Vai com o id de quem buscou: se outra conta entrar
