@@ -22,7 +22,7 @@ import {AvisoDiaNovo} from './AvisoDiaNovo';
 import {rotuloDe} from '../logica/rotulo';
 import {AvisoGaiola} from './AvisoGaiola';
 import {AvisoLongeDoCep} from './AvisoLongeDoCep';
-import {AvisoXarope, BotaoMais, ComentariosDoLugar, DesfazerPorta, hhmm, Icone, LinhaComercial, MarcarXarope, Meta, PortasExplicadas, Tag} from './comuns';
+import {AvisoXarope, BotaoMais, ComentariosDoLugar, DesfazerPorta, hhmm, Icone, LinhaComercial, MarcarXarope, Meta, NoTopo, PortasExplicadas, Tag} from './comuns';
 
 const daRota = () => {
   const R = loja.e.rota;
@@ -544,6 +544,7 @@ function CartaoProxima() {
   // O mapa é a maior parte da tela (pedido de 03/10, com o print do Pedro): acima dos botões fica
   // só o que ele lê antes de tocar. Os avisos da rota e o resto vêm depois, rolando o cartão.
   return <div className="folha proxima" data-folha="proxima">
+    <NoTopo chave={alvo.id} />
     <IndoAte />
     <div className="topo-folha">
       {puxar}

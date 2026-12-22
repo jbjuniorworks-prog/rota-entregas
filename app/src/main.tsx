@@ -2,7 +2,7 @@ import {createRoot} from 'react-dom/client';
 import {Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode} from 'react';
 import './estilo.css';
 import * as A from './acoes';
-import {Cabecalho} from './componentes/comuns';
+import {Cabecalho, NoTopo} from './componentes/comuns';
 import {TelaEntrar} from './componentes/Conta';
 import {MenuMais} from './componentes/MenuMais';
 import {PerguntaDaPorta} from './componentes/PerguntaDaPorta';
@@ -165,6 +165,7 @@ function App() {
       {ui.tela === 'rota' && <SobreOMapa />}
     </div>}
     <div id="painel">
+      <NoTopo chave={ui.tela + (ui.pino ? '|' + ui.pino.join(',') : '')} />
       {ui.tela === 'rota' && <FolhaRota />}
       {ui.tela === 'inicio' && <TelaInicio />}
       {ui.tela === 'conferir' && <TelaConferir />}

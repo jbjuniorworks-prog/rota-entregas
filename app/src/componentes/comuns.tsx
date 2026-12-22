@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react';
+import {useLayoutEffect, useState, type ReactNode} from 'react';
 import * as A from '../acoes';
 import {comentariosDe, problemaDoComentario, TAMANHO_DO_COMENTARIO} from '../logica/comentarios';
 import {fmtKm} from '../logica/otimizacao';
@@ -185,4 +185,12 @@ export function PortasExplicadas({r, textos}: {r: PortasDaRota; textos: Record<M
       </div>;
     })}
   </>;
+}
+
+// O cartão da próxima e as outras telas rolam no mesmo #painel. Rolado até os links de baixo, a parada seguinte abria
+// rolada, com o endereço e o Entreguei fora da tela, e o Conferir abria com a busca escondida em cima (celular de
+// teste, 21/12). Quando o que o painel mostra muda (`chave`), ele volta ao começo.
+export function NoTopo({chave}: {chave: string}) {
+  useLayoutEffect(() => { document.getElementById('painel')?.scrollTo(0, 0); }, [chave]);
+  return null;
 }
