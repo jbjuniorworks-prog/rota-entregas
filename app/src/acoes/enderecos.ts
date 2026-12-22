@@ -489,7 +489,9 @@ export async function editar(p: Parada) {
 export function remover(p: Parada) {
   if (!confirm('Remover esta parada?')) return;
   e().paradas = e().paradas.filter(x => x.id !== p.id);
-  invalidarRota();
+  // A que não entrou na rota (sem posição, colada depois de montar) não muda a ordem de ninguém. Desmontar a rota por
+  // ela obrigava a montar de novo, e montar precisa de rede (celular de teste, 22/12).
+  if (e().rota?.areas.some(a => a.ordem.includes(p.id))) invalidarRota();
   loja.mudou();
 }
 
