@@ -83,12 +83,19 @@ export function TopoRota() {
 export function FaixaDaCurva() {
   const {e, ui} = useLoja();
   const caixa = useRef<HTMLDivElement>(null);
-  // onde a faixa termina, para o + e o − do mapa ficarem logo abaixo (estilo.css, --faixa-baixo)
+  // onde a faixa termina, para o + e o − do mapa ficarem logo abaixo (estilo.css, --faixa-baixo). Com a faixa encostada no
+  // topo, a mensagem de cima fica por cima do mapa, embaixo dela: o + e o − descem até o fim da mensagem
   useLayoutEffect(() => {
     const raiz = document.documentElement.style;
     const f = caixa.current, area = document.querySelector('.mapwrap');
-    if (!f || !area) { raiz.removeProperty('--faixa-baixo'); return; }
-    raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(f.getBoundingClientRect().bottom - area.getBoundingClientRect().top) + 10) + 'px');
+    if (!f || !area) { for (const v of ['--faixa-baixo', '--faixa-topo', '--faixa-altura']) raiz.removeProperty(v); return; }
+    // e onde ela está, para a mira ficar dentro dela com a faixa encostada no topo (estilo.css, #btnEu)
+    const rf = f.getBoundingClientRect();
+    raiz.setProperty('--faixa-topo', Math.round(rf.top) + 'px');
+    raiz.setProperty('--faixa-altura', Math.round(rf.height) + 'px');
+    const msg = document.querySelector('#status.on');
+    const fim = Math.max(rf.bottom, msg ? msg.getBoundingClientRect().bottom : 0);
+    raiz.setProperty('--faixa-baixo', Math.max(10, Math.round(fim - area.getBoundingClientRect().top) + 10) + 'px');
   });
   // Com a lista aberta o mapa é uma tira de 14% da tela, e a faixa, por cima de tudo, cobria o começo da lista e o aviso
   // do Refazer a rota (celular de teste, 21/12). Abrir espaço para ela faria a lista pular a cada mensagem, na hora do

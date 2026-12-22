@@ -141,10 +141,11 @@ test.describe('marcando um lugar no mapa', () => {
   });
 });
 
-// A faixa fica por cima do alto do mapa, e um pino pode estar embaixo dela (revisão de 22/12). Ela não recebe toque
-// (estilo.css, .faixa): o dedo em cima dela chega ao pino de baixo e abre o cartão dele.
-test.describe('um pino embaixo da faixa', () => {
-  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation']});
+// Deitado, a faixa fica por cima do alto da coluna do mapa, e um pino pode estar embaixo dela (revisão de 22/12). Ela não
+// recebe toque (estilo.css, .faixa): o dedo em cima dela chega ao pino de baixo e abre o cartão dele. Em pé, o mapa
+// começa abaixo da faixa (o describe seguinte).
+test.describe('um pino embaixo da faixa, com o celular deitado', () => {
+  test.use({viewport: {width: 1280, height: 900}, permissions: ['geolocation']});
 
   test('o toque na faixa, em cima de um pino fechado, abre o cartão daquele pino', async ({page, context}) => {
     await andando(page, context);
@@ -172,5 +173,56 @@ test.describe('um pino embaixo da faixa', () => {
     // o toque de verdade, no ponto: o navegador decide quem recebe
     await page.mouse.click(x, y);
     await expect(page.locator('[data-folha="pino"] [data-acao=arrumar]')).toHaveAttribute('data-ids', p.id);
+  });
+});
+
+// Em pé, a faixa por cima do mapa escondia os pinos da vista à frente, que entram na tela por cima (revisão de 22/12,
+// celular de teste: o P2 inteiro embaixo dela). Ela fica encostada embaixo do topo, o mapa começa abaixo dela, e a mira
+// fica dentro dela, à direita (dono: "com a mira dentro da faixa").
+test.describe('com o celular em pé, a faixa encostada no topo', () => {
+  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation']});
+  const caixa = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+  async function comMensagem(page: Page) {
+    await page.locator('[data-folha="proxima"]').getByRole('button', {name: 'Entreguei aqui'}).click();
+    await expect(page.locator('#status.on')).toContainText('Entregue');
+  }
+
+  test('o mapa começa abaixo da faixa', async ({page, context}) => {
+    await andando(page, context);
+    const f = await caixa(page, '[data-faixa]'), mapa = await caixa(page, '.mapwrap');
+    expect(mapa.y, 'o alto do mapa não fica embaixo da faixa').toBeGreaterThanOrEqual(f.y + f.height - 1);
+  });
+
+  test('a mira fica dentro da faixa, à vista', async ({page, context}) => {
+    await andando(page, context);
+    const f = await caixa(page, '[data-faixa]'), m = await caixa(page, '#btnEu');
+    const x = m.x + m.width / 2, y = m.y + m.height / 2;
+    expect(x > f.x && x < f.x + f.width && y > f.y && y < f.y + f.height, 'o meio da mira dentro da faixa').toBe(true);
+    expect(await aVista(page, '#btnEu')).toBe(true);
+  });
+
+  test('tocar na mira dentro da faixa desliga o seguir', async ({page, context}) => {
+    await andando(page, context);
+    await expect(page.locator('#btnEu'), 'a premissa: seguindo').toHaveAttribute('aria-pressed', 'true');
+    const m = await caixa(page, '#btnEu');
+    // o toque de verdade, no ponto: o navegador decide quem recebe
+    await page.mouse.click(m.x + m.width / 2, m.y + m.height / 2);
+    await expect(page.locator('#btnEu')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  // a mensagem fica por cima do mapa, embaixo da faixa: o + e o − descem até o fim dela
+  test('com a mensagem de cima, o + e o − do mapa ficam à vista', async ({page, context}) => {
+    await andando(page, context);
+    await comMensagem(page);
+    // com a mensagem ainda na tela: ela some sozinha em segundos, e aí o + e o − apareceriam de qualquer jeito
+    await expect.poll(async () => await page.locator('#status.on').count() > 0 && await aVista(page, '.leaflet-control-zoom')).toBe(true);
+  });
+
+  // no fluxo da página, a mensagem empurraria o mapa a cada entrega, e de volta quando some
+  test('a mensagem de cima não empurra o mapa', async ({page, context}) => {
+    await andando(page, context);
+    const antes = (await caixa(page, '.mapwrap')).y;
+    await comMensagem(page);
+    expect((await caixa(page, '.mapwrap')).y).toBe(antes);
   });
 });
