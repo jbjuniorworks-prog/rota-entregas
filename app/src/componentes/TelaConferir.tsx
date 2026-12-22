@@ -130,6 +130,10 @@ function ItemConferir({p, pacotes, entregar = false}: {p: Parada; pacotes?: stri
         ? <button className="btn ok" data-acao="conferir-entregue" onClick={() => { A.contar('conferir-entreguei'); A.marcarEntregue(p, true); A.voltar(); }}>Entreguei</button>
         : <button className="btn ok" data-acao="conferir-aqui" onClick={() => { A.contar('conferir-entreguei-aqui'); A.entregueAqui([p]); A.voltar(); }}>Entreguei aqui</button>}
     </div>}
+    {/* passado o aviso de 10 s, desfazer era achar o check no fim da lista: 11 telas na rota de 80 (21/12) */}
+    {entregar && p.entregue && <div className="linha">
+      <button className="btn contorno" data-acao="conferir-desfazer" onClick={() => { A.contar('conferir-desfazer'); A.desfazerEntrega(p); }}>Desfazer a entrega</button>
+    </div>}
     <div className="linha">
       {p.lat != null && <button className="btn peq" onClick={() => { A.contar('ver'); A.focar(p.id); }}>Ver no mapa</button>}
       <button className="btn peq" onClick={() => { A.contar('aqui'); A.estouAqui(p); }}>Estou aqui</button>

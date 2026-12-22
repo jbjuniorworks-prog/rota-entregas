@@ -172,6 +172,18 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
 
 const desfeita = (texto: string, voltou: boolean) => texto + (voltou ? ' A ordem de antes voltou.' : '');
 
+// Pela busca do Conferir, passado o aviso. Pergunta antes: a porta que a entrega marcou volta junto, e entregar de novo
+// com o Entreguei aqui, longe da casa, marcaria a porta onde ele estiver.
+export function desfazerEntrega(p: Parada) {
+  if (!p.entregue) return;
+  if (!confirm(`Desfazer a entrega?
+
+${p.texto}
+
+Se ela marcou a porta, a porta volta também.`)) return;
+  status(desfeita('Entrega desfeita.', marcarEntregue(p, false, false, false)), 4000);
+}
+
 export function entregarTodas(ps: Parada[]) {
   const faltando = ps.filter(p => !p.entregue);
   if (!faltando.length) return;
