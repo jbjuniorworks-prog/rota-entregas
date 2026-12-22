@@ -50,6 +50,9 @@ function ondeOBalao(giro: number) {
 const POR_BAIXO = -500;
 const POR_CIMA = 500;
 const ZOOM_DO_FOCO = 17;
+// o pedaço do mapa que falhou sem sinal: a primeira tentativa de novo, e o maior intervalo entre elas
+const RUAS_DE_NOVO_MS = 5000;
+const RUAS_DE_NOVO_MAX_MS = 60000;
 // a distância de quando o mapa começa a segui-lo: a do "onde estou" de antes, que o Pedro usava
 const ZOOM_DE_MIM = 17;
 // O GPS do celular manda uma leitura por segundo, mais ou menos. Entre uma e a seguinte, o mapa, a
@@ -324,7 +327,21 @@ export default function Mapa() {
     const m = L.map(div.current!, {zoomSnap: 0, zoomDelta: 1}).setView([-15.8, -47.9], 4);
     // O mapa vai além do 19 do OpenStreetMap, com o desenho do 19 ampliado: lá os pinos a menos de uns 7 m ainda se
     // cobriam, e só se separavam segurando a pinça além do máximo (dono, 05/12: "só libera se segurar a tela no max").
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
+    const ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
+    // Sem sinal, o pedaço que falhou ficava em branco para sempre: o Leaflet não pede de novo, e nem zoom nem
+    // arrasto o refaziam (celular de teste, 21/12). Faltando algum, pede de novo, cada vez mais espaçado (no 4G
+    // sem dados o celular continua "online" e não avisa nada), e na hora quando ele avisa que a rede voltou.
+    let espera = RUAS_DE_NOVO_MS;
+    let marcada: number | undefined;
+    const pedirRuas = () => { marcada = undefined; if (navigator.onLine) ruas.redraw(); };
+    ruas.on('tileerror', () => {
+      if (marcada != null) return;
+      marcada = window.setTimeout(pedirRuas, espera);
+      espera = Math.min(espera * 2, RUAS_DE_NOVO_MAX_MS);
+    });
+    ruas.on('tileload', () => { espera = RUAS_DE_NOVO_MS; });
+    const voltouARede = () => { clearTimeout(marcada); pedirRuas(); };
+    window.addEventListener('online', voltouARede);
     // o trecho que o mapa não tem vai por baixo da linha da rota, como as ruas do mapa
     m.createPane('tracos').style.zIndex = '350';
     camadaTracos.current = L.layerGroup().addTo(m);
@@ -500,6 +517,8 @@ export default function Mapa() {
       el.removeEventListener('pointerdown', desce, true);
       document.removeEventListener('pointerup', sobe, true);
       document.removeEventListener('pointercancel', sobe, true);
+      window.removeEventListener('online', voltouARede);
+      clearTimeout(marcada);
       m.remove();
       if ((window as any).rotaTeste === daqui) delete (window as any).rotaTeste;
     };
