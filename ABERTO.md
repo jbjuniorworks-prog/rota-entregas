@@ -184,8 +184,11 @@ Fora da lista:
     (~190 px com o #160), com o pino que se arruma podendo ficar fora dela. Dono, depois de ver o protótipo no celular:
     "pode fazer o PR do cartão saindo". No #163, em tela estreita o painel sai enquanto se marca, o mapa vai até o pino
     sem mudar o zoom, e marcado o cartão volta com o pino no lugar novo acima dele. Deitado, o cartão fica ao lado;
-  - marcado o endereço colado sem local, o aviso diz "A sequência continua de pé", mas ele ainda não está na rota. A
-    rota refeita sozinha o põe ~13 s depois.
+  - marcado o endereço colado sem local, o aviso dizia "A sequência continua de pé", mas ele ainda não estava na rota.
+    Medido depois no e2e: ele não entra sozinho (a rota refeita sozinha só olha os pinos que já estão nela); fica no
+    aviso "fora da rota" do cartão, com o Refazer a rota. No celular ele tinha entrado ~13 s depois, por causa não
+    identificada. O aviso agora diz "Ela ainda está fora da rota: refaça a rota para ela entrar". Para decidir: a
+    marcada entrar sozinha na rota.
   - a faixa da curva por cima de um pino fechado (revisão de 22/12): o toque passa por ela e abre o cartão daquele
     pino. Já era assim (estilo.css, `.faixa`, `pointer-events:none`); agora tem teste de guarda em `faixa-telas.spec.ts`,
     que quebra com a faixa recebendo o toque. No celular, com o dedo, abriu o cartão certo. Fica em aberto, à parte: o
