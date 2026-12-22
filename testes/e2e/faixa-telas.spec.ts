@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {aba, abrir, carregar, expect, montar, test, ROTA_A} from './apoio';
+import {aba, abrir, carregar, expect, montar, test, verNoMapa, ROTA_A} from './apoio';
 
 // A varredura de 30/11 (pedido do dono: "o mapa está responsivo a todas as situações?"): a faixa da curva em
 // telas menores e com o celular deitado. Achou três defeitos; cada um ficou com o seu teste.
@@ -138,5 +138,39 @@ test.describe('marcando um lugar no mapa', () => {
     await page.locator('#status').getByRole('button', {name: 'Cancelar'}).click();
     await aba(page, '3. Rota');
     await expect(page.locator('[data-faixa]')).toBeVisible();
+  });
+});
+
+// A faixa fica por cima do alto do mapa, e um pino pode estar embaixo dela (revisão de 22/12). Ela não recebe toque
+// (estilo.css, .faixa): o dedo em cima dela chega ao pino de baixo e abre o cartão dele.
+test.describe('um pino embaixo da faixa', () => {
+  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation']});
+
+  test('o toque na faixa, em cima de um pino fechado, abre o cartão daquele pino', async ({page, context}) => {
+    await andando(page, context);
+    // um pino de uma parada só, que não é o da próxima (aquele já tem a faixa e o cartão de baixo)
+    const id = await page.locator('.pino[data-ids]:not(.alvo)').evaluateAll(els =>
+      els.map(e => e.getAttribute('data-ids')!).find(ids => !ids.includes('+')));
+    expect(id, 'a premissa: um pino de uma parada só').toBeTruthy();
+    const p = await page.evaluate(i => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.id === i), id);
+    await verNoMapa(page, p.lat, p.lng, 18);
+    const pino = page.locator(`.pino[data-ids="${p.id}"]`);
+    await expect(pino, 'a premissa: o pino dela sozinho').toHaveCount(1);
+    // leva o mapa até o meio do pino ficar no meio da faixa, como arrastar com o dedo
+    const faixa = (await page.locator('[data-faixa]').boundingBox())!;
+    const caixa = (await pino.boundingBox())!;
+    const k = await page.evaluate(([a, b]) => {
+      const t = (window as any).rotaTeste, o = t.pixel(a, b), n = t.pixel(a + 0.001, b), l = t.pixel(a, b + 0.001);
+      return {y: (n.y - o.y) / 0.001, x: (l.x - o.x) / 0.001};
+    }, [p.lat, p.lng]);
+    const dy = faixa.y + faixa.height / 2 - (caixa.y + caixa.height / 2), dx = faixa.x + faixa.width / 2 - (caixa.x + caixa.width / 2);
+    await verNoMapa(page, p.lat - dy / k.y, p.lng - dx / k.x, 18);
+    const agora = (await pino.boundingBox())!, f = (await page.locator('[data-faixa]').boundingBox())!;
+    const x = agora.x + agora.width / 2, y = agora.y + agora.height / 2;
+    expect(x > f.x && x < f.x + f.width && y > f.y && y < f.y + f.height, 'a premissa: o meio do pino embaixo da faixa').toBe(true);
+    await expect(page.locator('[data-folha="pino"]'), 'a premissa: nenhum cartão de pino aberto').toHaveCount(0);
+    // o toque de verdade, no ponto: o navegador decide quem recebe
+    await page.mouse.click(x, y);
+    await expect(page.locator('[data-folha="pino"] [data-acao=arrumar]')).toHaveAttribute('data-ids', p.id);
   });
 });
