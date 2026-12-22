@@ -29,6 +29,7 @@ import {avisarPerto} from './aviso';
 import {anotarNoCaminho, marcarNoCaminho} from './caminho';
 import {vigiarCaminho} from './desvio';
 import {revisaoComercial} from './comerciais';
+import {motivoSemGps} from '../logica/semGps';
 
 export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; emprestadas: number; xaropes: number}> {
   const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, emprestadas: 0, xaropes: 0});
@@ -896,7 +897,7 @@ export function comMinhaPosicao(
   if (esperando) status(esperando);
   navigator.geolocation.getCurrentPosition(
     pos => usar(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-    err => semGps(err.code === 1 ? 'permissão negada. Libere a localização para este site.' : err.message),
+    err => semGps(motivoSemGps(err)),
     {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
 }
 
