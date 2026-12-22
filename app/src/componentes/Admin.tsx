@@ -677,7 +677,8 @@ const NOME_DO_BOTAO: Record<string, string> = {waze: 'Waze', maps: 'Google Maps 
   'balao-aqui': 'Entreguei aqui', 'balao-entreguei': 'Entreguei (cartão do pino)', busca: 'Busca em Todos os endereços', 'busca-antiga': 'Procurar nos dias anteriores',
   minimizar: 'Minimizar o cartão (mapa na tela toda)', 'escolher-maps': 'Escolher pinos para o Maps', circular: 'Circular grupos no mapa',
   separar: 'Separar os pacotes da parada', 'separar-entregas': 'Separar as entregas do endereço', juntar: 'Juntar as separadas do endereço', 'separada-aqui': 'Entreguei aqui (uma separada)', 'porta-so-desta': 'Porta errada: só esta entrada', 'porta-do-endereco-todo': 'Porta errada: o endereço todo', 'outro-cliente-entregue': 'Era outro cliente (depois de entregue)', 'colar-link': 'Colar link do mapa', 'local-recebido': 'Local recebido pelo Compartilhar', 'portas-ver': 'Por que algum pino não verificou', 'minhas-portas': 'Minhas portas verificadas', 'minhas-portas-fim': 'Minhas portas verificadas (fim da rota)',
-  romaneio: 'Conferir romaneio', 'romaneio-copiar': 'Copiar a lista do romaneio'};
+  romaneio: 'Conferir romaneio', 'romaneio-copiar': 'Copiar a lista do romaneio',
+  'pinos-novos-atualizar': 'Atualizar os pinos verificados na nuvem', 'pinos-novos-fechar': 'Fechar o aviso de pinos verificados'};
 
 // Para parar de decidir no chute quais botões ficam na frente do cartão. Mostra quanto cada um
 // é usado e qual costuma vir depois de qual — dois botões que andam sempre juntos são, na

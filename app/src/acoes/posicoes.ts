@@ -174,6 +174,11 @@ export async function separarAsConhecidas(): Promise<number> {
 // versão nova; o que mexe em pino espera ele tocar em Atualizar.
 const PINOS_DE_NOVO = 60000;
 let pinosPerguntados = 0;
+// As portas da barra que ele fechou no ×: a barra não tinha como sair sem Atualizar e ficou mais de 5 min em cima
+// do mapa (celular de teste, 21/12). Fechada, ela só volta com outra porta.
+let pinosDispensados = '';
+const assinaturaDosPinos = (n: NonNullable<typeof ui.pinosNovos>) =>
+  [...n.resultados.map(r => r.chave_lugar), ...(n.separar || [])].sort().join(',');
 
 export async function verPinosNovos() {
   if (!navigator.onLine || Date.now() - pinosPerguntados < PINOS_DE_NOVO) return;
@@ -197,10 +202,11 @@ export async function verPinosNovos() {
   try { sep = await conhecidasParaSeparar(c); } catch {}
   const firmes = new Set(sep.portas.filter(r => r.situacao === 'confirmado' || r.minha).map(r => r.chave_lugar));
   const separar = [...sep.juntadas.filter(p => proprias(p).some(k => firmes.has(k))), ...sep.sozinhas.filter(p => firmes.has(daSolta(p)!))];
-  ui.pinosNovos = movem.length || separar.length ? {
+  const novos = movem.length || separar.length ? {
     resultados: [...movem, ...sep.portas.filter(r => firmes.has(r.chave_lugar))], entregas: entregas + separar.length,
     separar: separar.map(p => p.id),
   } : null;
+  ui.pinosNovos = novos && assinaturaDosPinos(novos) !== pinosDispensados ? novos : null;
   loja.mudou(ficam.length > 0);
 }
 
@@ -226,9 +232,18 @@ export async function conferirVerificadas() {
   if (marcarPortasVerificadas(e().paradas, confirmadas, chaveDe)) loja.mudou();
 }
 
+export function dispensarPinosNovos() {
+  if (!ui.pinosNovos) return;
+  contar('pinos-novos-fechar');
+  pinosDispensados = assinaturaDosPinos(ui.pinosNovos);
+  ui.pinosNovos = null;
+  loja.mudou(false);
+}
+
 export function atualizarPinos() {
   const novos = ui.pinosNovos;
   if (!novos) return;
+  contar('pinos-novos-atualizar');
   const chaveDe = (p: Parada) => chaveDaParada(p, e().cidade);
   // separadas antes: a chave delas passa a ser a do complemento, que é a da porta nova
   const aSeparar = (novos.separar || []).map(id => loja.parada(id)).filter((p): p is Parada => !!p && !p.entregue);

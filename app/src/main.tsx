@@ -95,8 +95,9 @@ function Status() {
       <button className="btn peq" onClick={() => A.atualizarApp(ui.versaoNova!.id)}>Atualizar</button>
     </div>}
     {ui.pinosNovos && <div className="pinos-novos" data-pinos-novos>
-      <span>{ui.pinosNovos.entregas === 1 ? 'Endereço verificado na nuvem para 1 entrega' : `Endereços verificados na nuvem para ${ui.pinosNovos.entregas} entregas`}: o pino vai para lá. A rota continua como está.</span>
+      <span>{ui.pinosNovos.entregas === 1 ? 'Endereço verificado na nuvem para 1 entrega' : `Endereços verificados na nuvem para ${ui.pinosNovos.entregas} entregas`}. O Atualizar leva o pino até lá; a rota continua como está.</span>
       <button className="btn peq" onClick={A.atualizarPinos}>Atualizar</button>
+      <button className="fechar-aviso" aria-label="Fechar sem mudar os pinos" data-fechar-pinos onClick={A.dispensarPinosNovos} />
     </div>}
     {ui.posicionando && <Armado alvo={ui.posicionando} />}
     {ui.localRecebido && <LocalRecebido ali={ui.localRecebido} />}
