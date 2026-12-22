@@ -186,6 +186,11 @@ Fora da lista:
     sem mudar o zoom, e marcado o cartão volta com o pino no lugar novo acima dele. Deitado, o cartão fica ao lado;
   - marcado o endereço colado sem local, o aviso diz "A sequência continua de pé", mas ele ainda não está na rota. A
     rota refeita sozinha o põe ~13 s depois.
+  - a faixa da curva por cima de um pino fechado (revisão de 22/12): o toque passa por ela e abre o cartão daquele
+    pino. Já era assim (estilo.css, `.faixa`, `pointer-events:none`); agora tem teste de guarda em `faixa-telas.spec.ts`,
+    que quebra com a faixa recebendo o toque. No celular, com o dedo, abriu o cartão certo. Fica em aberto, à parte: o
+    pino embaixo da faixa não se vê (a faixa é opaca e o cobriu inteiro, balão junto), então o toque nele só acontece
+    por acaso.
 - **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código
