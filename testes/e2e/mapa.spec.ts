@@ -1009,7 +1009,9 @@ test.describe('agir pelo pino', () => {
     expect(await fileiras.evaluate(f => f.scrollWidth <= f.clientWidth)).toBe(true);
   });
 
+  // Em pé, marcando, o cartão sai da tela (arrumar-pino.spec.ts); deitado ele fica ao lado do mapa, e o Entregue dele à mão
   test('entregar depois de tocar em Arrumar desarma: o toque seguinte no mapa não leva o pino', async ({page}) => {
+    await page.setViewportSize({width: 1280, height: 900});
     const {garantirMapa, clicarMapa} = await import('./apoio');
     page.on('dialog', d => d.accept());
     await abrir(page);

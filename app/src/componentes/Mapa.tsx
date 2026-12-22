@@ -756,7 +756,8 @@ export default function Mapa() {
     // O pino tocado à vista, acima do cartão que ele abriu (visto no celular de teste, 05/12): o cartão sobe, o
     // mapa encolhe mantendo o meio, e o pino tocado perto do pé ficava atrás do cartão; perto do alto, o balão
     // ficava atrás da faixa da curva. Depois de o cartão assentar, o mapa anda só o que falta.
-    const aberto = ui.pino ? ui.pino.join('+') : null;
+    // Marcando o lugar, o painel sai (main.tsx): ao terminar, o cartão volta e o pino recém-marcado vai para cima dele
+    const aberto = ui.pino && !ui.posicionando ? ui.pino.join('+') : null;
     if (aberto !== pinoMostrado.current) {
       pinoMostrado.current = aberto;
       pinoParaMostrar = aberto && giro.current == null ? {chave: aberto, ate: Date.now() + CONFERIR_O_PINO_MS} : null;
@@ -797,7 +798,7 @@ export default function Mapa() {
     if (querFocar) {
       focado.current = ui.focar!.vez;
       const p = loja.parada(ui.focar!.id);
-      if (p && p.lat != null && p.lng != null) m.setView([p.lat, p.lng], ZOOM_DO_FOCO);
+      if (p && p.lat != null && p.lng != null) m.setView([p.lat, p.lng], ui.focar!.noZoom ? m.getZoom() : ZOOM_DO_FOCO);
     }
     if (querSeguir) {
       // Ao começar, chega perto, de uma vez: o cartão costuma mudar de altura logo em seguida (a

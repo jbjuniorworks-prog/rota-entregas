@@ -51,7 +51,8 @@ export interface Ui {
   ocupado: boolean;
   aviso: string;
   enquadrar: number;
-  focar: {id: string; vez: number} | null;
+  // noZoom: vai até o pino sem mudar a distância (marcando o lugar, ele pode ter aproximado para achar a casa)
+  focar: {id: string; vez: number; noZoom?: boolean} | null;
   desfazer: (() => void) | null;
   // uma segunda ação ao lado do Desfazer (26/11: "Não foi na porta", que tira só a porta)
   extra: {rotulo: string; fazer: () => void} | null;

@@ -353,6 +353,8 @@ export function posicionar(alvo: string) {
   const p = alvo === 'fim' || ui.posicionando === alvo ? null : loja.parada(alvo);
   if (p && !podeMexer(p)) return;
   ui.posicionando = ui.posicionando === alvo ? null : alvo;
+  // o mapa vai até o pino que se arruma: com o painel fora, ele pode estar em qualquer canto (ou fora) da tela
+  if (ui.posicionando && p && p.lat != null && p.lng != null) irAoPino(p.id);
   // O aviso de "toque no mapa" sai do próprio ui.posicionando (main.tsx), e fica enquanto o modo
   // estiver armado: como aviso de 4 s, o modo continuava valendo sem nada na tela.
   voltarDe = -1;
@@ -360,6 +362,12 @@ export function posicionar(alvo: string) {
     abrir({tela: 'rota', pino: null, folha: 'proxima'});
     voltarDe = alturaAgora();
   } else loja.mudou(false);
+}
+
+// sem mudar o zoom: ele pode ter aproximado para achar a casa. Ao terminar, quem põe o pino acima do cartão que volta é
+// o Mapa (mostrarPinoAberto).
+function irAoPino(id: string) {
+  ui.focar = {id, vez: (ui.focar?.vez || 0) + 1, noZoom: true};
 }
 
 function terminouDePosicionar() {
