@@ -488,11 +488,26 @@ export async function editar(p: Parada) {
 
 export function remover(p: Parada) {
   if (!confirm('Remover esta parada?')) return;
+  const onde = e().paradas.indexOf(p);
+  const antes = {rota: e().rota, pernas: e().pernas};
   e().paradas = e().paradas.filter(x => x.id !== p.id);
   // A que não entrou na rota (sem posição, colada depois de montar) não muda a ordem de ninguém. Desmontar a rota por
   // ela obrigava a montar de novo, e montar precisa de rede (celular de teste, 22/12).
-  if (e().rota?.areas.some(a => a.ordem.includes(p.id))) invalidarRota();
+  const naRota = !!antes.rota?.areas.some(a => a.ordem.includes(p.id));
+  if (naRota) invalidarRota();
   loja.mudou();
+  // Removia calado e sem volta (celular de teste, 22/12): um toque errado apagava a entrega e, se ela estava na rota, a
+  // rota, que só se monta de novo com rede. O Desfazer devolve as duas sem rede.
+  status(naRota ? 'Parada removida. Sem ela, a rota precisa ser montada de novo.' : 'Parada removida.', 10000, () => {
+    if (loja.parada(p.id)) return;
+    e().paradas.splice(Math.min(onde, e().paradas.length), 0, p);
+    // a rota de antes volta só se nada montou outra nesse meio tempo; montada outra, ela fica, só envelhecida
+    if (naRota && !e().rota) { e().rota = antes.rota; e().pernas = antes.pernas; }
+    else if (naRota) desatualizarRota();
+    marcarIsoladas(e().paradas);
+    loja.mudou();
+    status(naRota ? 'Parada de volta, com a rota.' : 'Parada de volta.', 3000);
+  });
 }
 
 async function localPorTexto(pergunta: string, atual: string | undefined, naoAchou: string) {
