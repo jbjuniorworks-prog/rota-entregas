@@ -740,8 +740,13 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
   else desatualizarRota(longe);
   loja.mudou();
   const quantas = juntas.length ? ` (${juntas.length + 1} entregas deste endereço)` : '';
+  // A que não estava na ordem (sem local até agora, ou chegada depois de montar) continua fora dela: a rota refeita
+  // sozinha só olha os pinos que já estão na rota (logica/reorganizar.ts). Dizer que a sequência está de pé enganava.
+  const r = e().rota;
+  const foraDaOrdem = !!r && !r.areas.some(a => a.ordem.includes(p.id));
   const depois = p.adiada ? ' Quando quiser, toque em "Voltar para a rota".'
-    : e().rota ? ' A sequência continua de pé: só o tempo e a distância ficaram velhos.'
+    : foraDaOrdem ? ' Ela ainda está fora da rota: refaça a rota para ela entrar.'
+    : r ? ' A sequência continua de pé: só o tempo e a distância ficaram velhos.'
     : prefixo === 'Local corrigido' ? ' Monte a rota de novo.' : '';
   status(prefixo + quantas + avisoGuardou(guardou, p) + depois, 10000, desfazer);
 }
