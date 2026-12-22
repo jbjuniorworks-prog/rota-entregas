@@ -94,6 +94,9 @@ export function FaixaDaCurva() {
   // do Refazer a rota (celular de teste, 21/12). Abrir espaço para ela faria a lista pular a cada mensagem, na hora do
   // toque no check; fora da lista ela volta.
   if (!ui.pino && ui.folha === 'lista') return null;
+  // Marcando o lugar de uma entrega, o aviso do "toque no mapa" já ocupa o alto, e com a faixa embaixo dele sobrava uma
+  // tira do mapa para o toque (celular de teste, 22/12). Parado, marcando um ponto, a curva não serve.
+  if (ui.posicionando) return null;
   const m = ui.manobras, eu = ui.euAqui;
   if (!A.guiaLigado() || !m || !eu || !e.rota || destinoDaVez(e.rota, loja.parada, ui.irAte)?.id !== m.para) return null;
   const porta = loja.parada(m.para);

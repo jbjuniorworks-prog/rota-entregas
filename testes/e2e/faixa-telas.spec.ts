@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, carregar, expect, montar, test, ROTA_A} from './apoio';
+import {aba, abrir, carregar, expect, montar, test, ROTA_A} from './apoio';
 
 // A varredura de 30/11 (pedido do dono: "o mapa está responsivo a todas as situações?"): a faixa da curva em
 // telas menores e com o celular deitado. Achou três defeitos; cada um ficou com o seu teste.
@@ -102,6 +102,31 @@ test.describe('com a lista aberta', () => {
     await page.locator('[data-lista]').click();
     await expect(page.locator('[data-folha="lista"]')).toBeVisible();
     await page.getByRole('button', {name: 'Voltar ao mapa'}).click();
+    await expect(page.locator('[data-faixa]')).toBeVisible();
+  });
+});
+
+// Marcando o lugar de uma entrega no mapa ("Arrumar o pino", "Marcar no mapa"), o aviso de "toque no mapa" já ocupa o
+// alto da tela, e a faixa vinha logo abaixo: no celular de teste, com o cartão do pino aberto, sobrava do mapa uma tira
+// de uns 80 px para o toque (22/12). Parado, marcando um ponto, a curva da vez não serve.
+test.describe('marcando um lugar no mapa', () => {
+  test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation']});
+
+  test('a faixa sai de cima do mapa', async ({page, context}) => {
+    await andando(page, context);
+    await aba(page, '2. Conferir');
+    await page.locator('[data-item]').first().getByRole('button', {name: 'Marcar no mapa'}).click();
+    await expect(page.locator('#status')).toContainText('Toque no mapa');
+    await expect(page.locator('[data-faixa]')).toHaveCount(0);
+  });
+
+  test('cancelada a marcação, a faixa volta no mapa', async ({page, context}) => {
+    await andando(page, context);
+    await aba(page, '2. Conferir');
+    await page.locator('[data-item]').first().getByRole('button', {name: 'Marcar no mapa'}).click();
+    await expect(page.locator('#status')).toContainText('Toque no mapa');
+    await page.locator('#status').getByRole('button', {name: 'Cancelar'}).click();
+    await aba(page, '3. Rota');
     await expect(page.locator('[data-faixa]')).toBeVisible();
   });
 });
