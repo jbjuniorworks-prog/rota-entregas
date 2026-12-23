@@ -326,6 +326,7 @@ async function importarPlanilhas(files: Blob[]) {
   resumo.confirmadas = comp.confirmadas;
   resumo.estimadas = comp.estimadas;
   resumo.emprestadas = comp.emprestadas;
+  resumo.peloNome = comp.peloNome;
   // a que a memória trouxe e a nuvem verificou já sai como verificada: não repete como corrigida
   resumo.lembradas = Math.max(0, resumo.lembradas - comp.lembradasVerificadas);
   resumo.sugestoes = comp.sugestoes;

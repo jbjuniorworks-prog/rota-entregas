@@ -1143,6 +1143,15 @@ export function cepENumero(texto: string): string | null {
   return k && !k.startsWith('r|') && /\|\d/.test(k) ? k : null;
 }
 
+// As palavras que dão nome a um lugar no complemento (portaPeloNome.ts): "Rosa de saron" e "mercearia rosa saron" dão
+// as duas rosa e saron. Saem as genéricas (mercearia, casa, supermercado), as de referência (perto, lado) e as curtas.
+const SO_REFERENCIA_NOME = new Set(['perto', 'proximo', 'prox', 'proxima', 'lado', 'atras', 'frente', 'defronte', 'depois',
+  'antes', 'fica', 'referencia', 'mercearia', 'super', 'mini', 'minibox', 'bar', 'loja', 'oficina']);
+export function palavrasDoNome(complemento: string): string[] {
+  return [...new Set(normal(complemento).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter(w => w.length >= 4 && !/\d/.test(w) && !PALAVRAS_VAZIAS.has(w) && !LUGAR_GENERICO.has(w) && !SO_REFERENCIA_NOME.has(w)))];
+}
+
 // O que é só desta entrega no endereço: o complemento, sem o bairro e a cidade que a planilha
 // repete, e sem o "na"/"no" da frente, que a mesma mercearia vem com e sem (26/10).
 const ARTIGO_NA_FRENTE = /^(?:n[ao]s?|em|[ao]s?|ao)\s+/;

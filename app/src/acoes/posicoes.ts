@@ -3,6 +3,7 @@ import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
 import {aplicarEmprestadas, chavesAntigasDasParadas, comAsSeparadasAntigas} from '../logica/portaEmprestada';
+import {aplicarPeloNome, cepsParaONome} from '../logica/portaPeloNome';
 import {aplicarEntradas} from '../logica/entradaDaPorta';
 import {entregueLonge, haversine, longeDaPorta, marcarIsoladas, noPino, passaDaPorta} from '../logica/geo';
 import type {Operacao} from '../logica/fila';
@@ -31,8 +32,8 @@ import {vigiarCaminho} from './desvio';
 import {revisaoComercial} from './comerciais';
 import {motivoSemGps} from '../logica/semGps';
 
-export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; emprestadas: number; xaropes: number}> {
-  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, emprestadas: 0, xaropes: 0});
+export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; emprestadas: number; peloNome: number; xaropes: number}> {
+  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, emprestadas: 0, peloNome: 0, xaropes: 0});
   const saida = vazia();
   const c = clienteNuvem();
   if (!c) return saida;
@@ -45,15 +46,29 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
   if (!chaves.length) return saida;
   // as chaves de S/N de antes de 21/12, só para estimar (portaEmprestada.ts)
   const antigas = chavesAntigasDasParadas(e().paradas, e().cidade);
+  let comPorta: Set<string> | null = null;
   try {
     const todas = await medidor.medir('banco', () => c.posicoes([...new Set([...chaves, ...antigas])]));
     if (!valeAinda()) return vazia();
     const r = comAsSeparadasAntigas(e().paradas, todas, chaveDe, e().cidade);
+    comPorta = new Set(r.map(x => x.chave_lugar));
     Object.assign(saida, aplicarCompartilhadas(e().paradas, r, chaveDe));
     saida.emprestadas = aplicarEmprestadas(e().paradas, r, chaveDe, e().cidade).noPino;
     if (saida.confirmadas || saida.minhas || saida.estimadas || saida.emprestadas) desatualizarRota();
     // o que a barra oferecia acabou de entrar
     ui.pinosNovos = null;
+  } catch {}
+  if (!valeAinda()) return vazia();
+  // O número com o nome de um S/N do CEP (portaPeloNome.ts). Separada: sem a 045 rodada ela falha calada, e o resto
+  // chega mesmo assim. Só depois das portas próprias: a que tem porta não entra.
+  try {
+    const ceps = comPorta ? cepsParaONome(e().paradas, comPorta, chaveDe, e().cidade) : [];
+    if (comPorta && ceps.length) {
+      const sn = await medidor.medir('banco', () => c.portasSemNumero(ceps));
+      if (!valeAinda()) return vazia();
+      saida.peloNome = aplicarPeloNome(e().paradas, sn, comPorta, chaveDe, e().cidade);
+      if (saida.peloNome) desatualizarRota();
+    }
   } catch {}
   if (!valeAinda()) return vazia();
   // Separada da de cima: sem a 018 rodada ela falha, e as posições têm de chegar mesmo assim.

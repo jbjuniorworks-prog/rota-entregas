@@ -164,6 +164,15 @@ export function clienteNuvem(): ClienteNuvem | null {
       }
       return saida;
     },
+    async portasSemNumero(ceps) {
+      const saida = [];
+      for (let i = 0; i < ceps.length; i += 100) {
+        const {data, error} = await s.rpc('portas_sem_numero', {ceps: ceps.slice(i, i + 100)});
+        if (error) throw erro(error);
+        saida.push(...(data || []));
+      }
+      return saida;
+    },
     async inserirReclamacao(chave, motivo) {
       const {error} = await s.from('reclamacoes').upsert({chave_lugar: chave, motivo},
         {onConflict: 'chave_lugar,motivo,motorista_id', ignoreDuplicates: true});

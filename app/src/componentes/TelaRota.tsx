@@ -591,6 +591,9 @@ function CartaoProxima() {
             // a marca que quem administra fez olhando o mapa (dono, 08/12: "estamos na sorte")
             : alvo.precisao === 'estimado'
               ? 'Pino estimado por quem administra, pelo mapa: ninguém entregou aqui ainda. Confira na porta.'
+            // o número com o nome de um S/N do CEP (23/12): de onde veio o nome
+            : alvo.precisao === 'emprestada' && alvo.emprestada?.nome
+              ? `Pino na porta de "${alvo.emprestada.nome}", sem número neste CEP, pelo nome: ninguém entregou neste número ainda. Confira na porta.`
             // S/N sem porta própria (21/12): a de outro S/N do mesmo CEP, perto do ponto da planilha
             : alvo.precisao === 'emprestada'
               ? 'Pino estimado pela porta de outro endereço S/N deste CEP: ninguém entregou neste ainda. Confira na porta.'

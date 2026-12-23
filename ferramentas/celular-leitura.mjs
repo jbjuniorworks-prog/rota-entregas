@@ -11,7 +11,7 @@
 // As funções do banco que só leem (ou, a do link, só abrem o link curto do mapa). Toda outra função é cortada: as
 // que o app chama estão em ESCRITAS, e uma função nova, sem estar numa das duas, também é cortada (o teste
 // `celular-leitura.test.ts` avisa que ela tem de ser classificada).
-export const LEITURAS = new Set(['posicoes', 'comentarios_dos_lugares', 'entradas_dos_lugares', 'comerciais_dos_lugares', 'lugares_conhecidos',
+export const LEITURAS = new Set(['posicoes', 'portas_sem_numero', 'comentarios_dos_lugares', 'entradas_dos_lugares', 'comerciais_dos_lugares', 'lugares_conhecidos',
   'reclamacoes_dos_lugares', 'ancoras_de_cep', 'cobertura', 'contagem_das_rotas', 'marcas_em_conferencia',
   'relatos_recentes', 'abrir_link_do_mapa']);
 export const ESCRITAS = new Set(['registrar_posicoes', 'contar_uso', 'comentar', 'registrar_desvio', 'registrar_so_hoje', 'registrar_entrada', 'registrar_caminho',
