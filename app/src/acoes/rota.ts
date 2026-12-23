@@ -13,7 +13,7 @@ import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {linhaDaRota, matriz} from '../servicos/ruas';
 import {contar, desatualizarRota, e, enviarFila, fila, memoria, ui} from './base';
-import {abrir, irPara, telaBase} from './navegacao';
+import {abrir, irPara, telaBase, trocar} from './navegacao';
 import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar';
 import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
@@ -248,6 +248,9 @@ export async function separar(p: Parada) {
   const novas = separarParada(e(), p);
   if (!novas.length) return;
   const todas = [p, ...novas];
+  // O cartão do pino aberto guarda os ids que tinha: as novas ficavam de fora até fechar e abrir o pino (celular de
+  // teste, 22/12).
+  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino, ...novas.map(q => q.id)]});
   const onde = todas.map(q => `${q.lat},${q.lng}`);
   const juntar = () => {
     if (!juntarDeNovo(e(), p, antes, novas)) { status('Não dá para juntar de novo: uma delas já foi entregue.', 4000); return; }
