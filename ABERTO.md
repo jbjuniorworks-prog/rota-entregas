@@ -10,10 +10,15 @@ Atualizado em 23/12/2026.
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
 
-**Para fazer, já aprovado:**
-1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12, parada desde então). Porta
-   verificada, entrega com legenda (complemento) e GPS a mais de 30 m do pino: "A <legenda> fica aqui?". Sim separa
-   aquela legenda neste ponto; Não fica como hoje. Próximo: PR separado.
+**Aprovado, medido antes de fazer:**
+1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
+   legenda (complemento) e GPS a mais de 30 m do pino: "A <legenda> fica aqui?". Sim separa aquela legenda neste
+   ponto; Não fica como hoje. **Medida em 23/12, não feita:** de 26/11 a 23/12 (28 dias), nas entregas em pino
+   verificado com complemento e sem separar, a passagem ficou a mais de 30 m do pino 449 vezes (cerca de 16 por dia na
+   equipe), em 295 entradas (endereço e complemento). Só 18 delas voltaram em outro dia ao mesmo ponto (até 30 m); 264
+   apareceram uma vez só. Com os 15 m de hoje (`MESMA_PORTA`), seriam 1.082 vezes, quase 39 por dia. A pergunta cairia
+   quase sempre num caso de uma vez: GPS, portaria, vizinho. Proposto, esperando o dono: separar sozinho quando a mesma
+   entrada é entregue duas vezes, em dias diferentes, no mesmo ponto fora da porta.
 2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
    o celular no grupo, e o coletor do grupo não vê). Sem responder sem o dono.
 
