@@ -42,7 +42,8 @@ function emDisputa(nuvem: NuvemFalsa, doLuan: Pacote[]) {
     perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true, conferir: false}],
     rotas: [{id: doLuan[0].rota_id, motorista_id: 'm1'}],
     pacotes: doLuan.map(p => ({...p, criado_em: new Date().toISOString()})),
-    correcoes: [],
+    // o Entreguei aqui dele: marcou de propósito, e por isso a disputa vem para a conferência (23/12)
+    correcoes: [{motorista_id: 'm1', chave_lugar: chave, ...CONDOMINIO, criado_em: new Date().toISOString(), pendente: true, disputa: true}],
   };
   nuvem.rpc.marcas_em_conferencia = [{
     motorista_id: 'm1', nome: 'Luan', chave_lugar: chave, endereco: doLuan[0].endereco, criado_em: new Date().toISOString(),
