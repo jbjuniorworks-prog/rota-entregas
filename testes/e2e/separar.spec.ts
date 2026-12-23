@@ -352,4 +352,10 @@ test.describe('separar pelo cartão do pino', () => {
     const painel = (await page.locator('#painel').boundingBox())!;
     expect(botao.y + botao.height, 'o botão acaba dentro do pedaço do cartão que se vê').toBeLessThanOrEqual(painel.y + painel.height);
   });
+
+  test('separados pelo cartão do pino, o cartão aberto já mostra as quatro', async ({page}) => {
+    await abrirOPino(page);
+    await cartao(page).getByRole('button', {name: 'Separar os 4 pacotes'}).click();
+    await expect(cartao(page).locator('[data-acao="aqui-uma"]')).toHaveCount(4);
+  });
 });
