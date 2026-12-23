@@ -202,8 +202,11 @@ Fora da lista:
     conta da lista (#168); 2 testes em 432×809 (o tamanho do celular de teste) que falham sem o conserto. No celular
     a tira fica com 52 px: lá o `80vh` conta a tela sem a barra de endereço. Trocar por `dvh` fica para depois.
 - **Juntar e Editar no celular de teste (22/12, noite, ambiente isolado, `rota-e.xlsx`).** Prioridades do dono, um PR cada.
-  #169, #170 e #171 publicados em 23/12, com o "pode" do dono; nenhum dos três conferido no celular ainda (ele estava
-  em uso por outra coisa quando fui testar):
+  #169, #170 e #171 publicados em 23/12, com o "pode" do dono, e conferidos no celular de teste na madrugada de 23/12
+  (build isolado da main, `rota-e.xlsx`): o Editar que não acha deixou o pino e a parada pendente, ficou no Conferir e
+  o aviso trouxe Desfazer e "Ver no mapa"; o "Buscar sem posição" manteve o pino; o "Separar os 4 pacotes" fica logo
+  abaixo do endereço, e separando pelo cartão do pino o cartão aberto já mostrou as 4. O Desfazer do aviso do Editar não
+  foi tocado no celular (o aviso de 10 s passou antes); está nos testes de `posicoes.spec.ts`:
   1. o Editar com um endereço novo que a busca não acha apagava a posição boa (a porta marcada), e a parada saía da
      rota como "Não encontrado". Agora o pino fica onde estava, a parada fica à espera de outra busca (inclusive no
      "Buscar sem posição"), e o aviso tem Desfazer, que volta o endereço de antes. Sem rede, o mesmo Desfazer.
@@ -213,16 +216,18 @@ Fora da lista:
      #170, 4 testes em `refazer-sozinha.spec.ts`;
   3. depois de Juntar, o "Desfazer a porta" do cartão de uma entrega desfaz só a dela: as outras ficam no ponto juntado e
      a porta do endereço continua para os outros motoristas. O Desfazer do aviso do Juntar desfaz tudo. A fazer: deixar
-     claro se vale para a parada ou para o endereço todo. Proposto ao dono: (A) o do cartão desfaz o Juntar inteiro,
-     como o do aviso; (B) continua só a entrega, com a pergunta dizendo que as outras e a porta do endereço ficam;
-  4. sem rede, o texto editado fica "pendente" com a posição de antes. Pelo código, nada busca de novo sozinho quando a
-     rede volta (o `online` só manda a fila e agenda a rota refeita); só o "Buscar N sem posição", em Conferir. A testar
-     no celular;
+     claro se vale para a parada ou para o endereço todo. O dono escolheu (A) em 23/12: o do cartão desfaz o Juntar
+     inteiro, como o do aviso. PR #173, aberto: o cartão diz "Entregas juntadas por você às HH:MM." e a pergunta "Desfazer
+     o Juntar das N entregas…". Conferido no celular num build isolado do branch (as 4 voltaram separadas, cada uma no
+     seu ponto); a porta do endereço saindo da nuvem só nos testes, porque o banco falso não recebeu pedido nenhum ali;
+  4. sem rede, o texto editado fica "pendente" com a posição de antes, e nada busca de novo sozinho quando a rede volta.
+     Medido no celular de teste (23/12): com a rede de volta, 0 pedidos de busca em 45 s; tocando em "Buscar 2 sem
+     posição", 4 pedidos no mesmo contador. Só o botão do Conferir busca. Mudar isso fica para o dono decidir;
   5. "Separar os N pacotes" ficava abaixo da dobra: agora é um link logo abaixo do endereço. E, separados pelo cartão do
      pino, o cartão aberto só mostrava a primeira entrega até fechar e abrir o pino: agora já mostra todas. #171, 2 testes
      em `separar.spec.ts` (432×809); planilhas reais iguais à main;
   6. o topo pula de "0/2 paradas" para "0/5 paradas" ao separar, com 2 pinos no mapa (`pinos.ts` conta cada separada
-     como um lugar): alinhar o texto à regra. Falta a palavra do dono ("lugares", "pontos").
+     como um lugar): alinhar o texto à regra. O dono escolheu "lugares" em 23/12; PR #174, aberto.
   - Fica para depois: `dvh` na lista do pino (a tira de mapa no celular), o Desfazer no aviso do endereço trocado e
     achado, e o rótulo "Ainda não buscado" da pendente que foi buscada e não achada.
 - **Sem teste nesta rodada:** o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
