@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, aviso, carregar, clicarMapa, expect, lista, montar, test} from './apoio';
+import {abrir, aviso, carregar, clicarMapa, expect, lista, montar, test, verNoMapa} from './apoio';
 
 // Pedro e Luan, 26/10: "Rodovia Ecologista Chico Mendes, 67" para clientes diferentes, a mercearia
 // e o condomínio a 1,4 km um do outro, e o app juntava tudo numa parada, sem deixar marcar cada um
@@ -326,5 +326,30 @@ test.describe('o complemento com porta separa, com o bairro de cada linha', () =
     expect(doNumero.map(p => p.pacotes)).toEqual([['BRTESTE0091'], ['BRTESTE0092']]);
     expect(doNumero[1]).toMatchObject({lat: CHACARA.latitude, lng: CHACARA.longitude, precisao: 'confirmado'});
     expect(doNumero[0].lat).toBeCloseTo(-10.95, 4);
+  });
+});
+
+// Celular de teste (moto g54, 432×809), 22/12, pelo cartão do pino: o "Separar os 4 pacotes" ficava embaixo da lista dos
+// pacotes, abaixo da dobra; e, separados, o cartão aberto continuava só com a primeira entrega até fechar e abrir o pino.
+test.describe('separar pelo cartão do pino', () => {
+  test.use({viewport: {width: 432, height: 809}, permissions: ['geolocation'], geolocation: {latitude: -10.95, longitude: -37.05, accuracy: 8}});
+  const cartao = (page: Page) => page.locator('[data-folha="pino"]');
+
+  async function abrirOPino(page: Page) {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_E);
+    await montar(page);
+    const p = (await paradas(page)).find(x => x.pacotes.length === 4)!;
+    await verNoMapa(page, p.lat, p.lng);
+    await page.locator(`.pino[data-ids*="${p.id}"]`).click();
+    await expect(cartao(page)).toContainText('Os 4 pacotes desta parada');
+  }
+
+  test('o Separar dos pacotes fica à vista no cartão do pino, sem rolar', async ({page}) => {
+    await abrirOPino(page);
+    const botao = (await cartao(page).getByRole('button', {name: 'Separar os 4 pacotes'}).boundingBox())!;
+    const painel = (await page.locator('#painel').boundingBox())!;
+    expect(botao.y + botao.height, 'o botão acaba dentro do pedaço do cartão que se vê').toBeLessThanOrEqual(painel.y + painel.height);
   });
 });

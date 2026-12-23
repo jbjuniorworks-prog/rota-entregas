@@ -167,7 +167,7 @@ function EntregasDoPonto({ps, listaAberta = false}: {ps: Parada[]; listaAberta?:
               que estar à vista"); o número do círculo é a ordem do app */}
           {etiquetaDaParada(abertas.length ? abertas : g.ps) && <span className="etiqueta-parada" data-etiqueta>{etiquetaDaParada(abertas.length ? abertas : g.ps)}</span>}
           <div className="end">{varias ? partesDoEndereco(g.ps).comum : g.ps[0].texto}</div>
-          {varias ? <div className="achado">{g.ps.length} entregas · {g.pacotes} pacotes</div> : <Meta p={g.ps[0]} />}
+          {varias ? <div className="achado">{g.ps.length} entregas · {g.pacotes} pacotes</div> : <><Meta p={g.ps[0]} /><SepararPacotes p={g.ps[0]} /></>}
           {(DUVIDA.has(g.ps[0].precisao) || QUASE.has(g.ps[0].precisao)) && <Tag p={g.ps[0]} />}
           <LinhaComercial ps={g.ps} />
           <AvisoXarope p={g.ps.find(p => p.reclamacoes?.length) || g.ps[0]} />
@@ -294,8 +294,14 @@ function PacotesDaParada({p}: {p: Parada}) {
         <span className="o-que-muda">{variasDaShopee && it.stop ? `P${it.stop} · ` : ''}{it.ml ? `#${it.ml} · ` : ''}{proprio[i] || 'Sem complemento'}</span>
       </div>)}
     </details>
-    <button className="btn contorno" data-acao="separar" onClick={() => { A.contar('separar'); A.separar(p); }}>Separar os {p.itens.length} pacotes</button>
   </>;
+}
+
+// O Separar fica no alto, junto do endereço: embaixo da lista dos pacotes ficava abaixo da dobra, e só aparecia rolando o
+// cartão (celular de teste, 22/12).
+function SepararPacotes({p}: {p: Parada}) {
+  if (p.entregue || !p.itens || p.itens.length < 2) return null;
+  return <div><button className="link" data-acao="separar" onClick={() => { A.contar('separar'); A.separar(p); }}>Separar os {p.itens.length} pacotes</button></div>;
 }
 
 // O caminho de volta do Separar (dono, 23/11: "não tem a função de juntar"): enquanto houver
@@ -571,6 +577,7 @@ function CartaoProxima() {
       <div className="txt">
         <div className="rotulo-proxima" data-rotulo-proxima>{indo ? 'Indo até' : 'Próxima'}{daShopee.length ? ` · ${textoDasParadas(daShopee)}` : alvo.adicional ? ' · ADS' : ''}{pacotes > 1 ? ` · ${pacotes} pacotes` : ''}{perna && perna.dur ? ` · ${fmtMin(perna.dur)}` : ''}</div>
         <div className="endereco">{alvo.texto}</div>
+        {umEndereco && pend.length <= 1 && <SepararPacotes p={alvo} />}
         {/* junto do endereço, à vista sem rolar: embaixo dos botões o Pedro não via (10/10) */}
         {pend.every(x => x.precisao === 'confirmado') && <div className="verificado" data-confirmada>Endereço verificado</div>}
         {/* de onde veio a posição só importa quando ela é duvidosa */}
