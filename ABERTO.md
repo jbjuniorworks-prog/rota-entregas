@@ -201,24 +201,30 @@ Fora da lista:
     (até 80% da tela) deixava o mapa com 0 px e a página rolava, cortando o topo. Consertado tirando a altura da faixa da
     conta da lista (#168); 2 testes em 432×809 (o tamanho do celular de teste) que falham sem o conserto. No celular
     a tira fica com 52 px: lá o `80vh` conta a tela sem a barra de endereço. Trocar por `dvh` fica para depois.
-- **Juntar e Editar no celular de teste (22/12, noite, ambiente isolado, `rota-e.xlsx`).** Prioridades do dono, um PR cada:
+- **Juntar e Editar no celular de teste (22/12, noite, ambiente isolado, `rota-e.xlsx`).** Prioridades do dono, um PR cada.
+  #169, #170 e #171 publicados em 23/12, com o "pode" do dono; nenhum dos três conferido no celular ainda (ele estava
+  em uso por outra coisa quando fui testar):
   1. o Editar com um endereço novo que a busca não acha apagava a posição boa (a porta marcada), e a parada saía da
      rota como "Não encontrado". Agora o pino fica onde estava, a parada fica à espera de outra busca (inclusive no
      "Buscar sem posição"), e o aviso tem Desfazer, que volta o endereço de antes. Sem rede, o mesmo Desfazer.
-     Branch `editar-sem-achar`, 4 testes em `posicoes.spec.ts`;
+     #169, 4 testes em `posicoes.spec.ts`;
   2. o Editar pelo Conferir pulava para o mapa sem avisar. Agora fica no Conferir, e o aviso tem "Ver no mapa", que abre o
      pino. Com o link a mais de 100 m, a rota refeita sozinha uns 10 s depois aparece ali mesmo, com o Desfazer dela.
-     Branch `editar-fica-no-conferir`, 4 testes em `refazer-sozinha.spec.ts`;
+     #170, 4 testes em `refazer-sozinha.spec.ts`;
   3. depois de Juntar, o "Desfazer a porta" do cartão de uma entrega desfaz só a dela: as outras ficam no ponto juntado e
      a porta do endereço continua para os outros motoristas. O Desfazer do aviso do Juntar desfaz tudo. A fazer: deixar
-     claro se vale para a parada ou para o endereço todo;
+     claro se vale para a parada ou para o endereço todo. Proposto ao dono: (A) o do cartão desfaz o Juntar inteiro,
+     como o do aviso; (B) continua só a entrega, com a pergunta dizendo que as outras e a porta do endereço ficam;
   4. sem rede, o texto editado fica "pendente" com a posição de antes. Pelo código, nada busca de novo sozinho quando a
      rede volta (o `online` só manda a fila e agenda a rota refeita); só o "Buscar N sem posição", em Conferir. A testar
      no celular;
-  5. "Separar os N pacotes" fica abaixo da dobra, e depois de separar o cartão aberto só mostra a primeira entrega até
-     fechar e abrir o pino;
+  5. "Separar os N pacotes" ficava abaixo da dobra: agora é um link logo abaixo do endereço. E, separados pelo cartão do
+     pino, o cartão aberto só mostrava a primeira entrega até fechar e abrir o pino: agora já mostra todas. #171, 2 testes
+     em `separar.spec.ts` (432×809); planilhas reais iguais à main;
   6. o topo pula de "0/2 paradas" para "0/5 paradas" ao separar, com 2 pinos no mapa (`pinos.ts` conta cada separada
-     como um lugar): alinhar o texto à regra.
+     como um lugar): alinhar o texto à regra. Falta a palavra do dono ("lugares", "pontos").
+  - Fica para depois: `dvh` na lista do pino (a tira de mapa no celular), o Desfazer no aviso do endereço trocado e
+    achado, e o rótulo "Ainda não buscado" da pendente que foi buscada e não achada.
 - **Sem teste nesta rodada:** o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código
