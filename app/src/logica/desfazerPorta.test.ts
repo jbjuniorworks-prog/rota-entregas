@@ -47,3 +47,34 @@ describe('a porta que este celular marcou, para o Desfazer do cartão', () => {
     expect(portaDesfazivel(p, AS_1700)).toEqual({de: 'mudanca', quando: AS_1700});
   });
 });
+
+// Depois de Juntar, o botão do cartão desfaz o Juntar inteiro (dono, 23/12)
+describe('o Juntar de hoje, para o Desfazer do cartão', () => {
+  const juntada = (quando: number, extra: Partial<Parada> = {}): Parada =>
+    parada(PORTA, {...extra, juntada: {grupo: 'j1', quando, porta: PORTA, antes: parada(PLANILHA), memoria: null, guardou: true}});
+
+  it('com todas por entregar e no ponto juntado, o que se desfaz é o Juntar', () => {
+    const ps = [juntada(AS_1240), {...juntada(AS_1240), id: 'p2'}];
+    expect(portaDesfazivel(ps[0], AS_1700, ps)).toEqual({de: 'juntar', quando: AS_1240});
+  });
+
+  it('a porta que uma delas tinha antes de juntar, no mesmo ponto, perde para o Juntar', () => {
+    const p = juntada(AS_1700, {mudanca: {...antes(PORTA, AS_1240), grupo: 'g1'}});
+    expect(portaDesfazivel(p, AS_1700, [p])).toEqual({de: 'juntar', quando: AS_1700});
+  });
+
+  it('com uma do Juntar já entregue, o Juntar não se desfaz mais', () => {
+    const ps = [juntada(AS_1240), {...juntada(AS_1240), id: 'p2', entregue: true}];
+    expect(portaDesfazivel(ps[0], AS_1700, ps)).toBeNull();
+  });
+
+  it('com uma do Juntar mexida depois, o Juntar não se desfaz mais', () => {
+    const ps = [juntada(AS_1240), {...juntada(AS_1240), id: 'p2', ...OUTRO}];
+    expect(portaDesfazivel(ps[0], AS_1700, ps)).toBeNull();
+  });
+
+  it('o Juntar de outro dia não se desfaz pelo cartão', () => {
+    const p = juntada(ONTEM);
+    expect(portaDesfazivel(p, AS_1240, [p])).toBeNull();
+  });
+});
