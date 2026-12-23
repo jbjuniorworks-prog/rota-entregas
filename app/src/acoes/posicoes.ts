@@ -18,7 +18,7 @@ import {localDeHoje} from '../logica/localGuardado';
 import {portaDesfazivel} from '../logica/desfazerPorta';
 import {linkDoWhatsAppPara, mensagemPedirLocalizacao, numeroParaWhatsApp} from '../logica/telefone';
 import type {Parada, PortaAntes, Ponto} from '../logica/tipos';
-import {guarda, loja, MINIMIZADO, status} from '../loja';
+import {guarda, loja, MINIMIZADO, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {clienteNuvem, nuvem} from '../servicos/nuvem';
 import type {ClienteNuvem} from '../logica/fila';
@@ -698,7 +698,7 @@ export function vizinhaJaMarcada(p: Parada, lat: number, lng: number): {q: Parad
   return perto[0] || null;
 }
 
-export function corrigirPosicao(p: Parada, lat: number, lng: number, prefixo = 'Local corrigido', exibido = 'Posição marcada no mapa') {
+export function corrigirPosicao(p: Parada, lat: number, lng: number, prefixo = 'Local corrigido', exibido = 'Posição marcada no mapa', extra: Ui['extra'] = null) {
   const vizinha = vizinhaJaMarcada(p, lat, lng);
   const daVizinha = vizinha ? vizinha.q.texto.split(',').slice(0, 3).join(',') : '';
   const juntas: Parada[] = [];
@@ -748,7 +748,7 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
     : foraDaOrdem ? ' Ela ainda está fora da rota: refaça a rota para ela entrar.'
     : r ? ' A sequência continua de pé: só o tempo e a distância ficaram velhos.'
     : prefixo === 'Local corrigido' ? ' Monte a rota de novo.' : '';
-  status(prefixo + quantas + avisoGuardou(guardou, p) + depois, 10000, desfazer);
+  status(prefixo + quantas + avisoGuardou(guardou, p) + depois, 10000, desfazer, extra);
 }
 
 // "Só esta entrega, hoje" (dono, 09/12: "uma cliente me mandou a localização do trabalho dela"). Levar o pino até lá
@@ -759,7 +759,7 @@ export const OUTRO_LUGAR = 300;
 
 // Os caminhos em que o motorista leva o pino passam por aqui. O "Usar a do outro motorista" e a resposta "O endereço
 // todo é aqui" vão direto para o corrigirPosicao: ali a escolha já foi feita.
-export function moverPino(p: Parada, lat: number, lng: number, prefixo: string, exibido: string) {
+export function moverPino(p: Parada, lat: number, lng: number, prefixo: string, exibido: string, extra: Ui['extra'] = null) {
   if (p.soHoje) { levarSoHoje(p, lat, lng, exibido); return; }
   if (vaiPerguntarSoHoje(p, {lat, lng})) {
     status('');
@@ -767,7 +767,7 @@ export function moverPino(p: Parada, lat: number, lng: number, prefixo: string, 
     loja.mudou(false);
     return;
   }
-  corrigirPosicao(p, lat, lng, prefixo, exibido);
+  corrigirPosicao(p, lat, lng, prefixo, exibido, extra);
 }
 
 // A pergunta da tela já diz que a porta é verificada e quem vai ver a mudança: o "Mudar a porta verificada?" do

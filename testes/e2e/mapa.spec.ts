@@ -434,7 +434,7 @@ test.describe('o mapa anda junto com ele', () => {
     await expect.poll(() => doMeio(page), {timeout: 10_000}).toBeLessThan(4);
   });
 
-  // Pelas outras telas, o mesmo: o "Ver no mapa" e o Editar da Conferir abrem o pino na Rota, e
+  // Pelas outras telas, o mesmo: o "Ver no mapa" da Conferir, e o do aviso do Editar, abrem o pino na Rota, e
   // voltar devolve à Conferir. De volta à Rota, o mapa segue sem a mira.
   test('ver no mapa e editar pela Conferir não desligam o seguir', async ({page, context}) => {
     // o primeiro Editar é cancelado; o segundo cola um link com a posição
@@ -453,6 +453,7 @@ test.describe('o mapa anda junto com ele', () => {
     await item.getByRole('button', {name: 'Editar'}).click();
     await expect(page.locator(PINO)).toHaveCount(0);
     await item.getByRole('button', {name: 'Editar'}).click();
+    await page.locator('#status').getByRole('button', {name: 'Ver no mapa'}).click();
     await expect(page.locator(PINO)).toBeVisible();
     await page.goBack();
     await aba(page, '3. Rota');

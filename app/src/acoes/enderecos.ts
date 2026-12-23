@@ -471,6 +471,9 @@ export async function adicionarTexto(texto: string) {
 export async function editar(p: Parada) {
   const ed = lerEdicao(p.texto, prompt('Corrija o endereço, ou cole o link do mapa para arrumar só a posição:', p.texto));
   if (ed.tipo === 'nada') return;
+  // O Editar fica no Conferir: levava ao mapa sem dizer nada, e ele perdia o lugar na lista (celular de teste, 22/12).
+  // O pino fica a um toque, no aviso.
+  const verNoMapa = {rotulo: 'Ver no mapa', fazer: () => focar(p.id)};
   // Consertar uma parada que já está na lista é por aqui, não por "Adicionar": colar o link no
   // Editar tinha de valer igual, senão a coordenada que ele foi buscar no mapa não tem porta de
   // entrada nenhuma para o que já foi lido.
@@ -479,8 +482,7 @@ export async function editar(p: Parada) {
     // com ou sem texto em volta do link — como já faz o link colado em Endereços. Antes o que
     // sobrava virava o endereço, e colar só o link deixava a parada sem nome e sem chave para
     // guardar a porta.
-    moverPino(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa');
-    focar(p.id);
+    moverPino(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa', verNoMapa);
     return;
   }
   if (ed.tipo === 'link sem posicao') {
@@ -505,13 +507,12 @@ export async function editar(p: Parada) {
   try {
     await buscarParada(p);
     // pendente depois da busca: não achou o texto novo, e a posição de antes ficou (buscarParada)
-    if (p.precisao === 'pendente') status(`Não achei "${ed.texto}" no mapa.${pinoFicou} Em Conferir dá para buscar de novo.`, 10000, desfazer);
-    else status('Pronto.', 1500);
+    if (p.precisao === 'pendente') status(`Não achei "${ed.texto}" no mapa.${pinoFicou} Em Conferir dá para buscar de novo.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
+    else status('Pronto.', 6000, null, p.lat != null ? verNoMapa : null);
   } catch (err) {
-    status(`Falhou: ${(err as Error).message}.${pinoFicou} O endereço novo fica para buscar depois, em Conferir.`, 10000, desfazer);
+    status(`Falhou: ${(err as Error).message}.${pinoFicou} O endereço novo fica para buscar depois, em Conferir.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
   }
   loja.mudou();
-  focar(p.id);
 }
 
 export function remover(p: Parada) {
