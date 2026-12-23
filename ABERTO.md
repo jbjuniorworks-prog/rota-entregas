@@ -17,8 +17,12 @@ logo abaixo, fica como registro.
    verificado com complemento e sem separar, a passagem ficou a mais de 30 m do pino 449 vezes (cerca de 16 por dia na
    equipe), em 295 entradas (endereço e complemento). Só 18 delas voltaram em outro dia ao mesmo ponto (até 30 m); 264
    apareceram uma vez só. Com os 15 m de hoje (`MESMA_PORTA`), seriam 1.082 vezes, quase 39 por dia. A pergunta cairia
-   quase sempre num caso de uma vez: GPS, portaria, vizinho. Proposto, esperando o dono: separar sozinho quando a mesma
-   entrada é entregue duas vezes, em dias diferentes, no mesmo ponto fora da porta.
+   quase sempre num caso de uma vez: GPS, portaria, vizinho. **Trocada pelo separar sozinho** (aprovado em 23/12, com
+   limites): duas entregas da mesma entrada em dias diferentes, no mesmo ponto e longe da porta geral; vira porta
+   estimada, nunca verificada; a porta geral fica; nada é sobrescrito; desfaz pelo Juntar, com evento contado; sem
+   rodar offline nem duplicar; PR sem merge, com teste dos 18 casos e um de que uma entrega só não separa. **Não
+   feito:** esperando três respostas do dono: a conta no servidor (migração, como a 045); o limite (25 m entre as duas
+   e 50 m da porta dá 6 entradas; 30 m e 30 m dá 18); e um botão novo "Juntar à porta do número".
 2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
    o celular no grupo, e o coletor do grupo não vê). Sem responder sem o dono.
 
@@ -37,10 +41,18 @@ logo abaixo, fica como registro.
    achado; o rótulo "Ainda não buscado" da pendente que já foi buscada; a busca sozinha também ao abrir o app.
 
 **Publicado, esperando a rua:**
-8. **A busca sozinha quando a rede volta** (#176, 23/12). Conferida no celular de teste em 23/12 (seção da revisão
-   dos caminhos). O caso em que a busca acha só no e2e: no endereço de teste a busca nunca acha.
-9. **Vistos só no teste, não num celular de motorista:** a entrada da porta (#131), os endereços divididos (#139 a
-   #141), o S/N pelo complemento (#143).
+ 8. **O mapa que não apaga sem sinal** (#179, 23/12): o pedaço de mapa que falha é pedido de novo sozinho, sem apagar
+    os que já estavam desenhados. Antes, o `redraw()` apagava tudo e o mapa ficava cinza até recarregar a página.
+    No diagnóstico de 60 s sem rede, o mapa nunca ficou cinza, e voltou inteiro 1 s depois da rede.
+ 9. **O pino pelo nome** (#180, 23/12; a 045 rodada pelo dono no mesmo dia). Quando o número não tem porta e o ponto da
+    Shopee fica a mais de 150 m da única porta S/N do CEP com o mesmo nome no complemento, o pino vai para essa porta,
+    laranja (emprestada), e o cartão diz de quem é a porta. A P16 de 23/12 (mercearia) teria ido para a porta
+    certa, a 523 m do ponto da Shopee. Nos 6 casos medidos, o ponto da Shopee já estava a até 80 m da porta e
+    fica onde está.
+10. **A busca sozinha quando a rede volta** (#176, 23/12). Conferida no celular de teste em 23/12 (seção da revisão
+    dos caminhos). O caso em que a busca acha só no e2e: no endereço de teste a busca nunca acha.
+11. **Vistos só no teste, não num celular de motorista:** a entrada da porta (#131), os endereços divididos (#139 a
+    #141), o S/N pelo complemento (#143), o mapa sem sinal (#179), o pino pelo nome (#180).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
 
