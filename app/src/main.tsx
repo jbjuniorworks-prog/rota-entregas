@@ -194,7 +194,7 @@ A.ouvirInstalacao();
 addEventListener('pointerdown', destravarSom, {capture: true, passive: true});
 // com a rede de volta: a linha da ordem refeita sem rede, e a rota que um pino deixou para trás
 // (acoes/reorganizar.ts)
-addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); });
+addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); A.buscarAoVoltarARede(); });
 createRoot(document.getElementById('raiz')!).render(<App />);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

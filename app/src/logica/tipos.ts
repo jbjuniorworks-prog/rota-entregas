@@ -71,6 +71,9 @@ export interface Parada {
   // "Só esta entrega, hoje" (09/12): o pino foi para outro lugar só nesta rota, e a porta do endereço ficou. Guarda
   // como ela estava, para o Desfazer. Com ela, a entrega não ensina a porta, e mexer de novo continua só hoje.
   soHoje?: {lat: number | null; lng: number | null; exibido: string; precisao: Precisao; fonte?: string};
+  // Pendente porque a busca não respondeu (sem rede, fora do ar), não porque não achou: quando a rede volta, o app busca
+  // de novo sozinho (dono, 23/12). `tentativas`: quantas vezes já buscou sozinho; passado o limite, fica para o botão.
+  semResposta?: {tentativas: number};
   // entregue, a nuvem disse depois que a porta ficou verificada (o pino da entregue não se mexe mais)
   portaVerificada?: boolean;
   // A cidade da linha da planilha. O censo e a busca são da cidade de cada entrega: com a de
