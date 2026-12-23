@@ -422,4 +422,7 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
   #app.tela-rota .sob-o-topo>.faixa{padding-right:72px}
   #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnEu{position:fixed;right:12px;top:calc(var(--faixa-topo,60px) + (var(--faixa-altura,108px) - 48px) / 2);z-index:1150}
   #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnNorte{top:12px}
+  /* a lista de um pino (até 80% da tela) com a faixa no fluxo tomava o resto: o mapa ficava com 0 px e a página rolava
+     (celular de teste, 22/12). A faixa sai da conta da lista, e sobra a tira de mapa de antes */
+  #app.tela-rota.folha-pino:has(.cima>.sob-o-topo>.faixa) #painel:has([data-lista-do-pino]){max-height:calc(80vh - var(--faixa-altura,108px))}
 }
