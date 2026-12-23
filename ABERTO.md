@@ -197,6 +197,9 @@ Fora da lista:
     mira dentro dela, à direita; a mensagem de cima fica por cima do mapa, logo abaixo da faixa, sem empurrar o mapa.
     Deitado fica como era (o teste do toque através da faixa passou a rodar deitado). Custo: o mapa muda de tamanho
     quando a faixa aparece ou some, e arrastar começando em cima da faixa não move o mapa.
+    Regressão achada no celular de teste na mesma noite: com a faixa encostada, a lista de um pino com várias entregas
+    (até 80% da tela) deixava o mapa com 0 px e a página rolava, cortando o topo. Consertado tirando a altura da faixa da
+    conta da lista; 2 testes em 432×809 (o tamanho do celular de teste) que falham sem o conserto.
 - **Sem teste nesta rodada:** Juntar (a rota-d não tem pacotes separáveis), Editar, e o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
 
 ## A porta do S/N pelo complemento (21/12, Luan: a Ed. Reserva Aimoré abriu verificada na porta de outro S/N do CEP, a 7,3 km; dono: "oq fazer pra n juntar os errados, e juntar os certos"): publicado em 21/12 (#143), só o código

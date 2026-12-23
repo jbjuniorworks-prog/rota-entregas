@@ -226,3 +226,46 @@ test.describe('com o celular em pé, a faixa encostada no topo', () => {
     expect((await caixa(page, '.mapwrap')).y).toBe(antes);
   });
 });
+
+// Celular de teste, 22/12, depois do #167: com a faixa encostada no topo, a lista de um pino com muitas entregas (até 80%
+// da tela) tomava o resto, o mapa ficava com 0 px e a página rolava, cortando o topo. Antes, a faixa ficava por cima de
+// uma tira de mapa de uns 130 px.
+test.describe('a lista de um pino com a faixa encostada no topo', () => {
+  // o tamanho do celular de teste (moto g54), onde foi visto: a 412×915 sobra altura e a página não chegava a rolar
+  test.use({viewport: {width: 432, height: 809}, permissions: ['geolocation']});
+
+  // cinco entregas no mesmo ponto, longe da próxima: o pino delas abre a lista (LISTA_A_PARTIR)
+  async function listaAberta(page: Page, context: any) {
+    await gpsFalso(context);
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    const ali = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+      const q = s.paradas[5];
+      s.paradas.slice(5, 10).forEach((p: any, k: number) => { p.lat = q.lat; p.lng = q.lng; p.texto = `Rua das Flores, 100, Ap ${101 + k}, Bairro Norte, CEP 49000-100`; });
+      localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+      return {lat: q.lat as number, lng: q.lng as number, p0: s.paradas[0]};
+    });
+    await page.reload();
+    await abrir(page);
+    await gps(page, ali.p0.lat - 0.0004, ali.p0.lng, null, null);
+    await montar(page);
+    await page.waitForTimeout(3500);
+    await gps(page, ali.p0.lat - 0.0001, ali.p0.lng + 0.0003, 70, 9);
+    await expect(page.locator('[data-faixa]')).toBeVisible();
+    await verNoMapa(page, ali.lat, ali.lng, 17);
+    await page.locator('.pino').filter({hasText: /\+4/}).click();
+    await expect(page.locator('[data-lista-do-pino]')).toContainText('Neste pino: 5 entregas');
+    await expect(page.locator('[data-faixa]'), 'a premissa: a faixa continua').toBeVisible();
+  }
+
+  test('sobra uma tira de mapa entre a faixa e a lista', async ({page, context}) => {
+    await listaAberta(page, context);
+    await expect.poll(async () => (await page.locator('.mapwrap').boundingBox())!.height).toBeGreaterThanOrEqual(100);
+  });
+
+  test('a página não rola, e o topo fica inteiro', async ({page, context}) => {
+    await listaAberta(page, context);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  });
+});
