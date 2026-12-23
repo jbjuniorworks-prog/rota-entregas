@@ -48,16 +48,20 @@ export function centroDasEntregas() {
   return r ? {lat: r.lat, lng: r.lng} : null;
 }
 
-export async function buscarParada(p: Parada) {
-  if (memoria.aplicar(p)) return;
-  await garantirRegiao();
+// `naoAchou`: o que fica da que a busca não achou e não tinha posição. A busca sozinha da volta da rede deixa
+// pendente, na lista do "Buscar sem posição" (dono, 23/12); as outras buscas dão "Não encontrado", como sempre.
+export async function buscarParada(p: Parada, naoAchou: 'nao' | 'pendente' = 'nao') {
+  if (memoria.aplicar(p)) { delete p.semResposta; return; }
   // Enquanto a busca anda, ele pode marcar a porta no mapa, e a resposta que chega depois não passa
   // por cima da marcação dele. Numa lista de 60 a busca leva mais de um minuto; um teste que
   // falhou uma vez em 09/10 mostrou a resposta atrasada apagando o "Local definido".
   const marcouNoMeio = () => p.precisao !== 'pendente';
   try {
+    await garantirRegiao();
     const cands = await geocodificar(p.texto, {cidade: p.cidade || e().cidade, perto: centroDasEntregas(), bairro: p.bairro || ''});
     if (marcouNoMeio()) return;
+    // a busca respondeu: achando ou não, não há mais o que buscar sozinho quando a rede voltar
+    delete p.semResposta;
     p.candidatos = cands;
     // A linha do Mercado Livre com o cartão fechado vem só "Avenida Tal 184": sem CEP e sem
     // bairro, `chaveLugar` devolve null e a marcação que o motorista faz na porta não tem onde
@@ -75,12 +79,53 @@ export async function buscarParada(p: Parada) {
     // porta que ele tinha marcado e tirava a parada da rota (celular de teste, 22/12). Fica onde estava, à espera de
     // outra busca, e o Desfazer do Editar volta o texto.
     else if (p.lat != null && p.lng != null) return;
+    else if (naoAchou === 'pendente') return;
     else Object.assign(p, {lat: null, lng: null, exibido: '', precisao: 'nao', fonte: 'nao achou'});
   } catch (err) {
     if (marcouNoMeio()) return;
     p.precisao = 'pendente';
+    p.semResposta = {tentativas: p.semResposta?.tentativas ?? 0};
     throw err;
   }
+}
+
+// A busca sozinha quando a rede volta (dono, 23/12: a pendente por falta de rede ficava sem local até alguém notar no
+// Admin). Espera a rede firmar: o sinal que oscila várias vezes em poucos segundos é uma volta só. Cada parada tem
+// poucas tentativas, para não martelar a busca a cada oscilação; passado o limite, fica para o "Buscar sem posição".
+const ESPERA_DA_REDE = 5000;
+const TENTATIVAS_SOZINHA = 3;
+let esperaDaRede: ReturnType<typeof setTimeout> | null = null;
+let buscandoSozinha = false;
+
+export function buscarAoVoltarARede() {
+  if (esperaDaRede) clearTimeout(esperaDaRede);
+  esperaDaRede = setTimeout(() => { esperaDaRede = null; void buscarSemRespostaSozinha(); }, ESPERA_DA_REDE);
+}
+
+async function buscarSemRespostaSozinha() {
+  if (!navigator.onLine || buscandoSozinha || ui.ocupado) return;
+  const alvo = e().paradas.filter(p => p.precisao === 'pendente' && !p.entregue && (p.semResposta?.tentativas ?? TENTATIVAS_SOZINHA) < TENTATIVAS_SOZINHA);
+  if (!alvo.length) return;
+  buscandoSozinha = true;
+  let achadas = 0;
+  try {
+    for (const p of alvo) {
+      // a rede caiu de novo, ou a lista começou a ser buscada pelo botão: o resto fica para a próxima volta
+      if (!navigator.onLine || ui.ocupado) break;
+      if (loja.parada(p.id) !== p || p.precisao !== 'pendente' || !p.semResposta) continue;
+      p.semResposta.tentativas++;
+      try { await buscarParada(p, 'pendente'); } catch { /* sem resposta de novo: conta a tentativa e segue */ }
+      if (p.precisao !== 'pendente') achadas++;
+    }
+  } finally {
+    buscandoSozinha = false;
+  }
+  if (achadas) {
+    desatualizarRota(true);
+    status(achadas === 1 ? 'A rede voltou, e o endereço que faltava foi achado no mapa: confira o pino.'
+      : `A rede voltou, e ${achadas} endereços que faltavam foram achados no mapa: confira os pinos.`, 6000);
+  }
+  loja.mudou();
 }
 
 export async function buscarPendentes(resumoAntes = '', origem: OrigemLista = 'de_novo') {
@@ -202,6 +247,8 @@ async function genericasNoLugar(): Promise<number> {
   return n;
 }
 const NA_RUA: ReadonlySet<Precisao> = new Set<Precisao>(['exato', 'bom', 'rua', 'censo']);
+// a posição que veio de alguém que esteve lá: o motorista (GPS, mapa, link), a entrega verificada, o Admin
+const FIRMES: ReadonlySet<Precisao> = new Set<Precisao>(['manual', 'confirmado', 'lembrado', 'estimado']);
 
 // A "Não encontrado" de uma leitura de antes da correção de nomes (11/10) ficava assim para sempre: a
 // busca só volta a ela se alguém editar o texto. Ao abrir, a que o censo sabe corrigir é buscada de
@@ -510,6 +557,8 @@ export async function editar(p: Parada) {
     if (p.precisao === 'pendente') status(`Não achei "${ed.texto}" no mapa.${pinoFicou} Em Conferir dá para buscar de novo.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
     else status('Pronto.', 6000, null, p.lat != null ? verNoMapa : null);
   } catch (err) {
+    // a porta que ele marcou, ou a verificada, não é trocada sem ele ver: essa fica para o "Buscar sem posição"
+    if (FIRMES.has(antes.precisao)) delete p.semResposta;
     status(`Falhou: ${(err as Error).message}.${pinoFicou} O endereço novo fica para buscar depois, em Conferir.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
   }
   loja.mudou();
