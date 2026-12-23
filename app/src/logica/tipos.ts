@@ -64,6 +64,10 @@ export interface Parada {
   // link ou Compartilhar: é o Desfazer do cartão, que vale o dia todo (dono, 25/11). `grupo` junta
   // as entregas que mudaram no mesmo toque, que voltam juntas, como no aviso de 10 s.
   mudanca?: PortaAntes & {grupo: string};
+  // O Juntar feito neste celular, para o Desfazer do cartão desfazer o Juntar inteiro (dono, 23/12), e não só a porta de
+  // uma delas. `grupo`: as do mesmo toque. `porta`: onde ele pôs todas. `antes`: como esta estava. `memoria`: a porta
+  // do endereço antes do Juntar. `guardou`: se o ponto foi para a nuvem como porta do endereço.
+  juntada?: {grupo: string; quando: number; porta: Ponto; antes: Parada; memoria: FotoDaMemoria | null; guardou: boolean};
   // "Só esta entrega, hoje" (09/12): o pino foi para outro lugar só nesta rota, e a porta do endereço ficou. Guarda
   // como ela estava, para o Desfazer. Com ela, a entrega não ensina a porta, e mexer de novo continua só hoje.
   soHoje?: {lat: number | null; lng: number | null; exibido: string; precisao: Precisao; fonte?: string};

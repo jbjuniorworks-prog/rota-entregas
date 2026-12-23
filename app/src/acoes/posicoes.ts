@@ -632,6 +632,8 @@ function desfazerMudanca(p: Parada): number {
 // entrega fica: o cliente que diz depois que o lugar está errado não desfaz a entrega.
 export function desfazerAPorta(ps: Parada[]) {
   const vivas = ps.filter(p => portaDesfazivel(p));
+  const juntada = ps.find(p => portaDesfazivel(p, undefined, e().paradas)?.de === 'juntar');
+  if (juntada) { desfazerOJuntarPeloCartao(juntada); return; }
   if (!vivas.length) return;
   const onde = vivas[0].texto.split(',').slice(0, 2).join(',');
   const soPino = vivas.every(p => portaDesfazivel(p)?.soNestaRota);
@@ -640,6 +642,41 @@ export function desfazerAPorta(ps: Parada[]) {
 O pino volta para onde estava antes.`)) return;
   voltarPortas(vivas);
   status('Pino de volta para onde estava antes.', 4000);
+}
+
+// Depois de Juntar (celular de teste, 22/12), o do cartão desfazia só a porta de uma: as outras ficavam no ponto juntado
+// e a porta do endereço continuava indo para os outros motoristas. O dono (23/12): desfaz o Juntar inteiro, como o
+// Desfazer do aviso, e a pergunta diz isso.
+function desfazerOJuntarPeloCartao(p: Parada) {
+  const {grupo, guardou} = p.juntada!;
+  const n = e().paradas.filter(q => q.juntada?.grupo === grupo).length;
+  const onde = p.texto.split(',').slice(0, 2).join(',');
+  if (!confirm(`Desfazer o Juntar das ${n} entregas de ${onde}?
+
+Elas voltam a ficar separadas, cada uma no pino de antes${guardou ? ', e a porta do endereço sai para os outros motoristas' : ''}.`)) return;
+  desfazerJuntar(grupo);
+}
+
+// O Desfazer do aviso do Juntar e o do cartão: cada uma volta a ser como era antes, e a porta do endereço que o Juntar
+// mandou sai da fila, ou da nuvem se já tinha subido.
+export function desfazerJuntar(grupo: string) {
+  const juntadas = e().paradas.filter(q => q.juntada?.grupo === grupo);
+  if (!juntadas.length) return;
+  if (juntadas.some(q => q.entregue)) { status('Não dá para separar de novo: uma delas já foi entregue.', 4000); return; }
+  const {porta, memoria: foto} = juntadas[0].juntada!;
+  if (foto) {
+    fila.desfazerCorrecao(foto.chave, +porta.lat.toFixed(6), +porta.lng.toFixed(6));
+    memoria.restaurar(foto);
+    enviarFila();
+  }
+  for (const q of juntadas) {
+    const a = q.juntada!.antes;
+    for (const k of Object.keys(q) as (keyof Parada)[]) delete q[k];
+    Object.assign(q, a);
+  }
+  desatualizarRota();
+  loja.mudou();
+  status('Separadas de novo, cada uma com o seu pino.', 3000);
 }
 
 // "Não foi na porta" (26/11): logo depois do Entreguei aqui, na mensagem. O toque já diz o que ele

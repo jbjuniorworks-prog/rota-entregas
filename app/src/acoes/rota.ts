@@ -15,7 +15,7 @@ import {linhaDaRota, matriz} from '../servicos/ruas';
 import {contar, desatualizarRota, e, enviarFila, fila, memoria, ui} from './base';
 import {abrir, irPara, telaBase, trocar} from './navegacao';
 import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar';
-import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
+import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerJuntar, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {aprenderEntrada} from './desvio';
 import {motivoSemGps} from '../logica/semGps';
@@ -277,15 +277,21 @@ export function juntar(p: Parada) {
   // sem o complemento, a chave da porta é a do endereço
   const foto = porta ? memoria.fotografar(porta) : null;
   const guardou = porta ? memoria.lembrar(porta) : false;
+  // Com a porta, o Juntar fica gravado em cada uma: o Desfazer do cartão vale o dia todo e desfaz o Juntar inteiro
+  // (dono, 23/12). Sem ela, nada mudou de lugar nem foi para a nuvem, e o cartão não tem porta para desfazer.
+  const grupo = novoId();
+  if (porta && porta.lat != null && porta.lng != null) {
+    const j = {grupo, quando: Date.now(), porta: {lat: porta.lat, lng: porta.lng}, memoria: foto, guardou};
+    for (const [q, a] of antes) {
+      delete a.juntada;
+      q.juntada = {...j, antes: a};
+    }
+  }
   desatualizarRota(!!porta);
   loja.mudou();
   const desfazer = () => {
+    if (porta) { desfazerJuntar(grupo); return; }
     if (juntadas.some(q => q.entregue)) { status('Não dá para separar de novo: uma delas já foi entregue.', 4000); return; }
-    if (foto && porta && porta.lat != null && porta.lng != null) {
-      fila.desfazerCorrecao(foto.chave, +porta.lat.toFixed(6), +porta.lng.toFixed(6));
-      memoria.restaurar(foto);
-      enviarFila();
-    }
     for (const [q, a] of antes) {
       for (const k of Object.keys(q) as (keyof Parada)[]) delete q[k];
       Object.assign(q, a);

@@ -66,6 +66,43 @@ test.describe('juntar as separadas do mesmo número', () => {
     for (const p of (await daRodovia(page)).filter(p => !p.texto.includes('condomínio'))) expect(p.lat).toBeCloseTo(-10.95, 3);
   });
 
+  // Celular de teste, 22/12: depois de Juntar, o "Desfazer a porta" do cartão desfazia só a porta de uma entrega. As
+  // outras ficavam no ponto juntado, e a porta do endereço continuava indo para os outros motoristas. O dono escolheu
+  // (23/12) que o botão do cartão desfaça o Juntar inteiro, como o Desfazer do aviso.
+  async function juntarEEsperar(page: Page) {
+    const perguntas: string[] = [];
+    page.on('dialog', d => perguntas.push(d.message()));
+    await separarEArrumar(page);
+    await juntar(page).click();
+    await expect(aviso(page)).toContainText('Juntadas as 4 entregas');
+    return perguntas;
+  }
+  const desfazerNoCartao = (page: Page) => page.locator('[data-folha="proxima"] [data-desfazer-porta]').getByRole('button', {name: 'Desfazer a porta'});
+
+  test('o Desfazer a porta do cartão, depois de Juntar, separa todas de novo, cada uma no seu lugar', async ({page}) => {
+    await juntarEEsperar(page);
+    await desfazerNoCartao(page).click();
+    await expect.poll(async () => (await daRodovia(page)).filter(p => p.separada).length).toBe(4);
+    const condominio = (await daRodovia(page)).find(p => p.texto.includes('condomínio'))!;
+    expect(condominio.lat).toBeCloseTo(CONDOMINIO.latitude, 5);
+    for (const p of (await daRodovia(page)).filter(p => !p.texto.includes('condomínio'))) expect(p.lat).toBeCloseTo(-10.95, 3);
+  });
+
+  test('o Desfazer a porta do cartão, depois de Juntar, tira da nuvem a porta do endereço', async ({page, nuvem}) => {
+    await juntarEEsperar(page);
+    await expect.poll(() => correcoes(nuvem).length, {timeout: 20_000}).toBe(2);
+    await desfazerNoCartao(page).click();
+    await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'correcoes' && p.metodo === 'DELETE')
+      .map(p => decodeURIComponent((p as unknown as {busca: string}).busca)), {timeout: 20_000})
+      .toEqual([expect.stringMatching(/chave_lugar=eq\.r\|.*\|67\|[^|]*\|[^|&]*(&|$)/)]);
+  });
+
+  test('a pergunta do Desfazer a porta, depois de Juntar, diz que desfaz o Juntar das 4', async ({page}) => {
+    const perguntas = await juntarEEsperar(page);
+    await desfazerNoCartao(page).click();
+    await expect.poll(() => perguntas.at(-1)).toMatch(/^Desfazer o Juntar das 4 entregas de Rodovia/);
+  });
+
   test('sem separadas, não há o que juntar', async ({page}) => {
     page.on('dialog', d => d.accept());
     await abrir(page);
