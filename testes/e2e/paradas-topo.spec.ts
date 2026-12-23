@@ -6,6 +6,9 @@ import {abrir, carregar, colar, lista, montar, paraABase, test, expect} from './
 // paradas da Shopee, que não batiam com o mapa. Planilhas inventadas: na rota-f, três entregas do
 // mesmo número no mesmo ponto (um pino) e uma em outra rua; na rota-g, a P6 e a P40 juntas numa
 // entrega (um pino) e a P7 em outra rua.
+//
+// O rótulo é "lugares" desde 23/12 (dono): cada entrega separada conta como um lugar, com o seu pino, e "paradas"
+// fazia pensar nas paradas da Shopee, que o separar não muda.
 const ROTA_F = 'testes/planilhas/rota-f.xlsx', ROTA_G = 'testes/planilhas/rota-g.xlsx';
 
 test.use({viewport: {width: 412, height: 915}});
@@ -19,14 +22,14 @@ async function montarPelaSequencia(page: Page) {
   await expect(page.locator('[data-folha="proxima"]')).toBeVisible({timeout: 20_000});
 }
 
-test('as paradas do topo são os pinos do mapa: nem as paradas da Shopee, nem as entregas', async ({page}) => {
+test('os lugares do topo são os pinos do mapa: nem as paradas da Shopee, nem as entregas', async ({page}) => {
   await abrir(page);
   await carregar(page, ROTA_F);
   await carregar(page, ROTA_G);
   await montarPelaSequencia(page);
   // 5 paradas da Shopee (P6 e P7 de uma planilha; P6, P7 e P40 da outra), 6 entregas, 4 pinos
   await expect(entregas(page)).toHaveText('0 de 6 entregas');
-  await expect(paradas(page)).toHaveText('0/4 paradas');
+  await expect(paradas(page)).toHaveText('0/4 lugares');
   await expect(page.locator('[data-topo]')).not.toContainText('verificados');
 });
 
@@ -36,18 +39,18 @@ test('o pino só conta com todas as entregas dele entregues, e o desfazer tira d
   await carregar(page, ROTA_F);
   await montarPelaSequencia(page);
   await expect(entregas(page)).toHaveText('0 de 4 entregas');
-  await expect(paradas(page)).toHaveText('0/2 paradas');
+  await expect(paradas(page)).toHaveText('0/2 lugares');
   // a primeira da sequência é o pino das três entregas do mesmo número
   await page.locator('[data-folha="proxima"] [data-acao="entregue"]').first().click();
   await expect(entregas(page)).toHaveText('3 de 4 entregas');
-  await expect(paradas(page)).toHaveText('1/2 paradas');
+  await expect(paradas(page)).toHaveText('1/2 lugares');
 
   await lista(page);
   await page.locator('details.feitas > summary').click();
   await page.locator('details.feitas [aria-label="Desfazer"]').first().click();
   // a entrega chega no topo antes de olhar o pino: senão o "1/2" seria o de antes dela
   await expect(entregas(page)).toHaveText('2 de 4 entregas');
-  await expect(paradas(page)).toHaveText('0/2 paradas');
+  await expect(paradas(page)).toHaveText('0/2 lugares');
 });
 
 // Sem planilha da Shopee, o lado da barra fica vazio, como era.

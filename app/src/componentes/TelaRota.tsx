@@ -66,10 +66,11 @@ export function TopoRota() {
         {/* Ao lado da barra, as paradas (Luan, 17/11, pelo dono: "ele quer as paradas, não os
             verificados"). No texto de cima, quebrava a linha e o mapa encolhia. Desde 18/11 elas são
             os pinos do mapa, não as paradas da Shopee, que não batiam com o que ele via (`pinosDoDia`).
-            Continua só na rota de planilha da Shopee, como era: na lista do Meli o lado fica vazio. */}
+            Continua só na rota de planilha da Shopee, como era: na lista do Meli o lado fica vazio. O rótulo é
+            "lugares" desde 23/12 (dono): cada separada conta como um lugar, e "paradas" lia como as da Shopee. */}
         <div className="linha-barra">
           <div className="barra"><i style={{width: `${todas ? Math.round(feitas * 100 / todas) : 0}%`}} /></div>
-          {shopee.total > 0 && <span className="paradas-topo" data-paradas-topo>{pinos.feitos}/{pinos.total} paradas</span>}
+          {shopee.total > 0 && <span className="paradas-topo" data-paradas-topo>{pinos.feitos}/{pinos.total} lugares</span>}
         </div>
       </> : <div className="resumo"><b>{e.paradas.length} entrega(s) carregada(s)</b></div>}
     </div>
