@@ -217,17 +217,22 @@ Fora da lista:
   3. depois de Juntar, o "Desfazer a porta" do cartão de uma entrega desfaz só a dela: as outras ficam no ponto juntado e
      a porta do endereço continua para os outros motoristas. O Desfazer do aviso do Juntar desfaz tudo. A fazer: deixar
      claro se vale para a parada ou para o endereço todo. O dono escolheu (A) em 23/12: o do cartão desfaz o Juntar
-     inteiro, como o do aviso. PR #173, aberto: o cartão diz "Entregas juntadas por você às HH:MM." e a pergunta "Desfazer
-     o Juntar das N entregas…". Conferido no celular num build isolado do branch (as 4 voltaram separadas, cada uma no
-     seu ponto); a porta do endereço saindo da nuvem só nos testes, porque o banco falso não recebeu pedido nenhum ali;
+     inteiro, como o do aviso. #173, publicado em 23/12: o cartão diz "Entregas juntadas por você às HH:MM." e a pergunta
+     "Desfazer o Juntar das N entregas…". Conferido no celular com o build isolado da main publicada: o Juntar mandou a
+     porta do endereço ao banco falso, o Desfazer do cartão mandou o DELETE dela (a do complemento ficou), e as 4
+     voltaram separadas. (A nota anterior dizia que o banco falso não tinha recebido nada: era o contador do script do
+     celular que estava errado; o registro do banco falso tinha o DELETE.);
   4. sem rede, o texto editado fica "pendente" com a posição de antes, e nada busca de novo sozinho quando a rede volta.
      Medido no celular de teste (23/12): com a rede de volta, 0 pedidos de busca em 45 s; tocando em "Buscar 2 sem
-     posição", 4 pedidos no mesmo contador. Só o botão do Conferir busca. Mudar isso fica para o dono decidir;
+     posição", 4 pedidos no mesmo contador. Só o botão do Conferir busca. O dono pediu (23/12) a busca sozinha com
+     limites: PR #176, aberto (só a pendente sem resposta, nunca a porta firme; uma vez por volta da rede, depois de 5 s;
+     3 tentativas por parada; a não achada continua pendente para o botão). Não visto no celular ainda;
   5. "Separar os N pacotes" ficava abaixo da dobra: agora é um link logo abaixo do endereço. E, separados pelo cartão do
      pino, o cartão aberto só mostrava a primeira entrega até fechar e abrir o pino: agora já mostra todas. #171, 2 testes
      em `separar.spec.ts` (432×809); planilhas reais iguais à main;
   6. o topo pula de "0/2 paradas" para "0/5 paradas" ao separar, com 2 pinos no mapa (`pinos.ts` conta cada separada
-     como um lugar): alinhar o texto à regra. O dono escolheu "lugares" em 23/12; PR #174, aberto.
+     como um lugar): alinhar o texto à regra. O dono escolheu "lugares" em 23/12; #174, publicado e conferido no
+     celular ("0/2 lugares", "0/5 lugares" depois de separar).
   - Fica para depois: `dvh` na lista do pino (a tira de mapa no celular), o Desfazer no aviso do endereço trocado e
     achado, e o rótulo "Ainda não buscado" da pendente que foi buscada e não achada.
 - **Sem teste nesta rodada:** o Pedir localização no WhatsApp (abriria o WhatsApp do celular de teste, que está no grupo; o caminho foi lido no código).
