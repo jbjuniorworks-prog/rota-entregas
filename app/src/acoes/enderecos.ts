@@ -71,6 +71,10 @@ export async function buscarParada(p: Parada) {
       if (memoria.aplicar(p, cands[0])) return;
     }
     if (cands.length) Object.assign(p, {lat: cands[0].lat, lng: cands[0].lng, exibido: cands[0].exibido, precisao: cands[0].precisao, fonte: cands[0].fonte});
+    // A que já tinha posição (o Editar trocou o texto) não perde o pino porque o texto novo não foi achado: apagava a
+    // porta que ele tinha marcado e tirava a parada da rota (celular de teste, 22/12). Fica onde estava, à espera de
+    // outra busca, e o Desfazer do Editar volta o texto.
+    else if (p.lat != null && p.lng != null) return;
     else Object.assign(p, {lat: null, lng: null, exibido: '', precisao: 'nao', fonte: 'nao achou'});
   } catch (err) {
     if (marcouNoMeio()) return;
@@ -483,12 +487,29 @@ export async function editar(p: Parada) {
     status('Não foi possível obter a posição desse link. Seu endereço não foi alterado. Para arrumar o pino, use "Marcar no mapa" ou, na porta, "Estou aqui".', 9000);
     return;
   }
+  const antes = {texto: p.texto, lat: p.lat, lng: p.lng, exibido: p.exibido, precisao: p.precisao, fonte: p.fonte, bairro: p.bairro, candidatos: p.candidatos};
+  const tinhaPino = p.lat != null && p.lng != null;
   p.texto = ed.texto;
   p.precisao = 'pendente';
   desatualizarRota(true);
   loja.mudou();
   status('Buscando…');
-  try { await buscarParada(p); status('Pronto.', 1500); } catch (err) { status('Falhou: ' + (err as Error).message, 4000); }
+  // Sem achar o texto novo, ou sem rede, o endereço de antes volta pelo Desfazer, com a posição e a precisão dele.
+  const desfazer = () => {
+    if (loja.parada(p.id) !== p) return;
+    Object.assign(p, antes);
+    loja.mudou();
+    status('O endereço de antes voltou.', 3000);
+  };
+  const pinoFicou = tinhaPino ? ' O pino ficou onde estava.' : '';
+  try {
+    await buscarParada(p);
+    // pendente depois da busca: não achou o texto novo, e a posição de antes ficou (buscarParada)
+    if (p.precisao === 'pendente') status(`Não achei "${ed.texto}" no mapa.${pinoFicou} Em Conferir dá para buscar de novo.`, 10000, desfazer);
+    else status('Pronto.', 1500);
+  } catch (err) {
+    status(`Falhou: ${(err as Error).message}.${pinoFicou} O endereço novo fica para buscar depois, em Conferir.`, 10000, desfazer);
+  }
   loja.mudou();
   focar(p.id);
 }

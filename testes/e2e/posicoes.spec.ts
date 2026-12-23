@@ -781,6 +781,52 @@ test('link do Maps sem posição no Editar não mexe no endereço, no pino nem n
   expect({parada: await paradaQueComeca(page, RUA_D), memoria: await page.evaluate(() => localStorage.getItem('rota-entregas-posicoes'))}).toEqual(antes);
 });
 
+// Celular de teste, 22/12: no Editar, um endereço novo que a busca não acha apagava a posição que a parada já tinha (a
+// porta que ele marcou), e ela saía da rota como "Não encontrado". Agora o pino fica onde estava, a parada fica à
+// espera de outra busca, e o Desfazer do aviso volta o endereço de antes.
+const NAO_EXISTE = 'Rua Inventada Que Não Existe, 5';
+const FIM_DA_BUSCA = /Pronto\.|Não achei|Falhou/;
+
+async function editarParaNaoAchar(page, rede: 'responde vazio' | 'fora') {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await corrigirRuaD(page);
+  await expect(aviso(page)).toContainText('guardado para as próximas rotas');
+  const antes = await paradaQueComeca(page, RUA_D);
+  expect(antes.precisao).toBe('manual');
+  await page.route('**://nominatim.openstreetmap.org/**', r => rede === 'fora' ? r.abort()
+    : r.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: '[]'}));
+  page.on('dialog', d => d.type() === 'prompt' ? d.accept(NAO_EXISTE) : d.dismiss());
+  await linhaDe(page, RUA_D, 'Editar').getByRole('button', {name: 'Editar'}).click();
+  await expect(aviso(page)).toContainText(FIM_DA_BUSCA);
+  return antes;
+}
+
+test('no Editar, o endereço novo que a busca não acha deixa o pino onde estava, à espera de outra busca', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  expect(await paradaQueComeca(page, NAO_EXISTE)).toMatchObject({lat: antes.lat, lng: antes.lng, precisao: 'pendente'});
+});
+
+test('no Editar, o endereço novo que a busca não achou volta pelo Desfazer do aviso', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+  await expect.poll(() => paradaQueComeca(page, RUA_D)).toEqual(antes);
+});
+
+test('a parada que o Editar deixou à espera, buscada de novo sem achar, continua com o pino', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  await aba(page, '2. Conferir');
+  await page.getByRole('button', {name: 'Buscar 1 sem posição'}).click();
+  await expect(aviso(page)).toContainText('Pronto!');
+  expect(await paradaQueComeca(page, NAO_EXISTE)).toMatchObject({lat: antes.lat, lng: antes.lng});
+});
+
+test('sem rede, o Editar deixa o pino onde estava, e o Desfazer do aviso volta o endereço de antes', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'fora');
+  await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+  await expect.poll(() => paradaQueComeca(page, RUA_D)).toEqual(antes);
+});
+
 // E o OK sem mudar nada buscava de novo: a busca passava por cima da porta verificada da nuvem.
 test('confirmar o Editar sem mudar nada não busca de novo, e editar de verdade continua valendo', async ({page, nuvem}) => {
   const PORTA = {lat: -10.963101, lng: -37.047101};
