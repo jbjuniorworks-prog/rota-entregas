@@ -91,6 +91,8 @@ export interface ClienteNuvem {
   contarUso(dia: string, linhas: LinhaDeUso[]): Promise<void>;
   lugaresConhecidos(palavras: string[], cidade: string): Promise<LugarConhecido[]>;
   posicoes(chaves: string[]): Promise<PosicaoCompartilhada[]>;
+  // as portas dos S/N com complemento destes CEPs (045), para o número com o mesmo nome (portaPeloNome.ts)
+  portasSemNumero(ceps: string[]): Promise<PosicaoCompartilhada[]>;
   inserirReclamacao(chave: string, motivo: MotivoReclamacao): Promise<void>;
   tirarReclamacao(chave: string, motivo: MotivoReclamacao): Promise<void>;
   reclamacoes(chaves: string[]): Promise<ReclamacaoDaNuvem[]>;
