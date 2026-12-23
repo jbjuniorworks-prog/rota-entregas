@@ -3,12 +3,73 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 22/12/2026.
+Atualizado em 23/12/2026.
 
-## O que vem agora
+## O que vem agora (23/12)
 
-Uma linha por frente, com o estado e a próxima ação. Esta ordem vale sobre a de 12/10, logo
-abaixo, que fica como registro. O detalhe de cada frente está na seção da data indicada.
+Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
+logo abaixo, fica como registro.
+
+**Para fazer, já aprovado:**
+1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12, parada desde então). Porta
+   verificada, entrega com legenda (complemento) e GPS a mais de 30 m do pino: "A <legenda> fica aqui?". Sim separa
+   aquela legenda neste ponto; Não fica como hoje. Próximo: PR separado.
+2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
+   o celular no grupo, e o coletor do grupo não vê). Sem responder sem o dono.
+
+**Esperando a decisão do dono:**
+3. **A rota de ontem no painel do Admin** (20/12): a rota de 19/12 do Jefferson, entregue em 20/12, não apareceu no
+   painel, que filtra pelo dia da rota. 2 de 221 rotas. Conserto proposto, não feito.
+4. **A planilha sem paradas** (15/12): a do Luan veio com a coluna das paradas em "-"; as paradas saíram do plano da
+   gaiola, pelo código do pacote, numa planilha juntada à mão. Fazer isso no app foi proposto, não feito.
+5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
+   tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
+6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
+
+**Para depois, combinado:**
+7. `dvh` na lista do pino (a tira de mapa no celular); dois Desfazer com escopos diferentes, só com botões que se
+   distinguem à vista ("Desfazer esta entrega" / "Desfazer o Juntar"); o Desfazer no aviso do endereço trocado e
+   achado; o rótulo "Ainda não buscado" da pendente que já foi buscada; a busca sozinha também ao abrir o app.
+
+**Publicado, esperando a rua:**
+8. **A busca sozinha quando a rede volta** (#176, 23/12). Conferida no celular de teste em 23/12 (seção da revisão
+   dos caminhos). O caso em que a busca acha só no e2e: no endereço de teste a busca nunca acha.
+9. **Vistos só no teste, não num celular de motorista:** a entrada da porta (#131), os endereços divididos (#139 a
+   #141), o S/N pelo complemento (#143).
+
+**Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## Os botões de saída da porta, lidos em 23/12 (dono: "separe sempre quem tem o botão disponível de quem de fato o usou")
+
+Só leitura do banco de produção (`uso_dos_botoes`, `so_hoje`, `pacotes`, `correcoes`, desde 26/11), por motorista:
+Luan, Pedro, João, Jefferson e a conta do dono. A conta do celular de teste ficou fora.
+
+- **"Só esta entrega, hoje" (#122, desde 09/12): 0 usos, e a tabela `so_hoje` está vazia.** A pergunta só aparece
+  quando o pino de uma porta verificada é levado a 300 m ou mais dela. O app não conta quantas vezes ela apareceu;
+  pela vizinha mais perto, as correções a 300 m ou mais da anterior da mesma chave: 9 em 1.094, de 09/12 a 23/12
+  (dono 5, Luan 2, Pedro 2). Essa conta inclui Entreguei aqui, que não faz a pergunta: é um teto. O caso é raro (menos
+  de uma vez por dia na equipe toda), e duas semanas não bastam para dizer se o botão serve.
+- **"Não foi na porta" (no aviso de 10 s depois do Entreguei aqui): 0 usos em cerca de 1.350 vezes em que podia
+  aparecer** (os toques no Entreguei aqui: Pedro 499, dono 289, João 270, Luan 230, Jefferson 63; alguns terminam
+  sem porta e sem o botão, então é teto). Desfazer depois é pouco também: "Desfazer a porta" no cartão, 13 vezes, 5
+  logo depois de um Entreguei aqui.
+- **"Entregar sem marcar a porta" (no cartão da próxima): 2 usos, os dois do Pedro.**
+- **Entregas que podiam marcar a porta** (lugares por dia sem porta verificada antes da entrega, aproximado pela
+  precisão final do pacote e pelas correções do mesmo motorista no dia): cerca de 2.760. Marcadas: cerca de metade
+  (Pedro 494, João 266, dono 265, Luan 230, Jefferson 62). As outras foram entregues **sem marcar**, quase todas pelo
+  "Entreguei" do cartão do pino (3.109 toques no total, que conta também as portas já verificadas) ou pelo visto da
+  lista, que não têm contador.
+- **Leitura:** a saída que os motoristas usam já existe e está à vista, o "Entreguei" ao lado do "Entreguei aqui" no
+  cartão do pino. Os dois botões novos quase não aparecem no caminho deles: o "sem marcar" fica no cartão da próxima,
+  como link embaixo, e o "Não foi na porta" passa em 10 s depois do toque. Desfazer depois também é raro. Zero uso não
+  prova que os botões são inúteis: os dados não separam "não precisou" de "não viu". Não há o que mudar agora.
+- **Furos da medida:** o app não conta quantas vezes cada botão apareceu, só os toques; o "Entreguei" do cartão da
+  próxima e o visto da lista não têm contador; a precisão do pacote é a do fim do dia, não a do momento da entrega.
+  Os scripts e as saídas ficaram no rascunho da sessão, fora do git.
+
+## A lista de outubro (registro)
+
+Esta ordem valia sobre a de 12/10, logo abaixo.
 
 1. **Leitura da gravação do Meli e Editar** (14/10). Publicada em 15/10 (`60e555d`), aguardando a
    rua. Próximo: conferir parada por parada a próxima gravação lida no celular, de preferência
@@ -225,8 +286,13 @@ Fora da lista:
   4. sem rede, o texto editado fica "pendente" com a posição de antes, e nada busca de novo sozinho quando a rede volta.
      Medido no celular de teste (23/12): com a rede de volta, 0 pedidos de busca em 45 s; tocando em "Buscar 2 sem
      posição", 4 pedidos no mesmo contador. Só o botão do Conferir busca. O dono pediu (23/12) a busca sozinha com
-     limites: PR #176, aberto (só a pendente sem resposta, nunca a porta firme; uma vez por volta da rede, depois de 5 s;
-     3 tentativas por parada; a não achada continua pendente para o botão). Não visto no celular ainda;
+     limites: #176, publicado em 23/12 (só a pendente sem resposta, nunca a porta firme; uma vez por volta da rede,
+     depois de 5 s; 3 tentativas por parada; a não achada continua pendente para o botão). Conferido no celular de teste
+     em 23/12 (build isolado da main publicada, `rota-e.xlsx`): sem rede, dois endereços editados (um com número, um sem)
+     e um terceiro numa parada marcada à mão antes; os três ficaram com o pino de antes. Com a rede de volta, o app
+     buscou sozinho só os dois, não a marcada à mão; nenhum foi achado (o endereço de teste nunca é), e os três ficaram
+     pendentes, com a posição de antes. Na segunda volta da rede, nenhuma busca nova. O "Buscar 3 sem posição" buscou
+     os três e manteve as posições. O caso em que a busca acha ficou só no e2e;
   5. "Separar os N pacotes" ficava abaixo da dobra: agora é um link logo abaixo do endereço. E, separados pelo cartão do
      pino, o cartão aberto só mostrava a primeira entrega até fechar e abrir o pino: agora já mostra todas. #171, 2 testes
      em `separar.spec.ts` (432×809); planilhas reais iguais à main;
