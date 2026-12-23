@@ -1,7 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
 import {ehChaveAntigaSn} from '../logica/texto';
-import {agruparConferencia, marcadasDoMesmoPonto, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
+import {agruparConferencia, marcadasDoMesmoPonto, semSoEntregar, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
 import {hojeEmMaceio, resumirDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
@@ -590,7 +590,7 @@ export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {
     paginado<PontoPendente>((de, ate) => s.from('correcoes').select(campos).eq('pendente', true).order('id').range(de, ate)),
     paginado<PontoPendente>((de, ate) => s.from('observacoes').select(campos).eq('pendente', true).eq('recusada', false).order('id').range(de, ate)),
   ]);
-  return agruparConferencia(data as MarcaEmConferencia[], marcadasDoMesmoPonto([...marcas, ...passagens]));
+  return agruparConferencia(semSoEntregar(data as MarcaEmConferencia[], marcas), marcadasDoMesmoPonto([...marcas, ...passagens]));
 }
 
 export async function decidirMarcas(motorista: string, chaves: string[], aprovar: boolean): Promise<number> {

@@ -1258,7 +1258,9 @@ test.describe('administrador', () => {
         motorista_id: 'm1', nome: 'Luan', chave_lugar: chave, endereco: `Rua G, ${chave.split('|')[1]}, Centro`, criado_em: new Date().toISOString(),
         situacao: 'confirmado', pino_lat: null, pino_lng: null, no_pino: false, ...extra,
       });
-      nuvem.tabelas = {perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes: []};
+      // a marca dele, de propósito: só a disputa de quem marcou vem para a conferência (23/12)
+      const correcoes = [{motorista_id: 'm1', chave_lugar: BRIGA, ...marca, criado_em: new Date().toISOString(), pendente: true, disputa: true}];
+      nuvem.tabelas = {perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes};
       nuvem.rpc = {marcas_em_conferencia: [
         // na disputa a porta com o pendente dele é a mesma de hoje; o ponto dele vem em marca_*
         linha(BRIGA, {...porta, lat_antes: porta.lat, lng_antes: porta.lng, situacao_antes: 'confirmado', disputa: true, marca_lat: marca.lat, marca_lng: marca.lng}),
@@ -1300,6 +1302,33 @@ test.describe('administrador', () => {
       expect(decididas().slice(doDefinir)).toEqual([{motorista: 'm1', chaves: [BRIGA], aprovar: false}]);
     });
 
+    // Dono, 23/12: "se a pessoa coloca entreguei, é só pra adiantar e o pino está certo, pq tem que conferir?". O
+    // Entregar simples grava só a passagem; longe da porta verificada ela fica pendente no banco, sem contar para a
+    // porta, mas o cartão dela não vem: o "Definir" nele punha a porta no GPS do toque (Estrada Sonho Meu, 220).
+    test('a disputa de quem só apertou Entregar não vem para a conferência; a de quem marcou vem', async ({page, nuvem}) => {
+      const [MARCOU, SO_ENTREGOU] = ['49000300|5', '49000300|6'];
+      const porta = {lat: -10.95, lng: -37.05}, gps = {lat: -10.9504, lng: -37.0497};
+      const linha = (chave: string) => ({
+        motorista_id: 'm2', nome: 'Pedro', chave_lugar: chave, endereco: `Rua G, ${chave.split('|')[1]}, Centro`, criado_em: new Date().toISOString(),
+        situacao: 'confirmado', ...porta, lat_antes: porta.lat, lng_antes: porta.lng, situacao_antes: 'confirmado',
+        pino_lat: porta.lat, pino_lng: porta.lng, no_pino: false, disputa: true, marca_lat: gps.lat, marca_lng: gps.lng,
+      });
+      nuvem.tabelas = {
+        perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [],
+        // só o MARCOU tem correção: arrastou o pino ou apertou Entreguei aqui
+        correcoes: [{motorista_id: 'm2', chave_lugar: MARCOU, ...gps, criado_em: new Date().toISOString(), pendente: true, disputa: true}],
+        observacoes: [MARCOU, SO_ENTREGOU].map(chave => ({motorista_id: 'm2', chave_lugar: chave, ...gps, criado_em: new Date().toISOString(), pendente: true, recusada: false, disputa: true})),
+      };
+      nuvem.rpc = {marcas_em_conferencia: [linha(MARCOU), linha(SO_ENTREGOU)]};
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Em conferência"]');
+      // espera a lista chegar antes de olhar o que falta nela
+      await expect(secao.locator(`[data-conferir="${MARCOU}"]`).getByRole('button', {name: 'Definir esta posição como porta'})).toBeVisible();
+      await expect(secao.locator('summary').first()).toHaveText('Em conferência (1)');
+      await expect(secao.locator(`[data-conferir="${SO_ENTREGOU}"]`), 'o Entregar simples não vira cartão').toHaveCount(0);
+    });
+
     // Dono, 25/11: Pedro marcou a Rua Três, 123 em dois pontos a 249 m (24/11, 09:26 e 09:28), e as
     // duas ficaram em disputa. O Definir gravava a porta no ponto mostrado, a outra marca continuava
     // longe dela, o cartão voltava igual, e cada toque trocava a porta de lado. Esta nuvem falsa faz a
@@ -1312,7 +1341,9 @@ test.describe('administrador', () => {
       const definidas = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo as {lat: number; lng: number});
       // os pontos deste teste ou são o mesmo ou estão a mais de 200 m
       const perto = (a: {lat: number; lng: number}, b: {lat: number; lng: number}) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
-      nuvem.tabelas = {perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes: []};
+      // as duas marcas dele, de propósito: só a disputa de quem marcou vem para a conferência (23/12)
+      const correcoes = pendentes.map(m => ({motorista_id: 'm2', chave_lugar: CHAVE, ...m, pendente: true, disputa: true}));
+      nuvem.tabelas = {perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes};
       nuvem.rpc = {
         marcas_em_conferencia: () => {
           const porta = definidas().at(-1) ?? antiga;
