@@ -331,16 +331,31 @@ export default function Mapa() {
     // Sem sinal, o pedaço que falhou ficava em branco para sempre: o Leaflet não pede de novo, e nem zoom nem
     // arrasto o refaziam (celular de teste, 21/12). Faltando algum, pede de novo, cada vez mais espaçado (no 4G
     // sem dados o celular continua "online" e não avisa nada), e na hora quando ele avisa que a rede voltou.
+    // Só os pedaços que falharam, cada um no seu lugar: pedir o mapa inteiro de novo (`redraw`) apagava também o que
+    // estava desenhado, e sem sinal nada voltava. O mapa ficava todo cinza, com os pinos por cima (dono, na rua, 23/12).
     let espera = RUAS_DE_NOVO_MS;
     let marcada: number | undefined;
-    const pedirRuas = () => { marcada = undefined; if (navigator.onLine) ruas.redraw(); };
-    ruas.on('tileerror', () => {
+    const falharam = new Set<HTMLImageElement>();
+    const pedirRuas = () => {
+      marcada = undefined;
+      if (!navigator.onLine) return;
+      // o que saiu da tela o Leaflet já tirou do mapa; o que está nele carrega pelo mesmo endereço, e o Leaflet
+      // o recebe como o pedaço que esperava
+      for (const t of [...falharam]) { falharam.delete(t); if (t.isConnected) t.src = t.src; }
+    };
+    ruas.on('tileerror', ev => {
+      falharam.add(ev.tile as HTMLImageElement);
       if (marcada != null) return;
       marcada = window.setTimeout(pedirRuas, espera);
       espera = Math.min(espera * 2, RUAS_DE_NOVO_MAX_MS);
     });
-    ruas.on('tileload', () => { espera = RUAS_DE_NOVO_MS; });
     const voltouARede = () => { clearTimeout(marcada); pedirRuas(); };
+    // um pedaço que carregou diz que a rede voltou: os que falharam não esperam a tentativa marcada (até 60 s)
+    ruas.on('tileload', ev => {
+      falharam.delete(ev.tile as HTMLImageElement);
+      espera = RUAS_DE_NOVO_MS;
+      if (falharam.size) voltouARede();
+    });
     window.addEventListener('online', voltouARede);
     // o trecho que o mapa não tem vai por baixo da linha da rota, como as ruas do mapa
     m.createPane('tracos').style.zIndex = '350';
