@@ -1,5 +1,5 @@
 import type {BrowserContext, Page} from '@playwright/test';
-import {abrir, aviso, carregar, clicarMapa, garantirMapa, lista, montar, test, expect, ROTA_A} from './apoio';
+import {aba, abrir, aviso, carregar, clicarMapa, garantirMapa, lista, montar, test, expect, ROTA_A} from './apoio';
 
 // Dono, 15/11: "quando mudamos pinos, ela reage?". Com rede, a rota se refaz sozinha quando o pino
 // de uma parada por entregar anda mais de 100 m; sem rede, fica o aviso de sempre até a rede voltar.
@@ -163,5 +163,64 @@ test.describe('a rota refeita sozinha não toma o lugar do aviso de uma entrega'
   test('passado o aviso da entrega, a rota se refaz', async ({page, context}) => {
     await entregaNaEspera(page, context);
     await expect(aviso(page)).toContainText(REFEITA, {timeout: 30_000});
+  });
+});
+
+// Celular de teste, 22/12: o Editar pelo Conferir levava ao mapa, com o cartão do pino, sem dizer nada, e ele perdia o
+// lugar na lista. Agora fica no Conferir, e o aviso tem "Ver no mapa". A rota refeita sozinha (o link a mais de 100 m)
+// aparece ali mesmo, com o Desfazer dela.
+test.describe('o Editar pelo Conferir', () => {
+  test.use({viewport: {width: 412, height: 915}});
+
+  async function editarNoConferir(page: Page, context: BrowserContext, resposta: (destino: {lat: number; lng: number}) => string) {
+    await ruasDeMentira(context);
+    let texto = '';
+    page.on('dialog', d => d.type() === 'prompt' ? d.accept(texto) : d.message().includes('uma parada só') ? d.dismiss() : d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    await garantirMapa(page);
+    const antes = await estado(page);
+    const ordem = ordemDe(antes);
+    const ela = antes.paradas.find(p => p.id === ordem[0])!;
+    const ultima = antes.paradas.find(p => p.id === ordem[ordem.length - 1])!;
+    const destino = {lat: ultima.lat + 0.0004, lng: ultima.lng};
+    expect(metros(ela, destino), 'o caso pede um pino que anda mais de 100 m').toBeGreaterThan(100);
+    texto = resposta(destino);
+    await aba(page, '2. Conferir');
+    const todos = page.getByRole('button', {name: 'Ver todos'});
+    if (await todos.isVisible()) await todos.click();
+    await page.locator(`[data-item="${ela.id}"]`).getByRole('button', {name: 'Editar'}).click();
+    return {ordem, ela: ela.id, destino};
+  }
+  const comLink = (d: {lat: number; lng: number}) => `https://maps.google.com/?q=${d.lat.toFixed(6)},${d.lng.toFixed(6)}`;
+
+  test('o link colado no Editar deixa ele no Conferir', async ({page, context}) => {
+    const {ela, destino} = await editarNoConferir(page, context, comLink);
+    await expect.poll(async () => (await estado(page)).paradas.find(p => p.id === ela)!.lat).toBeCloseTo(destino.lat, 5);
+    await expect(aviso(page)).toContainText('Local colado do mapa');
+    await expect(page.locator('#app')).toHaveClass(/tela-conferir/);
+  });
+
+  test('o "Ver no mapa" do aviso do Editar abre o pino dela', async ({page, context}) => {
+    const {ela} = await editarNoConferir(page, context, comLink);
+    await aviso(page).getByRole('button', {name: 'Ver no mapa'}).click();
+    await expect(page.locator(`${PINO} [data-acao=arrumar][data-ids="${ela}"]`)).toBeVisible();
+  });
+
+  test('a rota refeita sozinha depois do Editar aparece no Conferir, e o Desfazer dela volta a ordem', async ({page, context}) => {
+    const {ordem} = await editarNoConferir(page, context, comLink);
+    await expect(aviso(page)).toContainText(REFEITA, {timeout: 30_000});
+    await expect(page.locator('#app')).toHaveClass(/tela-conferir/);
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await expect(aviso(page)).toContainText('A rota de antes voltou.');
+    expect(ordemDe(await estado(page))).toEqual(ordem);
+  });
+
+  test('o endereço novo no Editar deixa ele no Conferir', async ({page, context}) => {
+    await page.route('**://nominatim.openstreetmap.org/**', r => r.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: '[]'}));
+    await editarNoConferir(page, context, () => 'Rua Inventada Que Não Existe, 5');
+    await expect(aviso(page)).toContainText('Não achei');
+    await expect(page.locator('#app')).toHaveClass(/tela-conferir/);
   });
 });

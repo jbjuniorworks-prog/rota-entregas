@@ -206,8 +206,9 @@ Fora da lista:
      rota como "Não encontrado". Agora o pino fica onde estava, a parada fica à espera de outra busca (inclusive no
      "Buscar sem posição"), e o aviso tem Desfazer, que volta o endereço de antes. Sem rede, o mesmo Desfazer.
      Branch `editar-sem-achar`, 4 testes em `posicoes.spec.ts`;
-  2. o Editar pelo Conferir pula para o mapa sem avisar; com o link a mais de 100 m, a rota se refaz sozinha uns 10 s
-     depois (o aviso dela já tem Desfazer). A fazer: avisar ou ficar no Conferir;
+  2. o Editar pelo Conferir pulava para o mapa sem avisar. Agora fica no Conferir, e o aviso tem "Ver no mapa", que abre o
+     pino. Com o link a mais de 100 m, a rota refeita sozinha uns 10 s depois aparece ali mesmo, com o Desfazer dela.
+     Branch `editar-fica-no-conferir`, 4 testes em `refazer-sozinha.spec.ts`;
   3. depois de Juntar, o "Desfazer a porta" do cartão de uma entrega desfaz só a dela: as outras ficam no ponto juntado e
      a porta do endereço continua para os outros motoristas. O Desfazer do aviso do Juntar desfaz tudo. A fazer: deixar
      claro se vale para a parada ou para o endereço todo;
