@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
 import {ehChaveAntigaSn} from '../logica/texto';
 import {agruparConferencia, marcadasDoMesmoPonto, semSoEntregar, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
-import {hojeEmMaceio, resumirDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
+import {hojeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
@@ -202,7 +202,14 @@ async function contarBaixando(s: SupabaseClient, ids: string[]): Promise<Contage
 // mesma `posicoes` que o celular pergunta ao carregar.
 export async function resumoDeHoje(rotas: RotaBase[], motoristas: string[], agora = Date.now()): Promise<Dia> {
   const s = cliente();
-  const hoje = rotas.filter(r => r.dia === hojeEmMaceio(agora));
+  // a de dias antes com entrega hoje também é de hoje (rotasDoDia)
+  const comEntregaHoje = new Set<string>();
+  await Promise.all(pedacos(rotasDeAntes(rotas, agora).map(r => r.id), 50).map(async parte => {
+    const xs = await paginado<{rota_id: string}>((de, ate) => s.from('pacotes').select('rota_id').in('rota_id', parte)
+      .gte('entregue_em', inicioDeHojeEmMaceio(agora)).order('id').range(de, ate));
+    for (const x of xs) comEntregaHoje.add(x.rota_id);
+  }));
+  const hoje = rotasDoDia(rotas, comEntregaHoje, agora);
   const pacotes: PacoteDoDia[] = [];
   await Promise.all(pedacos(hoje.map(r => r.id), 50).map(async parte => {
     pacotes.push(...await paginado<PacoteDoDia>((de, ate) => s.from('pacotes')

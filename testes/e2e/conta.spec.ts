@@ -249,13 +249,15 @@ test.describe('administrador', () => {
       ({id, dia: d, arquivo: id + '.xlsx', criado_em: antes(600), motorista_id: 'id ' + nome, perfis: {nome, papel}});
     const pacote = (rota_id: string, chave_lugar: string | null, entregue_em: string | null) =>
       ({rota_id, chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em, spx_tn: null, sequencia: null, bairro: null, lat: -10.9, lng: -37.0});
+    // entregue ao meio-dia de Maceió do dia da rota: a de ontem entregue hoje entraria no painel do dia (rotasDoDia)
+    const noDia = (n: number) => dia(n) + 'T15:00:00Z';
     nuvem.tabelas = {
       rotas: [rota('a1', 'Teste A', dia(1)), rota('a2', 'Teste A', dia(3)), rota('b1', 'Teste B', dia(2)), rota('z1', 'Teste Admin', dia(1), 'admin')],
       pacotes: [
-        pacote('a1', '49000100|10', antes(900)), pacote('a1', '49000100|10', antes(900)), pacote('a1', '49000100|20', antes(900)),
-        pacote('a2', '49000100|30', antes(900)), pacote('a2', '49000100|40', null),
-        pacote('b1', '49000100|50', antes(900)), pacote('b1', '49000100|60', antes(900)), pacote('b1', '49000100|70', antes(900)),
-        pacote('z1', '49000100|80', antes(900)),
+        pacote('a1', '49000100|10', noDia(1)), pacote('a1', '49000100|10', noDia(1)), pacote('a1', '49000100|20', noDia(1)),
+        pacote('a2', '49000100|30', noDia(3)), pacote('a2', '49000100|40', null),
+        pacote('b1', '49000100|50', noDia(2)), pacote('b1', '49000100|60', noDia(2)), pacote('b1', '49000100|70', noDia(2)),
+        pacote('z1', '49000100|80', noDia(1)),
       ],
     };
     let perguntou: string[] = [];
@@ -312,6 +314,30 @@ test.describe('administrador', () => {
       await expect(aviso(page)).toContainText('Porta estimada gravada.');
       expect(nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo))
         .toEqual([expect.objectContaining({chave_lugar: '49000100|77', lat: -10.96, lng: -37.04})]);
+    });
+
+    // Luan, 20/12: "Porque Jeferson está entregando mas não tá aparecendo o mapa dele aqui pro admin?". A planilha
+    // aberta ontem e entregue hoje é a rota de hoje; a de ontem sem entrega hoje não.
+    test('a rota aberta ontem com entrega hoje aparece no painel de hoje', async ({page, nuvem}) => {
+      const ontem = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+      const daPlanilha = ontem.split('-').reverse().join('-');
+      nuvem.tabelas = {
+        perfis: [{id: 'm1', nome: 'Teste', papel: 'motorista', ativo: true}, {id: 'm2', nome: 'Fulano', papel: 'motorista', ativo: true}],
+        rotas: [
+          {id: 'de-ontem', dia: ontem, arquivo: daPlanilha + ' Teste Inventado.xlsx', criado_em: antes(20 * 60), motorista_id: 'm1', perfis: {nome: 'Teste', papel: 'motorista'}},
+          {id: 'ontem-parada', dia: ontem, arquivo: daPlanilha + ' Fulano Inventado.xlsx', criado_em: antes(20 * 60), motorista_id: 'm2', perfis: {nome: 'Fulano', papel: 'motorista'}},
+        ],
+        pacotes: [
+          pacote('de-ontem', '49000100|1', 'Rua Teste, 1', {entregue_em: new Date(Date.now() - 60000).toISOString()}), pacote('de-ontem', '49000100|2', 'Rua Teste, 2'),
+          pacote('ontem-parada', '49000100|3', 'Rua Teste, 3'),
+        ],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('[data-rota-hoje]')).toHaveCount(1);
+      await expect(page.locator('[data-rota-hoje]')).toContainText('Teste');
+      await expect(page.locator('[data-kpi="rotas"] .kpi-num')).toHaveText('1');
+      await expect(page.locator('[data-kpi="entregues"] .kpi-num')).toHaveText('1 de 2');
     });
 
     test('rota de outro dia ou de outro motorista fica fora dos números, e se apaga daqui', async ({page, nuvem}) => {
@@ -697,8 +723,9 @@ test.describe('administrador', () => {
   // O servidor devolve 1.000 linhas e cala: 30 dias de uso dos botões passam disso no ritmo de
   // outubro, e 14 dias de rotas com uns 70 motoristas por dia.
   test('o Admin lê tudo em partes: uso dos botões e rotas acima de 1.000', async ({page, nuvem}) => {
-    // longe de hoje em qualquer fuso, para o painel do dia não buscar os pacotes delas
-    const ontem = new Date(Date.now() - 2 * 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+    // longe de hoje em qualquer fuso, para o painel do dia não buscar os pacotes delas: nem os da rota de até dois dias
+    // antes com entrega hoje (rotasDoDia)
+    const ontem = new Date(Date.now() - 3 * 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
     nuvem.tabelas = {
       uso_dos_botoes: Array.from({length: 1200}, (_, i) => ({dia: ontem, botao: 'aqui', antes: '', vezes: 1, motorista_id: 'm' + i})),
       rotas: Array.from({length: 1001}, (_, i) => ({id: 'r' + i, dia: ontem, arquivo: null, criado_em: ontem + 'T12:00:00Z', motorista_id: 'm1', perfis: {nome: 'Teste'}})),
