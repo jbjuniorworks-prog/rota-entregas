@@ -1,0 +1,2 @@
+# o bash não roda script com CRLF, e o Windows deste repositório converte por padrão (core.autocrlf)
+*.sh text eol=lf
