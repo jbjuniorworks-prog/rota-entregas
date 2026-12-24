@@ -270,7 +270,7 @@ export async function separar(p: Parada) {
 
 // A separação sozinha do banco (046) desfeita pelo motorista: a entrega volta para a porta do número, e a nuvem tira a
 // separação desta entrada para todos. Pela fila: sem sinal, vai quando a rede voltar.
-export function juntarAPortaDoNumero(p: Parada) {
+export async function juntarAPortaDoNumero(p: Parada) {
   if (!confirm(`Juntar esta entrega à porta do número?
 
 Ela volta para a porta do número, e a separação desta entrada sai para todos os motoristas.`)) return;
@@ -281,6 +281,11 @@ Ela volta para a porta do número, e a separação desta entrada sai para todos 
   desatualizarRota(true);
   loja.mudou();
   status('Juntada à porta do número. A separação desta entrada saiu para todos.', 6000);
+  // A posição de antes da separação pode ser a da planilha, não a porta do número: ao ler a planilha, a entrada é
+  // separada antes de as portas chegarem (celular, 24/12: o pino ficou a 320 m da porta). Com a chave do número de
+  // volta, a porta dele vem da nuvem; sem rede, fica a de antes, e o cartão não diz que está na porta.
+  await consultarCompartilhadas();
+  loja.mudou();
 }
 
 // "Não tem a função de juntar" (dono, 23/11): as separadas abertas do número voltam a dividir a

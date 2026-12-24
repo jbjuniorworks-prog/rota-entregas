@@ -17,6 +17,8 @@ export interface PosicaoCompartilhada {
 export const FONTE_SEPARADA = 'separada sozinha';
 export const SEPARADA_SOZINHA = 'Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número';
 export const JUNTADA_AO_NUMERO = 'Na porta do número: você juntou esta entrega de volta';
+// a posição de antes não era a porta do número (a da planilha): ela vem da nuvem, e até lá o cartão não diz que está nela
+export const JUNTADA_SEM_A_PORTA = 'Juntada de volta ao número: o pino vai para a porta do número quando ela chegar';
 // no aviso da planilha e da barra de pinos novos
 export const SEPARADAS_SOZINHAS = (n: number) => `${n} com a porta da própria entrada, onde duas entregas caíram longe da porta do número: confira na porta.`;
 
@@ -28,7 +30,8 @@ export function voltarAPortaDoNumero(p: Parada, chaveDe: (p: Parada) => string |
   const entrada = chaveDe(p);
   const antes = p.candidatos.find(c => c.fonte === 'original');
   delete p.separada;
-  if (antes) Object.assign(p, {lat: antes.lat, lng: antes.lng, precisao: antes.precisao, exibido: JUNTADA_AO_NUMERO, fonte: 'original'});
+  if (antes) Object.assign(p, {lat: antes.lat, lng: antes.lng, precisao: antes.precisao, fonte: 'original',
+    exibido: antes.precisao === 'confirmado' || antes.precisao === 'estimado' ? JUNTADA_AO_NUMERO : JUNTADA_SEM_A_PORTA});
   return entrada;
 }
 

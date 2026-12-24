@@ -25,12 +25,12 @@ function nuvemCom(nuvem: NuvemFalsa, separada: boolean) {
   nuvem.rpc.juntar_separada = 1;
 }
 
-async function carregar(page: Page) {
+async function carregar(page: Page, onde = PORTA) {
   const XLSX = (await import('xlsx')).default;
   const cab = ['AT ID', 'Sequence', 'Stop', 'SPX TN', 'Destination Address', 'Bairro', 'City', 'Zipcode/Postal code', 'Latitude', 'Longitude'];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab,
-    ['AT-TESTE', 1, 1, '', 'Rua Inventada Teste, 50, Casa Azul do Fundo', 'Bairro Inventado', 'Aracaju', '49000-111', PORTA.lat, PORTA.lng]]), 'Planilha');
+    ['AT-TESTE', 1, 1, '', 'Rua Inventada Teste, 50, Casa Azul do Fundo', 'Bairro Inventado', 'Aracaju', '49000-111', onde.lat, onde.lng]]), 'Planilha');
   await abrir(page);
   await page.locator('#arquivo').setInputFiles({name: 'separar.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(wb, {type: 'buffer', bookType: 'xlsx'})});
@@ -84,6 +84,19 @@ test('o cartão diz que duas entregas caíram ali, não que quem administra esti
   await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
   await montar(page);
   await expect(page.locator('.proxima [data-quase]')).toHaveText('Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número. Confira na porta.');
+});
+
+// Celular, 24/12: na leitura da planilha a entrada é separada antes de as portas chegarem, e a posição de antes era a
+// da planilha. Com ela a ~320 m da porta, o Juntar deixava o pino lá, dizendo "Na porta do número".
+test('juntada com a planilha longe da porta, o pino vai para a porta do número', async ({page, nuvem}) => {
+  page.on('dialog', d => d.accept());
+  nuvemCom(nuvem, true);
+  await carregar(page, {lat: -10.95213, lng: -37.05187});
+  await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
+  await montar(page);
+  await page.locator('.proxima [data-juntar-numero]').getByRole('button', {name: 'Juntar à porta do número'}).click();
+  await expect.poll(async () => { const p = await parada(page); return [p.separada, p.lat, p.lng, p.precisao]; }, {timeout: 15_000})
+    .toEqual([undefined, PORTA.lat, PORTA.lng, 'confirmado']);
 });
 
 // Dono, 23/12: o Juntar não pode ser desfeito na hora pela mesma dupla de entregas que separou. No banco, a entrada

@@ -1,4 +1,4 @@
-import {aplicarCompartilhadas, FONTE_SEPARADA, JUNTADA_AO_NUMERO, SEPARADA_SOZINHA, separarAsQueMovem, voltarAPortaDoNumero, type PosicaoCompartilhada} from './compartilhadas';
+import {aplicarCompartilhadas, FONTE_SEPARADA, JUNTADA_AO_NUMERO, JUNTADA_SEM_A_PORTA, SEPARADA_SOZINHA, separarAsQueMovem, voltarAPortaDoNumero, type PosicaoCompartilhada} from './compartilhadas';
 import {resumoPlanilha, type ResumoPlanilha} from './importar';
 import type {Parada} from './tipos';
 
@@ -246,6 +246,14 @@ describe('a entrada separada sozinha', () => {
     expect(voltarAPortaDoNumero(p, q => (q as any).chave)).toBe('a|1|casa azul');
     expect(p.separada).toBeUndefined();
     expect(p).toMatchObject({lat: -10.90, lng: -37.05, precisao: 'confirmado', exibido: JUNTADA_AO_NUMERO});
+  });
+
+  // Celular, 24/12: a de antes era o ponto da planilha, a 320 m da porta, e o cartão dizia "Na porta do número"
+  it('juntada com a posição de antes vinda da planilha, não diz que está na porta do número', () => {
+    const p = parada('a|1|casa azul', {separada: true, lat: -10.90, lng: -37.05, precisao: 'planilha'});
+    aplicar([p], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]);
+    voltarAPortaDoNumero(p, q => (q as any).chave);
+    expect(p).toMatchObject({lat: -10.90, lng: -37.05, precisao: 'planilha', exibido: JUNTADA_SEM_A_PORTA});
   });
 
   it('não junta a separada pelo motorista ou pelo Admin, nem a entregue', () => {
