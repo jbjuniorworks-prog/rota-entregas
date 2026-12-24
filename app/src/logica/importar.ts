@@ -44,6 +44,8 @@ export interface ResumoPlanilha {
   genericasNoLugar?: number;
   // planilhas na rota depois desta leitura, quando ela trouxe mais uma: cada uma com a sua cor
   planilhas?: number;
+  // a planilha veio sem número de parada nenhum, e os números vieram do plano da gaiola
+  doPlano?: {numeradas: number; ambiguas: number; deFora: boolean};
 }
 
 export function adicionarDaPlanilha(
@@ -226,6 +228,8 @@ export function resumoPlanilha(r: ResumoPlanilha): string {
     + (r.foraDoCep ? ` ${r.foraDoCep} estava(m) longe das portas do próprio CEP: levada(s) para a porta do censo do IBGE, confira.` : '')
     + (r.genericas ? ` ${r.genericas} com um ponto que a planilha repete para bairros diferentes: ${(r.genericasNoLugar || 0) === r.genericas ? 'levada(s) para a porta do censo ou para o bairro, confira no local.' : `${r.genericasNoLugar || 0} levada(s) para a porta do censo ou para o bairro, confira o pino das outras.`}` : '')
     + (r.planilhas ? ` ${r.planilhas} planilhas na rota, cada uma com a sua cor.` : '')
+    + (r.doPlano?.deFora ? ' O plano da gaiola ficou de fora: a planilha já tem os números de parada.' : '')
+    + (r.doPlano && !r.doPlano.deFora ? ` ${r.doPlano.numeradas} com o número de parada do plano da gaiola.${r.doPlano.ambiguas ? ` ${r.doPlano.ambiguas} com dois números diferentes no plano: ficaram sem número.` : ''}` : '')
     + (r.semPosicao ? ` ${r.semPosicao} sem posição, buscando no mapa…` : '');
 }
 

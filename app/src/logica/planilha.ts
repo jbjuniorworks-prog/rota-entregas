@@ -62,8 +62,11 @@ export function textoDaLinha(endereco: string, bairro: string, cep: string): str
   return texto;
 }
 
+// A linha dos nomes das colunas: a primeira, entre as dez de cima, que tem a do endereço.
+export const linhaDoCabecalho = (linhas: unknown[][]): number => linhas.slice(0, 10).findIndex(l => l.some(c => COLUNAS.endereco.test(String(c))));
+
 export function itensDaPlanilha(linhas: unknown[][], arquivo: string): ItemPlanilha[] {
-  const iCab = linhas.slice(0, 10).findIndex(l => l.some(c => COLUNAS.endereco.test(String(c))));
+  const iCab = linhaDoCabecalho(linhas);
   if (iCab < 0) throw new Error('não achei a coluna de endereço');
   const cab = linhas[iCab].map(c => String(c).trim());
   const col = Object.fromEntries(Object.entries(COLUNAS).map(([k, re]) => [k, cab.findIndex(c => re.test(c))])) as Record<Coluna, number>;
