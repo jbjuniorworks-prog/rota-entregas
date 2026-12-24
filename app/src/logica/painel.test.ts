@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {hojeEmMaceio, PARADA_MIN, resumirDia, situacaoDaRota, suspeitaDaRota} from './painel';
+import {hojeEmMaceio, inicioDeHojeEmMaceio, PARADA_MIN, resumirDia, rotasDeAntes, rotasDoDia, situacaoDaRota, suspeitaDaRota} from './painel';
 
 const AGORA = Date.parse('2026-10-19T19:00:00Z'); // 16:00 em Maceió
 const antes = (min: number) => new Date(AGORA - min * 60000).toISOString();
@@ -275,5 +275,35 @@ describe('parada sem local', () => {
     const p = (chave_lugar: string) => ({rota_id: 'a', chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em: null, lat: null, lng: null});
     const d = resumirDia(rotas, [p('49000100|1'), p('49000100|2')], new Set(), {agora: AGORA, comPosicao: new Set(['49000100|1'])});
     expect(d.semLocal.map(s => s.chave)).toEqual(['49000100|2']);
+  });
+});
+
+// Luan, 20/12: a rota do Jefferson aberta em 19/12 e entregue em 20/12 não aparecia no painel de 20/12.
+describe('a rota aberta antes e entregue hoje', () => {
+  // 20/12 às 10:46 em Maceió
+  const AGORA = Date.parse('2026-12-20T13:46:00Z');
+  const r = (id: string, dia: string) => ({id, dia});
+  const rotas = [r('hoje', '2026-12-20'), r('ontem', '2026-12-19'), r('ontem-parada', '2026-12-19'), r('velha', '2026-12-10')];
+
+  it('a de ontem com entrega hoje entra no dia de hoje', () => {
+    expect(rotasDoDia(rotas, new Set(['ontem']), AGORA).map(x => x.id)).toEqual(['hoje', 'ontem']);
+  });
+
+  it('a de ontem sem entrega hoje fica fora', () => {
+    expect(rotasDoDia(rotas, new Set(), AGORA).map(x => x.id)).toEqual(['hoje']);
+  });
+
+  it('a de mais de dois dias atrás fica fora, mesmo com entrega hoje', () => {
+    expect(rotasDoDia(rotas, new Set(['velha']), AGORA).map(x => x.id)).toEqual(['hoje']);
+  });
+
+  it('só as de antes de hoje e de até dois dias são procuradas', () => {
+    expect(rotasDeAntes([...rotas, r('anteontem', '2026-12-18'), r('tres', '2026-12-17')], AGORA).map(x => x.id)).toEqual(['ontem', 'ontem-parada', 'anteontem']);
+  });
+
+  it('o dia de hoje começa à meia-noite de Maceió', () => {
+    expect(inicioDeHojeEmMaceio(AGORA)).toBe('2026-12-20T03:00:00.000Z');
+    // 00:30 de 21/12 em Maceió ainda é 20/12 em UTC até as 03:00
+    expect(inicioDeHojeEmMaceio(Date.parse('2026-12-21T03:30:00Z'))).toBe('2026-12-21T03:00:00.000Z');
   });
 });

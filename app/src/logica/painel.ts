@@ -102,6 +102,22 @@ export interface Dia {
 }
 
 export const hojeEmMaceio = (agora = Date.now()) => new Date(agora).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+// Maceió não tem horário de verão: o dia começa às 03:00 UTC
+export const inicioDeHojeEmMaceio = (agora = Date.now()) => new Date(hojeEmMaceio(agora) + 'T00:00:00-03:00').toISOString();
+
+// Luan, 20/12: "Porque Jeferson está entregando mas não tá aparecendo o mapa dele aqui pro admin?". Ele abriu a planilha
+// em 19/12 às 13:24 e entregou os 107 pacotes em 20/12; a rota tem o dia em que abriu, e o painel só pegava a de hoje.
+// Medido em 21/12: 2 de 221 rotas com entrega, desde 01/10, tiveram a maior parte delas em outro dia. Entra no dia de
+// hoje a rota de até ROTA_DE_ANTES_DIAS dias atrás que tem entrega hoje: alguém está fazendo, hoje.
+export const ROTA_DE_ANTES_DIAS = 2;
+export function rotasDeAntes<R extends {id: string; dia: string}>(rotas: R[], agora = Date.now()): R[] {
+  const hoje = hojeEmMaceio(agora), desde = hojeEmMaceio(agora - ROTA_DE_ANTES_DIAS * 864e5);
+  return rotas.filter(r => r.dia < hoje && r.dia >= desde);
+}
+export function rotasDoDia<R extends {id: string; dia: string}>(rotas: R[], comEntregaHoje: ReadonlySet<string>, agora = Date.now()): R[] {
+  const hoje = hojeEmMaceio(agora), deAntes = new Set(rotasDeAntes(rotas, agora).map(r => r.id));
+  return rotas.filter(r => r.dia === hoje || (deAntes.has(r.id) && comEntregaHoje.has(r.id)));
+}
 
 export function situacaoDaRota(pacotes: number, entregues: number, ultima: string | null, agora: number): {situacao: Situacao; parada: number} {
   if (pacotes > 0 && entregues >= pacotes) return {situacao: 'terminou', parada: 0};
