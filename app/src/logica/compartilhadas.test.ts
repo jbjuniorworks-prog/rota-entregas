@@ -1,4 +1,5 @@
 import {aplicarCompartilhadas, FONTE_SEPARADA, JUNTADA_AO_NUMERO, SEPARADA_SOZINHA, separarAsQueMovem, voltarAPortaDoNumero, type PosicaoCompartilhada} from './compartilhadas';
+import {resumoPlanilha, type ResumoPlanilha} from './importar';
 import type {Parada} from './tipos';
 
 let n = 0;
@@ -13,7 +14,7 @@ const aplicar = (ps: (Parada & {chave: string})[], rs: PosicaoCompartilhada[]) =
 describe('posições de outros motoristas', () => {
   it('confirmada por 2 motoristas: aplica sozinha e guarda a de antes como opção', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'confirmado')])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
+    expect(aplicar([p], [pos('a|1', 'confirmado')])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'confirmado', exibido: 'Endereço verificado por 2 motoristas'});
     expect(p.candidatos[0]).toMatchObject({lat: -10.90, precisao: 'planilha', fonte: 'original'});
   });
@@ -54,7 +55,7 @@ describe('posições de outros motoristas', () => {
   });
   it('de 1 motorista só: não move, vira sugestão com a distância', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'sugestao')])).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
+    expect(aplicar([p], [pos('a|1', 'sugestao')])).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
     expect(p.lat).toBe(-10.90);
     expect(p.sugestao).toMatchObject({lat: -11.04, lng: -37.10});
     expect(p.sugestao!.distancia).toBeGreaterThan(15000);
@@ -72,7 +73,7 @@ describe('posições de outros motoristas', () => {
   });
   it('não mexe em entrega já feita nem em parada sem chave', () => {
     const b = parada('b|1', {entregue: true}), c = parada('');
-    expect(aplicar([b, c], [pos('b|1', 'confirmado')])).toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
+    expect(aplicar([b, c], [pos('b|1', 'confirmado')])).toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
     expect(b.lat).toBe(-10.90);
   });
   it('confirmada tira a sugestão antiga e corrige a posição que a planilha jogou longe', () => {
@@ -89,7 +90,7 @@ describe('a posição que o próprio motorista arrumou', () => {
   it('volta para ele em outro aparelho, mesmo sem ninguém mais ter confirmado, como corrigida por ele', () => {
     const p = parada('a|1');
     const r = aplicar([p], [pos('a|1', 'sugestao', {minha: true})]);
-    expect(r).toEqual({confirmadas: 0, sugestoes: 0, minhas: 1, lembradasVerificadas: 0, estimadas: 0});
+    expect(r).toEqual({confirmadas: 0, sugestoes: 0, minhas: 1, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'lembrado', exibido: 'Posição que você mesmo arrumou aqui'});
     expect(p.sugestao).toBeUndefined();
   });
@@ -104,13 +105,13 @@ describe('a posição que o próprio motorista arrumou', () => {
   // Pedro, 10/10: 13 endereços verificados pelas entregas dele e nenhum "verificado" no aviso
   it('verificada pelas entregas dele conta como verificada, não como "a que você arrumou"', () => {
     const p = parada('a|1');
-    expect(aplicar([p], [pos('a|1', 'confirmado', {minha: true})])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
+    expect(aplicar([p], [pos('a|1', 'confirmado', {minha: true})])).toEqual({confirmadas: 1, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
   });
 
   it('a de outro motorista continua sendo só sugestão enquanto não confirma', () => {
     const p = parada('a|1');
     const r = aplicar([p], [pos('a|1', 'sugestao', {minha: false})]);
-    expect(r).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0});
+    expect(r).toEqual({confirmadas: 0, sugestoes: 1, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0});
     expect(p.precisao).toBe('planilha');
     expect(p.sugestao).toBeTruthy();
   });
@@ -135,7 +136,7 @@ describe('memória deste navegador contra o que os motoristas arrumaram', () => 
   it('a lembrada que a nuvem verifica é contada para sair do "já tinha corrigido"', () => {
     const a = parada('a|1', {precisao: 'lembrado'}), b = parada('b|1', {precisao: 'lembrado'});
     const r = aplicar([a, b], [pos('a|1', 'confirmado', {minha: true}), pos('b|1', 'sugestao', {minha: true})]);
-    expect(r).toEqual({confirmadas: 1, sugestoes: 0, minhas: 1, lembradasVerificadas: 1, estimadas: 0});
+    expect(r).toEqual({confirmadas: 1, sugestoes: 0, minhas: 1, lembradasVerificadas: 1, estimadas: 0, separadasSozinhas: 0});
   });
 
   it('o pino arrastado agora neste aparelho continua ganhando de tudo', () => {
@@ -158,7 +159,7 @@ describe('a porta estimada por quem administra', () => {
   it('leva o pino para ela, como estimada e não verificada, e guarda a de antes em Conferir', () => {
     const p = parada('a|1');
     expect(aplicar([p], [pos('a|1', 'estimado', {fonte: 'estimada', motoristas: 1})]))
-      .toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 1});
+      .toEqual({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 1, separadasSozinhas: 0});
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa'});
     expect(p.candidatos[0]).toMatchObject({lat: -10.90, precisao: 'planilha', fonte: 'original'});
   });
@@ -216,9 +217,21 @@ describe('a entrada separada sozinha', () => {
 
   it('o pino vai para a porta separada, estimado, dizendo de onde veio, e a porta do número fica em Conferir', () => {
     const p = separada();
-    expect(aplicar([p], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]).estimadas).toBe(1);
+    aplicar([p], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]);
     expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'estimado', exibido: SEPARADA_SOZINHA, fonte: FONTE_SEPARADA});
     expect(p.candidatos[0]).toMatchObject({lat: -10.90, lng: -37.05, precisao: 'confirmado', fonte: 'original'});
+  });
+
+  // Celular, 24/12: o aviso da planilha a contava como "a porta estimada por quem administra"
+  it('conta como separada sozinha, não como a estimada de quem administra', () => {
+    const r = aplicar([separada()], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]);
+    expect([r.separadasSozinhas, r.estimadas]).toEqual([1, 0]);
+  });
+
+  it('o aviso da planilha diz que é a porta da própria entrada, não de quem administra', () => {
+    const texto = resumoPlanilha({novas: 1, separadasSozinhas: 1} as ResumoPlanilha);
+    expect(texto).toContain(' 1 com a porta da própria entrada, onde duas entregas caíram longe da porta do número: confira na porta.');
+    expect(texto).not.toContain('quem administra');
   });
 
   it('a estimada de quem administra continua dizendo que é dele', () => {

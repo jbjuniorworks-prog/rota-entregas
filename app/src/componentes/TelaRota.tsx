@@ -12,7 +12,7 @@ import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
-import {FONTE_SEPARADA} from '../logica/compartilhadas';
+import {FONTE_SEPARADA, SEPARADA_SOZINHA} from '../logica/compartilhadas';
 import {analisarLinha, complementoDaParada, decompor, mesmoEndereco} from '../logica/texto';
 import {ENDERECOS_EM_LISTA, gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
@@ -601,6 +601,9 @@ function CartaoProxima() {
           : alvo.precisao === 'vizinha'
             ? 'Na porta da parada vizinha de mesmo número: confira na porta.'
             // a marca que quem administra fez olhando o mapa (dono, 08/12: "estamos na sorte")
+            // a entrada que o banco separou sozinho (046) também chega estimada, mas não foi quem administra que marcou
+            : alvo.precisao === 'estimado' && alvo.fonte === FONTE_SEPARADA
+              ? `${SEPARADA_SOZINHA}. Confira na porta.`
             : alvo.precisao === 'estimado'
               ? 'Pino estimado por quem administra, pelo mapa: ninguém entregou aqui ainda. Confira na porta.'
             // o número com o nome de um S/N do CEP (23/12): de onde veio o nome

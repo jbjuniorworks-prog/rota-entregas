@@ -69,6 +69,23 @@ test('a entrada separada no banco chega separada, com o pino na porta dela e o J
   await expect(page.locator('.proxima [data-juntar-numero]'), 'juntada, o botão sai').toHaveCount(0);
 });
 
+// Celular, 24/12: o aviso e o cartão chamavam a porta separada sozinha de "estimada por quem administra", e o
+// cartão dizia "ninguém entregou aqui ainda", quando foram justamente duas entregas ali.
+test('o aviso da planilha diz que é a porta da própria entrada, não a de quem administra', async ({page, nuvem}) => {
+  nuvemCom(nuvem, true);
+  await carregar(page);
+  await expect(page.locator('#status')).toContainText('1 com a porta da própria entrada, onde duas entregas caíram longe da porta do número: confira na porta.', {timeout: 15_000});
+  await expect(page.locator('#status')).not.toContainText('quem administra');
+});
+
+test('o cartão diz que duas entregas caíram ali, não que quem administra estimou', async ({page, nuvem}) => {
+  nuvemCom(nuvem, true);
+  await carregar(page);
+  await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
+  await montar(page);
+  await expect(page.locator('.proxima [data-quase]')).toHaveText('Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número. Confira na porta.');
+});
+
 // Dono, 23/12: o Juntar não pode ser desfeito na hora pela mesma dupla de entregas que separou. No banco, a entrada
 // juntada não se separa de novo (teste do banco da 046); aqui, a leitura seguinte da planilha não a separa de novo.
 test('juntada, a entrada não volta a se separar na planilha seguinte', async ({page, nuvem}) => {

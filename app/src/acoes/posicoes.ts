@@ -1,4 +1,4 @@
-﻿import {aplicarCompartilhadas, separarAsQueMovem, type PosicaoCompartilhada} from '../logica/compartilhadas';
+﻿import {aplicarCompartilhadas, SEPARADAS_SOZINHAS, separarAsQueMovem, type PosicaoCompartilhada} from '../logica/compartilhadas';
 import {aplicarReclamacoes, chaveCliente} from '../logica/reclamacoes';
 import {aplicarComentarios} from '../logica/comentarios';
 import {aplicarComerciais} from '../logica/comerciais';
@@ -32,8 +32,8 @@ import {vigiarCaminho} from './desvio';
 import {revisaoComercial} from './comerciais';
 import {motivoSemGps} from '../logica/semGps';
 
-export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; emprestadas: number; peloNome: number; xaropes: number}> {
-  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, emprestadas: 0, peloNome: 0, xaropes: 0});
+export async function consultarCompartilhadas(): Promise<{confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; separadasSozinhas: number; emprestadas: number; peloNome: number; xaropes: number}> {
+  const vazia = () => ({confirmadas: 0, sugestoes: 0, minhas: 0, lembradasVerificadas: 0, estimadas: 0, separadasSozinhas: 0, emprestadas: 0, peloNome: 0, xaropes: 0});
   const saida = vazia();
   const c = clienteNuvem();
   if (!c) return saida;
@@ -54,7 +54,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
     comPorta = new Set(r.map(x => x.chave_lugar));
     Object.assign(saida, aplicarCompartilhadas(e().paradas, r, chaveDe));
     saida.emprestadas = aplicarEmprestadas(e().paradas, r, chaveDe, e().cidade).noPino;
-    if (saida.confirmadas || saida.minhas || saida.estimadas || saida.emprestadas) desatualizarRota();
+    if (saida.confirmadas || saida.minhas || saida.estimadas || saida.separadasSozinhas || saida.emprestadas) desatualizarRota();
     // o que a barra oferecia acabou de entrar
     ui.pinosNovos = null;
   } catch {}
@@ -264,18 +264,19 @@ export function atualizarPinos() {
   const aSeparar = (novos.separar || []).map(id => loja.parada(id)).filter((p): p is Parada => !!p && !p.entregue);
   separarConhecidas(aSeparar.filter(juntada), aSeparar.filter(p => !juntada(p) && !p.separada));
   const r = aplicarCompartilhadas(e().paradas, novos.resultados, chaveDe);
-  const movidas = r.confirmadas + r.minhas + r.estimadas;
+  const movidas = r.confirmadas + r.minhas + r.estimadas + r.separadasSozinhas;
   ui.pinosNovos = null;
   if (movidas) desatualizarRota();
   loja.mudou();
   status(movidas
-    ? `${movidas === 1 ? '1 pino foi' : movidas + ' pinos foram'} para ${r.estimadas === movidas ? 'a porta estimada por quem administra' : 'o endereço verificado'}.${e().rota ? ' A ordem da rota não mudou: refaça quando quiser.' : ''}`
+    ? `${movidas === 1 ? '1 pino foi' : movidas + ' pinos foram'} para ${r.estimadas === movidas ? 'a porta estimada por quem administra' : r.separadasSozinhas === movidas ? 'a porta da própria entrada' : 'o endereço verificado'}.${e().rota ? ' A ordem da rota não mudou: refaça quando quiser.' : ''}`
     : 'Os pinos já estavam atualizados.', 6000);
 }
 
-export function avisoCompartilhadas(r: {confirmadas: number; sugestoes: number; minhas?: number; estimadas?: number; xaropes?: number}): string {
+export function avisoCompartilhadas(r: {confirmadas: number; sugestoes: number; minhas?: number; estimadas?: number; separadasSozinhas?: number; xaropes?: number}): string {
   return (r.confirmadas ? ` ${r.confirmadas} com endereço verificado.` : '')
     + (r.estimadas ? ` ${r.estimadas} com a porta estimada por quem administra: confira na porta.` : '')
+    + (r.separadasSozinhas ? ` ${SEPARADAS_SOZINHAS(r.separadasSozinhas)}` : '')
     + (r.minhas ? ` ${r.minhas} com a posição que você mesmo já arrumou.` : '')
     + (r.sugestoes ? ` ${r.sugestoes} com sugestão de outro motorista: veja em Conferir.` : '')
     + (r.xaropes ? ` ${r.xaropes} de cliente xarope: veja o pino antes de entregar.` : '');

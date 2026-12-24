@@ -325,6 +325,7 @@ async function importarPlanilhas(files: Blob[]) {
   const comp = await consultarCompartilhadas();
   resumo.confirmadas = comp.confirmadas;
   resumo.estimadas = comp.estimadas;
+  resumo.separadasSozinhas = comp.separadasSozinhas;
   resumo.emprestadas = comp.emprestadas;
   resumo.peloNome = comp.peloNome;
   // a que a memória trouxe e a nuvem verificou já sai como verificada: não repete como corrigida
