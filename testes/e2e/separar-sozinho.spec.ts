@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, expect, montar, test, type NuvemFalsa} from './apoio';
+import {abrir, expect, menu, montar, test, type NuvemFalsa} from './apoio';
 
 // Dono, 23/12: a entrada entregue duas vezes, em dias diferentes, no mesmo lugar longe da porta do número, o banco
 // separa sozinho (046); o celular só reage: manda a chave da entrada junto da passagem, põe a entrega na porta separada
@@ -67,6 +67,37 @@ test('a entrada separada no banco chega separada, com o pino na porta dela e o J
   await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'rpc/juntar_separada').map(p => (p.corpo as {entrada: string}).entrada))
     .toEqual([expect.stringMatching(/^49000111\|50\|.+/)]);
   await expect(page.locator('.proxima [data-juntar-numero]'), 'juntada, o botão sai').toHaveCount(0);
+});
+
+// Dono, 23/12: o Juntar não pode ser desfeito na hora pela mesma dupla de entregas que separou. No banco, a entrada
+// juntada não se separa de novo (teste do banco da 046); aqui, a leitura seguinte da planilha não a separa de novo.
+test('juntada, a entrada não volta a se separar na planilha seguinte', async ({page, nuvem}) => {
+  page.on('dialog', d => d.accept());
+  nuvemCom(nuvem, true);
+  // como o banco: depois do Juntar, a leitura não devolve mais a separação
+  const ler = nuvem.rpc.portas_separadas as (c: {chaves: string[]}) => unknown[];
+  let juntada = false;
+  nuvem.rpc.portas_separadas = (c: {chaves: string[]}) => juntada ? [] : ler(c);
+  nuvem.rpc.juntar_separada = () => { juntada = true; return 1; };
+  await carregar(page);
+  await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
+  await montar(page);
+  await page.locator('.proxima [data-juntar-numero]').getByRole('button', {name: 'Juntar à porta do número'}).click();
+  await expect.poll(() => juntada, {timeout: 15_000}).toBe(true);
+  await expect.poll(async () => { const p = await parada(page); return [p.separada, p.lat, p.lng]; }).toEqual([undefined, PORTA.lat, PORTA.lng]);
+  // a segunda planilha do dia, com outra entrega: a leitura das portas roda de novo para a rota inteira
+  const XLSX = (await import('xlsx')).default;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['AT ID', 'Sequence', 'Stop', 'SPX TN', 'Destination Address', 'Bairro', 'City', 'Zipcode/Postal code', 'Latitude', 'Longitude'],
+    ['AT-TESTE2', 1, 1, '', 'Rua Inventada Teste, 80', 'Bairro Inventado', 'Aracaju', '49000-111', -10.9510, -37.0510]]), 'Planilha');
+  const consultas = nuvem.pedidos.filter(p => p.caminho === 'rpc/portas_separadas').length;
+  if (!(await page.locator('#arquivo').count())) await menu(page, /Ler mais uma planilha/);
+  await page.locator('#arquivo').setInputFiles({name: 'segunda.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(wb, {type: 'buffer', bookType: 'xlsx'})});
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.length), {timeout: 15_000}).toBe(2);
+  await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'rpc/portas_separadas').length, {timeout: 15_000}).toBeGreaterThan(consultas);
+  await expect(page.locator('#status')).not.toContainText('separadas pelo complemento');
+  const juntadaDepois = await parada(page);
+  expect([juntadaDepois.separada, juntadaDepois.lat, juntadaDepois.lng]).toEqual([undefined, PORTA.lat, PORTA.lng]);
 });
 
 test('a entrega já separada manda a passagem na chave dela, sem a chave da entrada', async ({page, nuvem}) => {
