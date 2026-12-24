@@ -309,7 +309,10 @@ export function guardarNome(p: Parada, lat: number, lng: number) {
 type Seguia = {lat?: number | null; lng?: number | null; precisao?: string};
 function opDaPassagem(p: Parada, chave: string, lat: number, lng: number, precisao: number, seguia: Seguia): Operacao {
   const rua = decompor(p.texto).rua;
+  // a entrada com complemento que entregou na porta do número: o banco a separa sozinho se ela voltar ao mesmo lugar (046)
+  const entrada = !p.separada ? daSolta(p) : null;
   return {
+    ...(entrada && entrada.startsWith(chave + '|') ? {chaveEntrada: entrada} : {}),
     tipo: 'observacao', chave, lat: +lat.toFixed(6), lng: +lng.toFixed(6), precisao: Math.round(precisao),
     endereco: p.texto.slice(0, 300), rua: rua.slice(0, 200), ruaChave: chaveRua(rua).slice(0, 200),
     ...(seguia.precisao !== 'emprestada' && noPino(seguia, {lat, lng}) ? {noPino: true} : {}),

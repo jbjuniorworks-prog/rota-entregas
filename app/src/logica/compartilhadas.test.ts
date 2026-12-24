@@ -1,4 +1,4 @@
-import {aplicarCompartilhadas, separarAsQueMovem, type PosicaoCompartilhada} from './compartilhadas';
+import {aplicarCompartilhadas, FONTE_SEPARADA, JUNTADA_AO_NUMERO, SEPARADA_SOZINHA, separarAsQueMovem, voltarAPortaDoNumero, type PosicaoCompartilhada} from './compartilhadas';
 import type {Parada} from './tipos';
 
 let n = 0;
@@ -207,5 +207,36 @@ describe('o que a nuvem traz com a rota já montada', () => {
   it('entregue e arrumada à mão neste aparelho não entram na conta', () => {
     const ps = [parada('a|1', {entregue: true}), parada('b|2', {precisao: 'manual'})];
     expect(separar(ps, [pos('a|1', 'confirmado'), pos('b|2', 'confirmado')])).toEqual({movem: [], ficam: [], entregas: 0});
+  });
+});
+
+// A entrada separada sozinha no banco (046), e o "Juntar à porta do número" (dono, 23/12)
+describe('a entrada separada sozinha', () => {
+  const separada = () => parada('a|1|casa azul', {separada: true, lat: -10.90, lng: -37.05, precisao: 'confirmado', exibido: 'Endereço verificado por 2 motoristas'});
+
+  it('o pino vai para a porta separada, estimado, dizendo de onde veio, e a porta do número fica em Conferir', () => {
+    const p = separada();
+    expect(aplicar([p], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]).estimadas).toBe(1);
+    expect(p).toMatchObject({lat: -11.04, lng: -37.10, precisao: 'estimado', exibido: SEPARADA_SOZINHA, fonte: FONTE_SEPARADA});
+    expect(p.candidatos[0]).toMatchObject({lat: -10.90, lng: -37.05, precisao: 'confirmado', fonte: 'original'});
+  });
+
+  it('a estimada de quem administra continua dizendo que é dele', () => {
+    const p = parada('a|1');
+    aplicar([p], [pos('a|1', 'estimado', {fonte: 'estimada'})]);
+    expect(p).toMatchObject({exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
+  });
+
+  it('juntar volta o pino para a porta do número e deixa de ser separada', () => {
+    const p = separada();
+    aplicar([p], [pos('a|1|casa azul', 'estimado', {fonte: 'separada', motoristas: 0})]);
+    expect(voltarAPortaDoNumero(p, q => (q as any).chave)).toBe('a|1|casa azul');
+    expect(p.separada).toBeUndefined();
+    expect(p).toMatchObject({lat: -10.90, lng: -37.05, precisao: 'confirmado', exibido: JUNTADA_AO_NUMERO});
+  });
+
+  it('não junta a separada pelo motorista ou pelo Admin, nem a entregue', () => {
+    expect(voltarAPortaDoNumero(parada('a|1|x', {separada: true, fonte: 'outro motorista'}), q => (q as any).chave)).toBeNull();
+    expect(voltarAPortaDoNumero(parada('a|1|x', {separada: true, fonte: FONTE_SEPARADA, entregue: true}), q => (q as any).chave)).toBeNull();
   });
 });

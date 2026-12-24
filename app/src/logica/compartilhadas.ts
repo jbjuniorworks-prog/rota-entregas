@@ -9,8 +9,25 @@ export interface PosicaoCompartilhada {
   situacao: 'confirmado' | 'sugestao' | 'estimado';
   motoristas: number;
   entregas?: number;
-  fonte?: 'admin' | 'correcao' | 'entrega' | 'estimada';
+  // separada: a entrada que o banco separou sozinho, entregue duas vezes no mesmo lugar longe da porta do número (046)
+  fonte?: 'admin' | 'correcao' | 'entrega' | 'estimada' | 'separada';
   minha: boolean;
+}
+
+export const FONTE_SEPARADA = 'separada sozinha';
+export const SEPARADA_SOZINHA = 'Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número';
+export const JUNTADA_AO_NUMERO = 'Na porta do número: você juntou esta entrega de volta';
+
+// "Juntar à porta do número" (dono, 23/12: "dá a saída manual para o motorista desfazer uma separação automática
+// errada, sem depender do Admin"): a entrega deixa de ser separada e o pino volta para onde estava antes da porta
+// separada, que é a porta do número. Devolve a chave da entrada, para a nuvem tirar a separação; nulo se não é uma.
+export function voltarAPortaDoNumero(p: Parada, chaveDe: (p: Parada) => string | null): string | null {
+  if (p.entregue || !p.separada || p.fonte !== FONTE_SEPARADA) return null;
+  const entrada = chaveDe(p);
+  const antes = p.candidatos.find(c => c.fonte === 'original');
+  delete p.separada;
+  if (antes) Object.assign(p, {lat: antes.lat, lng: antes.lng, precisao: antes.precisao, exibido: JUNTADA_AO_NUMERO, fonte: 'original'});
+  return entrada;
 }
 
 // "Endereço verificado" é o nome que eles já conhecem do Mercado Livre (pedido de 28/09): alguém
@@ -66,7 +83,9 @@ export function aplicarCompartilhadas(
     if (r.situacao === 'estimado') {
       if (perto && p.precisao === 'estimado') continue;
       antes();
-      Object.assign(p, {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
+      Object.assign(p, r.fonte === 'separada'
+        ? {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: SEPARADA_SOZINHA, fonte: FONTE_SEPARADA}
+        : {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
       delete p.sugestao;
       estimadas++;
       continue;

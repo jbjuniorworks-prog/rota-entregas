@@ -1,0 +1,85 @@
+import type {Page} from '@playwright/test';
+import {abrir, expect, montar, test, type NuvemFalsa} from './apoio';
+
+// Dono, 23/12: a entrada entregue duas vezes, em dias diferentes, no mesmo lugar longe da porta do número, o banco
+// separa sozinho (046); o celular só reage: manda a chave da entrada junto da passagem, põe a entrega na porta separada
+// ao ler a planilha, e o "Juntar à porta do número" desfaz para todos. Nomes, CEP e pontos inventados.
+test.use({viewport: {width: 412, height: 915}, permissions: ['geolocation'], geolocation: {latitude: -10.9500, longitude: -37.0500, accuracy: 6}});
+
+const NUMERO = '49000111|50';
+const PORTA = {lat: -10.9500, lng: -37.0500};
+// ~60 m da porta do número, onde as duas entregas caíram
+const SEPARADA = {lat: -10.9505, lng: -37.0500};
+
+type Salva = {lat: number | null; lng: number | null; precisao: string; exibido: string; fonte: string; separada?: boolean};
+const parada = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas as Salva[])[0]);
+const passagens = (nuvem: NuvemFalsa) => nuvem.pedidos.filter(p => p.caminho === 'observacoes' && p.metodo === 'POST')
+  .flatMap(p => (Array.isArray(p.corpo) ? p.corpo : [p.corpo]) as {chave_lugar: string; chave_entrada?: string}[]);
+
+// a porta do número verificada; com `separada`, a entrada desta entrega separada sozinha no banco
+function nuvemCom(nuvem: NuvemFalsa, separada: boolean) {
+  nuvem.rpc.posicoes = [{chave_lugar: NUMERO, ...PORTA, situacao: 'confirmado', motoristas: 2, entregas: 3, fonte: 'entrega', minha: false}];
+  nuvem.rpc.portas_separadas = (c: {chaves: string[]}) => separada
+    ? c.chaves.filter(k => k.startsWith(NUMERO + '|')).map(k => ({chave_entrada: k, chave_lugar: NUMERO, ...SEPARADA, criado_em: new Date().toISOString()}))
+    : [];
+  nuvem.rpc.juntar_separada = 1;
+}
+
+async function carregar(page: Page) {
+  const XLSX = (await import('xlsx')).default;
+  const cab = ['AT ID', 'Sequence', 'Stop', 'SPX TN', 'Destination Address', 'Bairro', 'City', 'Zipcode/Postal code', 'Latitude', 'Longitude'];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab,
+    ['AT-TESTE', 1, 1, '', 'Rua Inventada Teste, 50, Casa Azul do Fundo', 'Bairro Inventado', 'Aracaju', '49000-111', PORTA.lat, PORTA.lng]]), 'Planilha');
+  await abrir(page);
+  await page.locator('#arquivo').setInputFiles({name: 'separar.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(wb, {type: 'buffer', bookType: 'xlsx'})});
+  await expect(page.locator('#status')).toContainText('parada(s) da planilha', {timeout: 30_000});
+}
+
+test('a entrega com complemento na porta do número manda a chave da entrada junto da passagem', async ({page, nuvem}) => {
+  nuvemCom(nuvem, false);
+  await page.clock.install();
+  await carregar(page);
+  await montar(page);
+  await page.locator('.proxima [data-acao="entregue"]').first().click();
+  // a passagem espera os 10 minutos do desfazer
+  await page.clock.fastForward('11:00');
+  await expect.poll(() => passagens(nuvem), {timeout: 15_000}).toHaveLength(1);
+  const [o] = passagens(nuvem);
+  expect(o.chave_lugar).toBe(NUMERO);
+  expect(o.chave_entrada, 'a chave da entrada, do mesmo número').toMatch(/^49000111\|50\|.+/);
+});
+
+test('a entrada separada no banco chega separada, com o pino na porta dela e o Juntar no cartão', async ({page, nuvem}) => {
+  page.on('dialog', d => d.accept());
+  nuvemCom(nuvem, true);
+  await carregar(page);
+  await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
+  await expect.poll(async () => (await parada(page)).precisao, {timeout: 15_000}).toBe('estimado');
+  expect(await parada(page)).toMatchObject({...SEPARADA, fonte: 'separada sozinha',
+    exibido: 'Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número'});
+  await montar(page);
+  const juntar = page.locator('.proxima [data-juntar-numero]');
+  await expect(juntar).toContainText('A entrega volta para a porta do número, e a separação desta entrada sai para todos.');
+  await juntar.getByRole('button', {name: 'Juntar à porta do número'}).click();
+  await expect.poll(async () => { const p = await parada(page); return [p.separada, p.lat, p.lng]; }).toEqual([undefined, PORTA.lat, PORTA.lng]);
+  await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'rpc/juntar_separada').map(p => (p.corpo as {entrada: string}).entrada))
+    .toEqual([expect.stringMatching(/^49000111\|50\|.+/)]);
+  await expect(page.locator('.proxima [data-juntar-numero]'), 'juntada, o botão sai').toHaveCount(0);
+});
+
+test('a entrega já separada manda a passagem na chave dela, sem a chave da entrada', async ({page, nuvem}) => {
+  nuvemCom(nuvem, true);
+  await page.clock.install();
+  await carregar(page);
+  await expect.poll(async () => (await parada(page)).separada, {timeout: 15_000}).toBe(true);
+  await expect.poll(async () => (await parada(page)).precisao, {timeout: 15_000}).toBe('estimado');
+  await montar(page);
+  await page.locator('.proxima [data-acao="entregue"]').first().click();
+  await page.clock.fastForward('11:00');
+  await expect.poll(() => passagens(nuvem), {timeout: 15_000}).toHaveLength(1);
+  const [o] = passagens(nuvem);
+  expect(o.chave_lugar).toMatch(/^49000111\|50\|.+/);
+  expect(o.chave_entrada).toBeUndefined();
+});
