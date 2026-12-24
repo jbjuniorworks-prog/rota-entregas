@@ -20,17 +20,23 @@ logo abaixo, fica como registro.
    quase sempre num caso de uma vez: GPS, portaria, vizinho. **Trocada pelo separar sozinho** (aprovado em 23/12, com
    limites): duas entregas da mesma entrada em dias diferentes, no mesmo ponto e longe da porta geral; vira porta
    estimada, nunca verificada; a porta geral fica; nada é sobrescrito; desfaz pelo Juntar, com evento contado; sem
-   rodar offline nem duplicar; PR sem merge, com teste dos 18 casos e um de que uma entrega só não separa. **Não
-   feito:** esperando três respostas do dono: a conta no servidor (migração, como a 045); o limite (25 m entre as duas
-   e 50 m da porta dá 6 entradas; 30 m e 30 m dá 18); e um botão novo "Juntar à porta do número".
+   rodar offline nem duplicar. **Feito no #184, aberto, sem merge** (23/12): a conta no servidor (046), 30 m entre as
+   duas e 30 m da porta, e o botão "Juntar à porta do número". O CI passou. **Não rodar a 046 nem mergear** antes de o
+   dono revisar a regra e de ver no celular isolado: a próxima importação mostra a entrada separada como estimativa,
+   a porta geral fica, e o Juntar não é desfeito pela mesma dupla de entregas. Os 18 casos de 26/11 a 23/12 são o
+   alcance estimado no histórico, não separações a aplicar: o que já está gravado não é separado. No zoom 19 das
+   planilhas reais, 4722 pinos viraram 4718, causa não identificada.
 2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
    o celular no grupo, e o coletor do grupo não vê). Sem responder sem o dono.
 
 **Esperando a decisão do dono:**
-3. **A rota de ontem no painel do Admin** (20/12): a rota de 19/12 do Jefferson, entregue em 20/12, não apareceu no
-   painel, que filtra pelo dia da rota. 2 de 221 rotas. Conserto proposto, não feito.
-4. **A planilha sem paradas** (15/12): a do Luan veio com a coluna das paradas em "-"; as paradas saíram do plano da
-   gaiola, pelo código do pacote, numa planilha juntada à mão. Fazer isso no app foi proposto, não feito.
+3. **A rota de ontem no painel do Admin** (20/12): publicada no #183 (23/12). A rota aberta até dois dias antes, com
+   entrega hoje, entra no painel de hoje. Validada só pela reprodução somente leitura com os dados de 20/12: a do
+   Jefferson entrou sem duplicar nem mudar as outras três. Não foi conferida naquele dia no painel publicado.
+4. **A planilha sem paradas** (15/12): **PR #185 aberto** (23/12). O plano da gaiola, escolhido junto, só dá os números
+   quando a planilha não tem nenhum número de parada; a parcial fica como veio. Medido em 23/12: das 123 planilhas de
+   rota da pasta (as outras 10 são romaneios), 96 parciais, 21 completas, 6 sem número nenhum. O PR também tira as
+   linhas do plano da rota: antes, o mesmo pacote virava duas paradas.
 5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
    tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
 6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
@@ -41,18 +47,22 @@ logo abaixo, fica como registro.
    achado; o rótulo "Ainda não buscado" da pendente que já foi buscada; a busca sozinha também ao abrir o app.
 
 **Publicado, esperando a rua:**
- 8. **O mapa que não apaga sem sinal** (#179, 23/12): o pedaço de mapa que falha é pedido de novo sozinho, sem apagar
+ 8. **O Entregar sem marcar não vai mais para a conferência** (#182, 23/12): a disputa nascida de um Entregar comum,
+    longe da porta, só aparece para quem administra quando o motorista marcou a porta. Duas correções do Definir
+    feitas por engano (9487, 8212) foram para a lixeira 6.
+ 9. **O mapa que não apaga sem sinal** (#179, 23/12): o pedaço de mapa que falha é pedido de novo sozinho, sem apagar
     os que já estavam desenhados. Antes, o `redraw()` apagava tudo e o mapa ficava cinza até recarregar a página.
     No diagnóstico de 60 s sem rede, o mapa nunca ficou cinza, e voltou inteiro 1 s depois da rede.
- 9. **O pino pelo nome** (#180, 23/12; a 045 rodada pelo dono no mesmo dia). Quando o número não tem porta e o ponto da
+10. **O pino pelo nome** (#180, 23/12; a 045 rodada pelo dono no mesmo dia). Quando o número não tem porta e o ponto da
     Shopee fica a mais de 150 m da única porta S/N do CEP com o mesmo nome no complemento, o pino vai para essa porta,
     laranja (emprestada), e o cartão diz de quem é a porta. A P16 de 23/12 (mercearia) teria ido para a porta
     certa, a 523 m do ponto da Shopee. Nos 6 casos medidos, o ponto da Shopee já estava a até 80 m da porta e
     fica onde está.
-10. **A busca sozinha quando a rede volta** (#176, 23/12). Conferida no celular de teste em 23/12 (seção da revisão
+11. **A busca sozinha quando a rede volta** (#176, 23/12). Conferida no celular de teste em 23/12 (seção da revisão
     dos caminhos). O caso em que a busca acha só no e2e: no endereço de teste a busca nunca acha.
-11. **Vistos só no teste, não num celular de motorista:** a entrada da porta (#131), os endereços divididos (#139 a
-    #141), o S/N pelo complemento (#143), o mapa sem sinal (#179), o pino pelo nome (#180).
+12. **Vistos só no teste, não num celular de motorista:** a entrada da porta (#131), os endereços divididos (#139 a
+    #141), o S/N pelo complemento (#143), o mapa sem sinal (#179), o pino pelo nome (#180), a conferência sem o Entregar
+    comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
 
