@@ -231,10 +231,14 @@ export interface PorEndereco {
 // 19/12: 420 divididos assim em 189 de 315 rotas, 356 com os pontos a até 50 m; acima disso há de tudo, inclusive
 // ruas diferentes num CEP de loteamento. A letra continua separando (o 85A e o 85B).
 export const MESMO_NUMERO_NO_CEP = 50;
+// A distância vem antes do texto: ler o endereço é caro, e esta conta roda para todo par de paradas a cada leitura
+// do GPS (pinos e topo da tela). Lendo antes, eram 383 ms por leitura na rota de 80 paradas com a CPU 4x mais lenta
+// (25/12, medido no PC); olhando a distância antes, 60 ms.
 export function mesmoNumeroNoCep(a: Parada, b: Parada): boolean {
   if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return false;
+  if (haversine(a as Ponto, b as Ponto) > MESMO_NUMERO_NO_CEP) return false;
   const k = cepENumero(a.texto);
-  return !!k && k === cepENumero(b.texto) && haversine(a as Ponto, b as Ponto) <= MESMO_NUMERO_NO_CEP;
+  return !!k && k === cepENumero(b.texto);
 }
 
 export function agruparPorEndereco(paradas: Parada[]): PorEndereco[] {
