@@ -10,9 +10,9 @@ Atualizado em 25/12/2026.
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
 
-**Da revisão completa de 25/12** (seção logo abaixo): dois PRs abertos para revisão, sem merge: o lag do GPS (#188)
-e o backup com as 19 tabelas (#189). O resto ficou proposto, sem código. O próximo levantamento é o aviso automático
-de erro.
+**Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) mergeado em 25/12 com o CI verde; o backup
+com as 19 tabelas (#189) com o merge liberado depois do CI. Falta a conferência do #188 no moto g54 (sensação de uso,
+não prova dos 60 ms). O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de erro.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -90,9 +90,12 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   não levou comentários, lixeira, entradas, portas separadas, comerciais, relatos, desvios, caminhos e só-hoje. O PR
   também restaura e confere as nove. Testado com backup e restauração em dois Supabase locais (Docker), sem a
   produção. O teste achou um limite que já existia: a restauração renumera os ids, e no banco restaurado o "Devolver"
-  da lixeira insere o id antigo, que já era de outra marca; nada volta e o registro da lixeira é apagado. Ficaram
-  como itens futuros: restaurar mantendo os ids (precisa de migração ou de acesso SQL), o Devolver não apagar quando
-  nada voltou, e repor `perfis.conferir` na restauração.
+  da lixeira insere o id antigo, que já era de outra marca; nada volta e o registro da lixeira é apagado.
+  **A restauração não é equivalente à produção até isso ser corrigido:** um backup restaurado recupera os dados, mas o
+  desfazer das exclusões do Admin não funciona lá. **Prioridade média** (revisão de 25/12: "se o objetivo do backup é
+  recuperar o sistema após uma perda, essa diferença importa"). O conserto é restaurar mantendo os ids, o que
+  precisa de migração (uma função só para a chave de serviço) ou de acesso SQL ao banco de destino. Junto: o Devolver
+  não apagar o registro quando nada voltou, e repor `perfis.conferir`, que a restauração também não traz.
 
 **Proposto, sem código:**
 - **O aviso automático de erro** (o próximo levantamento). Só o mapa tem proteção (`EscudoDoMapa`, main.tsx): um erro
