@@ -7,7 +7,8 @@ import {montarRota as calcularRota} from '../logica/montagem';
 import {linkWaze} from '../logica/otimizacao';
 import {hojeEmMaceio} from '../logica/painel';
 import {CORES} from '../logica/rotulos';
-import {faltaNaChave} from '../logica/texto';
+import {chaveDaParada, faltaNaChave} from '../logica/texto';
+import {voltarAPortaDoNumero} from '../logica/compartilhadas';
 import type {Parada, Ponto} from '../logica/tipos';
 import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
@@ -266,6 +267,26 @@ export async function separar(p: Parada) {
   if (foram) status(`${separada} ${foram === 1 ? '1 já foi' : foram + ' já foram'} para a porta guardada do complemento.`, 10000, juntar);
 }
 
+
+// A separação sozinha do banco (046) desfeita pelo motorista: a entrega volta para a porta do número, e a nuvem tira a
+// separação desta entrada para todos. Pela fila: sem sinal, vai quando a rede voltar.
+export async function juntarAPortaDoNumero(p: Parada) {
+  if (!confirm(`Juntar esta entrega à porta do número?
+
+Ela volta para a porta do número, e a separação desta entrada sai para todos os motoristas.`)) return;
+  const entrada = voltarAPortaDoNumero(p, q => chaveDaParada(q, e().cidade));
+  if (!entrada) return;
+  fila.enfileirar({tipo: 'juntarSeparada', entrada});
+  enviarFila();
+  desatualizarRota(true);
+  loja.mudou();
+  status('Juntada à porta do número. A separação desta entrada saiu para todos.', 6000);
+  // A posição de antes da separação pode ser a da planilha, não a porta do número: ao ler a planilha, a entrada é
+  // separada antes de as portas chegarem (celular, 24/12: o pino ficou a 320 m da porta). Com a chave do número de
+  // volta, a porta dele vem da nuvem; sem rede, fica a de antes, e o cartão não diz que está na porta.
+  await consultarCompartilhadas();
+  loja.mudou();
+}
 
 // "Não tem a função de juntar" (dono, 23/11): as separadas abertas do número voltam a dividir a
 // porta do endereço. A posição firme de uma delas (a que ele arrumou) vira a porta do endereço

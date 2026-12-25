@@ -123,11 +123,11 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.from('correcoes').delete().eq('chave_lugar', chave).eq('lat', lat).eq('lng', lng);
       if (error) throw erro(error);
     },
-    async inserirObservacao({chave, lat, lng, precisao, endereco, rua, ruaChave, noPino}) {
+    async inserirObservacao({chave, lat, lng, precisao, endereco, rua, ruaChave, noPino, chaveEntrada}) {
       // `no_pino` só vai quando é verdade: se a 017 ainda não rodou, o banco recusa o campo e a
       // fila descarta calada — assim ao menos as passagens longe do pino continuam chegando.
       const {error} = await s.from('observacoes').upsert(
-        {chave_lugar: chave, lat, lng, precisao_m: precisao, endereco, rua, rua_chave: ruaChave, ...(noPino ? {no_pino: true} : {})},
+        {chave_lugar: chave, lat, lng, precisao_m: precisao, endereco, rua, rua_chave: ruaChave, ...(noPino ? {no_pino: true} : {}), ...(chaveEntrada ? {chave_entrada: chaveEntrada} : {})},
         {onConflict: 'chave_lugar,motorista_id,dia', ignoreDuplicates: true});
       if (error) throw erro(error);
     },
@@ -162,7 +162,23 @@ export function clienteNuvem(): ClienteNuvem | null {
         if (error) throw erro(error);
         saida.push(...(data || []));
       }
+      // A entrada separada sozinha (046) chega como a porta estimada da chave dela, para quem pediu essa chave e não
+      // tem porta nela: a planilha separa a entrega, e o pino vai para lá. Sem a 046 rodada, fica como era.
+      const pedidas = new Set(chaves), comPorta = new Set(saida.map(r => r.chave_lugar));
+      for (let i = 0; i < chaves.length; i += 400) {
+        const {data, error} = await s.rpc('portas_separadas', {chaves: chaves.slice(i, i + 400)});
+        if (error) break;
+        for (const r of (data || []) as {chave_entrada: string; lat: number; lng: number}[]) {
+          if (!pedidas.has(r.chave_entrada) || comPorta.has(r.chave_entrada)) continue;
+          comPorta.add(r.chave_entrada);
+          saida.push({chave_lugar: r.chave_entrada, lat: r.lat, lng: r.lng, situacao: 'estimado', motoristas: 0, fonte: 'separada', minha: false});
+        }
+      }
       return saida;
+    },
+    async juntarSeparada(entrada) {
+      const {error} = await s.rpc('juntar_separada', {entrada});
+      if (error) throw erro(error);
     },
     async portasSemNumero(ceps) {
       const saida = [];

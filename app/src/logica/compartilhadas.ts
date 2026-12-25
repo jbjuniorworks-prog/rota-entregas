@@ -9,8 +9,30 @@ export interface PosicaoCompartilhada {
   situacao: 'confirmado' | 'sugestao' | 'estimado';
   motoristas: number;
   entregas?: number;
-  fonte?: 'admin' | 'correcao' | 'entrega' | 'estimada';
+  // separada: a entrada que o banco separou sozinho, entregue duas vezes no mesmo lugar longe da porta do número (046)
+  fonte?: 'admin' | 'correcao' | 'entrega' | 'estimada' | 'separada';
   minha: boolean;
+}
+
+export const FONTE_SEPARADA = 'separada sozinha';
+export const SEPARADA_SOZINHA = 'Porta desta entrada: duas entregas em dias diferentes caíram aqui, longe da porta do número';
+export const JUNTADA_AO_NUMERO = 'Na porta do número: você juntou esta entrega de volta';
+// a posição de antes não era a porta do número (a da planilha): ela vem da nuvem, e até lá o cartão não diz que está nela
+export const JUNTADA_SEM_A_PORTA = 'Juntada de volta ao número: o pino vai para a porta do número quando ela chegar';
+// no aviso da planilha e da barra de pinos novos
+export const SEPARADAS_SOZINHAS = (n: number) => `${n} com a porta da própria entrada, onde duas entregas caíram longe da porta do número: confira na porta.`;
+
+// "Juntar à porta do número" (dono, 23/12: "dá a saída manual para o motorista desfazer uma separação automática
+// errada, sem depender do Admin"): a entrega deixa de ser separada e o pino volta para onde estava antes da porta
+// separada, que é a porta do número. Devolve a chave da entrada, para a nuvem tirar a separação; nulo se não é uma.
+export function voltarAPortaDoNumero(p: Parada, chaveDe: (p: Parada) => string | null): string | null {
+  if (p.entregue || !p.separada || p.fonte !== FONTE_SEPARADA) return null;
+  const entrada = chaveDe(p);
+  const antes = p.candidatos.find(c => c.fonte === 'original');
+  delete p.separada;
+  if (antes) Object.assign(p, {lat: antes.lat, lng: antes.lng, precisao: antes.precisao, fonte: 'original',
+    exibido: antes.precisao === 'confirmado' || antes.precisao === 'estimado' ? JUNTADA_AO_NUMERO : JUNTADA_SEM_A_PORTA});
+  return entrada;
 }
 
 // "Endereço verificado" é o nome que eles já conhecem do Mercado Livre (pedido de 28/09): alguém
@@ -51,9 +73,10 @@ const ESCOLHA_DO_MOTORISTA = new Set(['manual']);
 
 export function aplicarCompartilhadas(
   paradas: Parada[], resultados: PosicaoCompartilhada[], chaveDe: (p: Parada) => string | null,
-): {confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number} {
+): {confirmadas: number; sugestoes: number; minhas: number; lembradasVerificadas: number; estimadas: number; separadasSozinhas: number} {
   const porChave = new Map(resultados.map(r => [r.chave_lugar, r]));
-  let confirmadas = 0, sugestoes = 0, minhas = 0, lembradasVerificadas = 0, estimadas = 0;
+  // separadasSozinhas: contadas à parte das estimadas, porque não foi quem administra que marcou (celular, 24/12)
+  let confirmadas = 0, sugestoes = 0, minhas = 0, lembradasVerificadas = 0, estimadas = 0, separadasSozinhas = 0;
   for (const p of paradas) {
     if (p.entregue || ESCOLHA_DO_MOTORISTA.has(p.precisao)) continue;
     const k = chaveDe(p), r = k ? porChave.get(k) : undefined;
@@ -66,9 +89,11 @@ export function aplicarCompartilhadas(
     if (r.situacao === 'estimado') {
       if (perto && p.precisao === 'estimado') continue;
       antes();
-      Object.assign(p, {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
+      Object.assign(p, r.fonte === 'separada'
+        ? {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: SEPARADA_SOZINHA, fonte: FONTE_SEPARADA}
+        : {lat: r.lat, lng: r.lng, precisao: 'estimado', exibido: 'Estimado por quem administra, pelo mapa', fonte: 'quem administra'});
       delete p.sugestao;
-      estimadas++;
+      if (r.fonte === 'separada') separadasSozinhas++; else estimadas++;
       continue;
     }
     // O que o próprio motorista arrumou volta para ele em qualquer aparelho, mesmo sem
@@ -94,5 +119,5 @@ export function aplicarCompartilhadas(
       sugestoes++;
     }
   }
-  return {confirmadas, sugestoes, minhas, lembradasVerificadas, estimadas};
+  return {confirmadas, sugestoes, minhas, lembradasVerificadas, estimadas, separadasSozinhas};
 }

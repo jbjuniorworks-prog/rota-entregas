@@ -12,6 +12,7 @@ import {manobraDaVez, metrosLegiveis, textoDaManobra} from '../logica/manobras';
 import {previsoes, textoDoFim} from '../logica/previsao';
 import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
+import {FONTE_SEPARADA, SEPARADA_SOZINHA} from '../logica/compartilhadas';
 import {analisarLinha, complementoDaParada, decompor, mesmoEndereco} from '../logica/texto';
 import {ENDERECOS_EM_LISTA, gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
@@ -187,6 +188,7 @@ function EntregasDoPonto({ps, listaAberta = false}: {ps: Parada[]; listaAberta?:
       {g.ps.some(p => loja.ui.xarope === p.id) && <MarcarXarope p={g.ps[0]} />}
       {varias ? <EntregasDoEndereco ps={g.ps} aberta={listaAberta} /> : <PacotesDaParada p={g.ps[0]} />}
       <JuntarSeparadas ps={g.ps} />
+      <JuntarAPortaDoNumero ps={g.ps} />
     </div>;
   })}</>;
 }
@@ -312,6 +314,16 @@ function JuntarSeparadas({ps}: {ps: Parada[]}) {
   const n = p ? separadasDoEndereco(loja.e, p).length : 0;
   if (!p || n < 2) return null;
   return <button className="btn contorno" data-acao="juntar" onClick={() => { A.contar('juntar'); A.juntar(p); }}>Juntar as {n} entregas deste endereço</button>;
+}
+
+// A entrada que o banco separou sozinho (046): o motorista desfaz ali mesmo, sem esperar o Admin (dono, 23/12).
+function JuntarAPortaDoNumero({ps}: {ps: Parada[]}) {
+  const p = ps.find(q => q.separada && !q.entregue && q.fonte === FONTE_SEPARADA);
+  if (!p) return null;
+  return <div data-juntar-numero>
+    <button className="btn contorno" data-acao="juntar-porta-do-numero" onClick={() => { A.contar('juntar-porta-do-numero'); A.juntarAPortaDoNumero(p); }}>Juntar à porta do número</button>
+    <div className="o-que-muda">A entrega volta para a porta do número, e a separação desta entrada sai para todos.</div>
+  </div>;
 }
 
 // O pino com muitas entregas (logica/listaDoPino.ts): a lista aberta, rolando, e no alto a barra com as
@@ -589,6 +601,9 @@ function CartaoProxima() {
           : alvo.precisao === 'vizinha'
             ? 'Na porta da parada vizinha de mesmo número: confira na porta.'
             // a marca que quem administra fez olhando o mapa (dono, 08/12: "estamos na sorte")
+            // a entrada que o banco separou sozinho (046) também chega estimada, mas não foi quem administra que marcou
+            : alvo.precisao === 'estimado' && alvo.fonte === FONTE_SEPARADA
+              ? `${SEPARADA_SOZINHA}. Confira na porta.`
             : alvo.precisao === 'estimado'
               ? 'Pino estimado por quem administra, pelo mapa: ninguém entregou aqui ainda. Confira na porta.'
             // o número com o nome de um S/N do CEP (23/12): de onde veio o nome
@@ -620,6 +635,7 @@ function CartaoProxima() {
       <DesfazerPorta ps={pend} />
       {pend.length > 1 ? <EntregasDoEndereco ps={pend} /> : <PacotesDaParada p={alvo} />}
       <JuntarSeparadas ps={pend} />
+      <JuntarAPortaDoNumero ps={pend} />
     </> : <>
       <div className="info">{pend.length} entregas {mesmoEndereco(pend.map(p => p.texto)) ? 'no mesmo endereço' : 'aqui perto'}:</div>
       <EntregasDoPonto ps={pend} />

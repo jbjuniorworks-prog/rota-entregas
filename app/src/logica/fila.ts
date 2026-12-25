@@ -34,7 +34,11 @@ export type Operacao =
   // `longe`: e a 150 m ou mais do pino que ele seguia. Para o banco (043), não confirma a porta sozinha.
   | {tipo: 'correcao'; chave: string; lat: number; lng: number; daEntrega?: true; longe?: true}
   | {tipo: 'desfazerCorrecao'; chave: string; lat: number; lng: number}
-  | {tipo: 'observacao'; chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}
+  // `chaveEntrada`: a chave do complemento da entrega que não está separada; o banco separa sozinho a entrada
+  // entregue duas vezes no mesmo lugar, longe da porta do número (046)
+  | {tipo: 'observacao'; chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean; chaveEntrada?: string}
+  // "Juntar à porta do número": a separação sozinha desta entrada sai para todos (046). Reenviado, o banco não conta de novo.
+  | {tipo: 'juntarSeparada'; entrada: string}
   | {tipo: 'lugar'; nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}
   | {tipo: 'registro'; rota: string; semRuas: string | null; itens: ItemRegistro[]}
   | {tipo: 'uso'; dia: string; linhas: LinhaDeUso[]}
@@ -85,7 +89,8 @@ export interface ClienteNuvem {
   marcarEntregue(rotaId: string, tns: string[], quando: string | null): Promise<void>;
   inserirCorrecao(chave: string, lat: number, lng: number, daEntrega?: boolean, longe?: boolean): Promise<void>;
   apagarCorrecao(chave: string, lat: number, lng: number): Promise<void>;
-  inserirObservacao(o: {chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}): Promise<void>;
+  inserirObservacao(o: {chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean; chaveEntrada?: string}): Promise<void>;
+  juntarSeparada(entrada: string): Promise<void>;
   inserirLugar(l: {nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}): Promise<void>;
   registrar(rotaId: string, semRuas: string | null, itens: ItemRegistro[]): Promise<void>;
   contarUso(dia: string, linhas: LinhaDeUso[]): Promise<void>;
@@ -169,6 +174,8 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         await c.inserirCorrecao(op.chave, op.lat, op.lng, !!op.daEntrega, !!op.longe);
       } else if (op.tipo === 'observacao') {
         await c.inserirObservacao(op);
+      } else if (op.tipo === 'juntarSeparada') {
+        await c.juntarSeparada(op.entrada);
       } else if (op.tipo === 'lugar') {
         await c.inserirLugar(op);
       } else if (op.tipo === 'registro') {
