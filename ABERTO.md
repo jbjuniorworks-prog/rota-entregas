@@ -10,9 +10,9 @@ Atualizado em 25/12/2026.
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
 
-**Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) mergeado em 25/12 com o CI verde; o backup
-com as 19 tabelas (#189) com o merge liberado depois do CI. Falta a conferência do #188 no moto g54 (sensação de uso,
-não prova dos 60 ms). O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de erro.
+**Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
+mergeados em 25/12 com o CI verde. O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de
+erro.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -85,7 +85,12 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   topo (`pinosDoDia`) comparam todas as paradas entre si. `mesmoNumeroNoCep` (#139, no ar desde 20/12) lia o endereço
   dos dois lados antes de olhar a distância. No experimento com a troca de ordem, cada leitura passou de 383 ms para
   60 ms (mediana), as tarefas longas em 60 leituras de 22,6 s para 0,8 s, e abrir a lista de 608 ms para 249 ms. Para
-  outro PR: guardar a leitura do endereço de cada parada, para os 60 ms que sobram.
+  outro PR: guardar a leitura do endereço de cada parada, para os 60 ms que sobram. **Conferido no moto g54 em
+  25/12** (sensação de uso, não prova dos 60 ms): build isolado com o banco falso no PC, `rota-d.xlsx` com a rota
+  montada, GPS simulado com uma leitura por segundo, o mesmo roteiro no build de antes (83f48df) e no de depois.
+  Parado 20 s: de 21 travamentos (2,4 s somados, uns 120 ms por leitura) para 1 (53 ms). Cinco arrastos do mapa: de
+  15 travamentos (1,6 s) para nenhum. Tocar um pino até a tela mudar: de 344 a 448 ms para 240 a 304 ms. O toque no
+  pino ainda leva cerca de um quarto de segundo, sem tarefa longa no meio: causa não medida.
 - **O backup diário sem 9 das 19 tabelas** (#189). A lista de `ferramentas/banco.mjs` parou em 10. O backup de 25/12
   não levou comentários, lixeira, entradas, portas separadas, comerciais, relatos, desvios, caminhos e só-hoje. O PR
   também restaura e confere as nove. Testado com backup e restauração em dois Supabase locais (Docker), sem a
