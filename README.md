@@ -127,8 +127,10 @@ Pela tela de Endereços ou compartilhando com o app no Android:
 
 ## Backup
 
-- `npm run backup` grava todas as tabelas em `OneDrive/backups/rota-entregas/<data>/`, ou na
-  pasta de `BACKUP_DIR` (arquivos `.ndjson.gz` + `resumo.json` com contagem e soma de verificação). Guarda os
+- `npm run backup` grava as contas (id, e-mail e nome) e as 19 tabelas das migrações em
+  `OneDrive/backups/rota-entregas/<data>/`, ou na pasta de `BACKUP_DIR` (arquivos `.ndjson.gz` + `resumo.json` com
+  contagem e soma de verificação). A lista fica em `ferramentas/banco.mjs`, e o teste `backup.test.ts` quebra se uma
+  migração criar tabela que não está nela nem tem a exclusão explicada. Guarda os
   últimos 14 dias e o dia 1 de cada mês. Roda sozinho às 21h pela tarefa do Windows
   "Backup rota-entregas" (`ferramentas/backup-diario.cmd`).
 - `npm run restaurar` devolve o último backup num **projeto Supabase de teste**

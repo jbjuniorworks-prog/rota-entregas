@@ -1,9 +1,14 @@
 import {readFileSync} from 'node:fs';
 
-// Todas as tabelas. Ficaram de fora de 21/09 a 21/10 as quatro do fim, criadas depois desta lista:
-// o backup dizia "todas" e não levava os lugares.
+// Todas as tabelas. Duas vezes o backup disse "todas" e não levou as criadas depois desta lista: de 21/09 a 21/10 os
+// lugares e mais três, e até 25/12 as nove da 031 à 046 (a lixeira e as portas separadas entre elas).
 export const TABELAS = ['perfis', 'rotas', 'pacotes', 'correcoes', 'observacoes', 'ruas',
-  'lugares', 'reclamacoes', 'uso_dos_botoes', 'buscas_de_lista'];
+  'lugares', 'reclamacoes', 'uso_dos_botoes', 'buscas_de_lista',
+  'comerciais', 'comentarios', 'relatos', 'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas'];
+
+// Tabela das migrações que não vai no backup, com o motivo. O teste (backup.test.ts) cobra que toda tabela das
+// migrações esteja em TABELAS ou aqui: a próxima tabela esquecida quebra o teste.
+export const FORA_DO_BACKUP = {};
 
 const json = v => JSON.stringify(v ?? null);
 

@@ -20,7 +20,7 @@ function gravar(nome, linhas) {
   const zip = gzipSync(Buffer.from(texto, 'utf8'), {level: 9});
   writeFileSync(join(pasta, nome + '.ndjson.gz'), zip);
   resumo.tabelas[nome] = {linhas: linhas.length, bytes: zip.length, sha256: createHash('sha256').update(texto).digest('hex')};
-  console.log(`  ${nome.padEnd(12)} ${String(linhas.length).padStart(7)} linhas · ${(zip.length / 1e6).toFixed(2)} MB`);
+  console.log(`  ${nome.padEnd(16)} ${String(linhas.length).padStart(7)} linhas · ${(zip.length / 1e6).toFixed(2)} MB`);
 }
 
 console.log(`Backup de ${hoje} em ${pasta}`);
