@@ -1,9 +1,50 @@
 import {readFileSync} from 'node:fs';
 
-// Todas as tabelas. Ficaram de fora de 21/09 a 21/10 as quatro do fim, criadas depois desta lista:
-// o backup dizia "todas" e não levava os lugares.
+// Todas as tabelas. Duas vezes o backup disse "todas" e não levou as criadas depois desta lista: de 21/09 a 21/10 os
+// lugares e mais três, e até 25/12 as nove da 031 à 046 (a lixeira e as portas separadas entre elas).
 export const TABELAS = ['perfis', 'rotas', 'pacotes', 'correcoes', 'observacoes', 'ruas',
-  'lugares', 'reclamacoes', 'uso_dos_botoes', 'buscas_de_lista'];
+  'lugares', 'reclamacoes', 'uso_dos_botoes', 'buscas_de_lista',
+  'comerciais', 'comentarios', 'relatos', 'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas'];
+
+// Tabela das migrações que não vai no backup, com o motivo. O teste (backup.test.ts) cobra que toda tabela das
+// migrações esteja em TABELAS ou aqui: a próxima tabela esquecida quebra o teste.
+export const FORA_DO_BACKUP = {};
+
+const json = v => JSON.stringify(v ?? null);
+
+// O que a restauração compara em cada tabela: o conteúdo, sem o que muda ao restaurar (o id que o banco gera e o id
+// da conta, que é outro no projeto de teste).
+export const ESSENCIA = {
+  rotas: l => [l.at_id, l.dia, l.arquivo].join('|'),
+  pacotes: l => [l.spx_tn, l.endereco, l.lat, l.lng, l.chave_lugar].join('|'),
+  correcoes: l => [l.chave_lugar, l.lat, l.lng].join('|'),
+  observacoes: l => [l.chave_lugar, l.lat, l.lng, l.precisao_m, l.rua_chave].join('|'),
+  ruas: l => [l.osm_id, l.nome_chave, l.nome_chave2, l.tipo, l.bairro, l.conjunto, l.cidade].join('|'),
+  perfis: l => [l.nome, l.papel, l.ativo].join('|'),
+  lugares: l => [l.nome_chave, l.nome, l.cidade, l.lat, l.lng, l.endereco, l.dia, l.pendente].join('|'),
+  reclamacoes: l => [l.chave_lugar, l.motivo, l.criado_em].join('|'),
+  uso_dos_botoes: l => [l.dia, l.botao, l.antes, l.vezes].join('|'),
+  buscas_de_lista: l => [l.id, l.origem, l.buscado_em, l.versao, l.paradas, l.pendentes, l.tempo_ms].join('|'),
+  comerciais: l => [l.chave_lugar, l.criado_em].join('|'),
+  comentarios: l => [l.chave_lugar, l.texto, l.criado_em].join('|'),
+  relatos: l => [l.id_cliente, l.texto, json(l.contexto), l.criado_em, l.resolvido].join('|'),
+  desvios: l => [l.id_cliente, l.quando, json(l.evitado), json(l.feito), l.criado_em].join('|'),
+  caminhos: l => [l.id_cliente, l.inicio, l.fim, json(l.pontos), l.criado_em].join('|'),
+  // as linhas apagadas, inteiras, menos a conta de quem as fez
+  lixeira: l => [l.tabela, l.apagado_em, json((l.linhas || []).map(({motorista_id, ...resto}) => resto))].join('|'),
+  so_hoje: l => [l.id_cliente, l.chave_lugar, l.chave_unidade, l.metros, l.criado_em].join('|'),
+  entradas: l => [l.id_cliente, l.chave_lugar, json(l.trecho), l.criado_em].join('|'),
+  // As passagens são ids de observacoes, que o banco renumera ao restaurar: compara-se a passagem a que cada id aponta
+  // (contexto.passagem), não o número.
+  portas_separadas: (l, contexto) => [l.chave_entrada, l.chave_lugar, l.lat, l.lng, l.criado_em, l.juntada_em, !!l.juntada_por,
+    (l.passagens || []).map(id => contexto ? contexto.passagem(id) : id).join(',')].join('|'),
+};
+
+// As passagens de uma lista de observacoes, por id, para a essência das portas separadas.
+export function contextoDe(observacoes) {
+  const porId = new Map(observacoes.map(o => [o.id, o]));
+  return {passagem: id => { const o = porId.get(id); return o ? [o.chave_lugar, o.dia, o.lat, o.lng].join(';') : 'sem passagem ' + id; }};
+}
 
 // A chave de cada tabela, que dá a ordem da leitura. A uso_dos_botoes não tem id (016).
 const CHAVE = {uso_dos_botoes: ['motorista_id', 'dia', 'botao', 'antes']};

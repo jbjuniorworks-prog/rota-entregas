@@ -127,8 +127,10 @@ Pela tela de Endereços ou compartilhando com o app no Android:
 
 ## Backup
 
-- `npm run backup` grava todas as tabelas em `OneDrive/backups/rota-entregas/<data>/`, ou na
-  pasta de `BACKUP_DIR` (arquivos `.ndjson.gz` + `resumo.json` com contagem e soma de verificação). Guarda os
+- `npm run backup` grava as contas (id, e-mail e nome) e as 19 tabelas das migrações em
+  `OneDrive/backups/rota-entregas/<data>/`, ou na pasta de `BACKUP_DIR` (arquivos `.ndjson.gz` + `resumo.json` com
+  contagem e soma de verificação). A lista fica em `ferramentas/banco.mjs`, e o teste `backup.test.ts` quebra se uma
+  migração criar tabela que não está nela nem tem a exclusão explicada. Guarda os
   últimos 14 dias e o dia 1 de cada mês. Roda sozinho às 21h pela tarefa do Windows
   "Backup rota-entregas" (`ferramentas/backup-diario.cmd`).
 - `npm run restaurar` devolve o último backup num **projeto Supabase de teste**
@@ -138,6 +140,11 @@ Pela tela de Endereços ou compartilhando com o app no Android:
   linha a linha (não só a contagem) e diz qual linha falta. No fim ele **apaga os dados do
   projeto de teste** e as contas que criou, para não deixar cópia de endereço de cliente
   parada lá; `--manter` guarda, e `--limpar` apaga sem restaurar.
+- **O que a restauração não traz igual:** o id que o banco gera (marcas, passagens, lixeira e as outras com `id`
+  numérico) volta renumerado. As passagens das portas separadas são traduzidas para os ids novos. A lixeira volta
+  com as linhas inteiras, mas o "Devolver" dela não é confiável no banco restaurado: a linha volta com o id antigo,
+  que pode já ser de outra marca. Aí ela não entra, e o registro da lixeira é apagado do mesmo jeito (visto em 25/12
+  em dois Supabase locais, com uma marca e uma passagem). O arquivo do backup guarda os ids originais.
 
 ## Trava contra vazar dado
 
