@@ -2,17 +2,22 @@ import {aba, abrir, carregar, lista, montar, test, expect, ROTA_A} from './apoio
 
 const PEDACO_DO_MAPA = /\/assets\/Mapa-[^/]+\.(js|css)$/;
 const PINO = '[data-folha="pino"]';
+// O arquivo do mapa que não veio é o erro que estes testes provocam. O escudo do mapa o pega, e desde o registro de
+// erros (25/12) ele segue para o console e o teste de tela como qualquer outro: aqui ele é esperado.
+const SEM_O_PEDACO = /Mapa-[^/]+\.(js|css)/;
 
 // O mapa é a tela da Rota: sem ele, a próxima entrega e a lista têm de continuar ali.
-test('sem o pedaço do mapa, o app continua de pé', async ({page, context}) => {
+test('sem o pedaço do mapa, o app continua de pé', async ({page, context, erros}) => {
   await context.route(PEDACO_DO_MAPA, r => r.abort());
   await abrir(page);
   await carregar(page, ROTA_A);
   await expect(page.getByText('Não consegui carregar o mapa')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Melhor caminho'})).toBeVisible();
+  expect(erros.length > 0 && erros.every(e => SEM_O_PEDACO.test(e)), erros.join('\n')).toBe(true);
+  erros.length = 0;
 });
 
-test('quando a rede volta, o botão traz o mapa', async ({page, context}) => {
+test('quando a rede volta, o botão traz o mapa', async ({page, context, erros}) => {
   let bloquear = true;
   await context.route(PEDACO_DO_MAPA, r => bloquear ? r.abort() : r.continue());
   await abrir(page);
@@ -22,6 +27,8 @@ test('quando a rede volta, o botão traz o mapa', async ({page, context}) => {
   await page.getByRole('button', {name: 'Tentar de novo'}).click();
   await expect(page.locator('#map')).toBeVisible();
   await expect(page.getByText('Não consegui carregar o mapa')).toBeHidden();
+  expect(erros.length > 0 && erros.every(e => SEM_O_PEDACO.test(e)), erros.join('\n')).toBe(true);
+  erros.length = 0;
 });
 
 test.describe('no celular', () => {
