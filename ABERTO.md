@@ -11,8 +11,8 @@ Uma linha por frente, com o estado e a próxima ação. O detalhe está na seç�
 logo abaixo, fica como registro.
 
 **Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
-mergeados em 25/12 com o CI verde. O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de
-erro.
+mergeados em 25/12 com o CI verde. O aviso automático de erro foi levantado e aprovado em três PRs (item logo
+abaixo); o PR 1, escudos e registro no celular, está no #191, sem merge. O resto ficou proposto, sem código.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -101,11 +101,25 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   recuperar o sistema após uma perda, essa diferença importa"). O conserto é restaurar mantendo os ids, o que
   precisa de migração (uma função só para a chave de serviço) ou de acesso SQL ao banco de destino. Junto: o Devolver
   não apagar o registro quando nada voltou, e repor `perfis.conferir`, que a restauração também não traz.
+- **O aviso automático de erro, em três PRs** (aprovado em 25/12, nesta ordem). O levantamento reproduziu o pior
+  caso: uma parada guardada sem o texto deixava o app branco ao abrir, e branco a cada abertura, sem botão para sair.
+  Só o mapa tinha escudo, e nenhum erro solto ficava registrado.
+  1. **Escudos e registro no celular** (#191, sem merge). Escudo na raiz, no topo, no painel (onde abre o Admin) e
+     em cada janela, com socorro de texto fixo e "Tentar de novo". O erro que um escudo pega entra no registro como
+     de desenho e segue para o console e o teste de tela, que continua falhando com ele (um `test.fail` cobra isso).
+     O registro (`logica/erros.ts`) guarda o erro solto e a promessa recusada, limpos de aspas, de `Key (...)=(...)`,
+     de e-mail e de número de 5 dígitos ou mais; no máximo 50 por sessão e 20 tipos; nunca redesenha a tela nem mexe
+     na rota ou na fila. Por ora o registro não sai do celular. Com a parada sem texto, o socorro aparece só no topo,
+     e o mapa e o cartão da próxima seguem funcionando. O mapa também lança, numa promessa que o `EscudoDoMapa` não
+     pega (escudo só pega desenho); o registro guarda esse também.
+  2. **Envio automático**: fila separada que só anda com a do motorista vazia; o relato do Mais leva os últimos
+     erros; a recusa do banco antes da 047 sai calada, sem contar como pendência.
+  3. **A 047 e o quadro no Admin**: o dono roda a migração antes do merge; a tabela entra na lista do backup (o teste
+     do #189 cobra).
+  O botão "Abrir sem a rota (ela fica guardada)" espera o registro mostrar se o estado que quebra a cada abertura
+  acontece de fato.
 
 **Proposto, sem código:**
-- **O aviso automático de erro** (o próximo levantamento). Só o mapa tem proteção (`EscudoDoMapa`, main.tsx): um erro
-  no cartão ou na lista deixa a tela branca. Nada manda `window.onerror` nem `unhandledrejection` para a nuvem, e
-  `relatos` tem 0 linhas desde a 035 (30/11): os defeitos só chegam por vídeo.
 - **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
   nome, e os arquivos de cada publicação se acumulam dentro dele. O número da versão fica no arquivo principal, e o
   mapa e o Admin o importam: os três mudam de nome a cada publicação (uns 250 KB comprimidos baixados de novo). Foram
