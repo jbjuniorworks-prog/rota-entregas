@@ -4,6 +4,7 @@ import './estilo.css';
 import * as A from './acoes';
 import {Cabecalho, NoTopo} from './componentes/comuns';
 import {TelaEntrar} from './componentes/Conta';
+import {Escudo} from './componentes/Escudo';
 import {MenuMais} from './componentes/MenuMais';
 import {PerguntaDaPorta} from './componentes/PerguntaDaPorta';
 import {PerguntaSoHoje} from './componentes/PerguntaSoHoje';
@@ -16,7 +17,8 @@ import {TelaCaminho} from './componentes/TelaCaminho';
 import {TelaVerificadas} from './componentes/TelaVerificadas';
 import {CartaoAntiga, TopoAntiga} from './componentes/TelaAntiga';
 import {FaixaDaCurva, FolhaRota, SobreOMapa, TopoRota} from './componentes/TelaRota';
-import {loja, SEM_ESPACO, status, useLoja} from './loja';
+import {guarda, loja, SEM_ESPACO, status, useLoja} from './loja';
+import {criarRegistroDeErros, ouvirErros} from './logica/erros';
 import {haversine} from './logica/geo';
 import {metrosLegiveis} from './logica/manobras';
 import {rotuloDe} from './logica/rotulo';
@@ -153,21 +155,24 @@ function App() {
   const marcando = ui.tela === 'rota' && ui.posicionando ? ' marcando' : '';
   return <div id="app" className={`tela-${ui.tela}${folha}${marcando}`}>
     <div className="cima">
-      {ui.tela === 'rota' && <TopoRota />}
-      {ui.tela === 'admin' && <Cabecalho titulo="Admin" />}
-      {ui.tela === 'antiga' && <TopoAntiga />}
-      {/* a mensagem e a faixa da curva, uma embaixo da outra: a mensagem cobria a seta e os metros
-          logo depois de cada entrega */}
-      <div className="sob-o-topo">
-        <Status />
-        {ui.tela === 'rota' && <FaixaDaCurva />}
-      </div>
+      <Escudo jeito="parte" chave={ui.tela}>
+        {ui.tela === 'rota' && <TopoRota />}
+        {ui.tela === 'admin' && <Cabecalho titulo="Admin" />}
+        {ui.tela === 'antiga' && <TopoAntiga />}
+        {/* a mensagem e a faixa da curva, uma embaixo da outra: a mensagem cobria a seta e os metros
+            logo depois de cada entrega */}
+        <div className="sob-o-topo">
+          <Status />
+          {ui.tela === 'rota' && <FaixaDaCurva />}
+        </div>
+      </Escudo>
     </div>
     {jaTeveMapa.current && <div className="mapwrap" hidden={!comMapa}>
       <EscudoDoMapa><Suspense fallback={null}>{carregaMapa && <Mapa />}</Suspense></EscudoDoMapa>
       {ui.tela === 'rota' && <SobreOMapa />}
     </div>}
-    <div id="painel">
+    {/* o Admin abre aqui dentro: um erro dele, ou do arquivo dele que não carregou, fica no painel */}
+    <div id="painel"><Escudo jeito="parte" chave={ui.tela}>
       <NoTopo chave={ui.tela + (ui.pino ? '|' + ui.pino.join(',') : '')} />
       {ui.tela === 'rota' && <FolhaRota />}
       {ui.tela === 'inicio' && <TelaInicio />}
@@ -181,10 +186,10 @@ function App() {
       {ui.tela === 'relato' && <TelaRelato />}
       {ui.tela === 'antiga' && <CartaoAntiga />}
       {ui.tela === 'admin' && <Suspense fallback={<div className="info">Abrindo…</div>}><TelaAdmin /></Suspense>}
-    </div>
-    {ui.menu && <MenuMais />}
-    <PerguntaDaPorta />
-    <PerguntaSoHoje />
+    </Escudo></div>
+    <Escudo jeito="janela">{ui.menu && <MenuMais />}</Escudo>
+    <Escudo jeito="janela"><PerguntaDaPorta /></Escudo>
+    <Escudo jeito="janela"><PerguntaSoHoje /></Escudo>
   </div>;
 }
 
@@ -195,7 +200,19 @@ addEventListener('pointerdown', destravarSom, {capture: true, passive: true});
 // com a rede de volta: a linha da ordem refeita sem rede, e a rota que um pino deixou para trás
 // (acoes/reorganizar.ts)
 addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); A.buscarAoVoltarARede(); });
-createRoot(document.getElementById('raiz')!).render(<App />);
+// Os erros de JavaScript ficam guardados no celular (logica/erros.ts). Antes do primeiro desenho, para pegar o dele.
+const registroDeErros = criarRegistroDeErros(guarda, () => ({tela: loja.ui.tela, versao: __VERSAO__.id}));
+ouvirErros(window, registroDeErros.registrar);
+createRoot(document.getElementById('raiz')!, {
+  // O erro que um escudo pega não chega mais ao navegador sozinho, e o teste de tela, que falha com qualquer erro
+  // de JavaScript, deixaria de ver o defeito (escudo.spec.ts). Entra no registro como erro de desenho e segue como
+  // erro solto, para o console e o teste; o registro não o conta de novo.
+  onCaughtError: erro => {
+    registroDeErros.registrar(erro, 'tela');
+    if (typeof reportError === 'function') reportError(erro);
+    else setTimeout(() => { throw erro; });
+  },
+}).render(<Escudo jeito="raiz"><App /></Escudo>);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('load', guardarLeitor);

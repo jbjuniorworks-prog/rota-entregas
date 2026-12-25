@@ -11,6 +11,10 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .mapwrap{position:relative;flex:1;min-height:0;overflow:hidden}
 #map,.semmapa{position:absolute;inset:0;background:#dde3ea}
 .semmapa{display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;font-size:14px;color:var(--mut)}
+/* O socorro dos escudos (componentes/Escudo.tsx): o app inteiro, uma parte da tela ou uma janela que deu erro. */
+.socorro{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+.socorro-parte{display:grid;justify-items:center;gap:10px;padding:16px;text-align:center;font-size:14px;color:var(--mut);background:var(--card)}
+.socorro-janela{display:grid;justify-items:center;gap:12px;padding:20px 14px calc(20px + env(safe-area-inset-bottom));text-align:center}
 #app.tela-rota #painel{flex:none;max-height:52vh;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(17,24,39,.12);margin-top:-14px;position:relative;z-index:500}
 /* dirigindo, o mapa é a maior parte da tela (03/10): o cartão da próxima mostra endereço e botões,
    e o resto rola. Os 240px são o endereço de duas linhas com os dois botões, em celular baixo.
