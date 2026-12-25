@@ -20,10 +20,15 @@ logo abaixo, fica como registro.
    quase sempre num caso de uma vez: GPS, portaria, vizinho. **Trocada pelo separar sozinho** (aprovado em 23/12, com
    limites): duas entregas da mesma entrada em dias diferentes, no mesmo ponto e longe da porta geral; vira porta
    estimada, nunca verificada; a porta geral fica; nada é sobrescrito; desfaz pelo Juntar, com evento contado; sem
-   rodar offline nem duplicar. **Feito no #184, aberto, sem merge** (23/12): a conta no servidor (046), 30 m entre as
-   duas e 30 m da porta, e o botão "Juntar à porta do número". O CI passou. **Não rodar a 046 nem mergear** antes de o
-   dono revisar a regra e de ver no celular isolado: a próxima importação mostra a entrada separada como estimativa,
-   a porta geral fica, e o Juntar não é desfeito pela mesma dupla de entregas. Os 18 casos de 26/11 a 23/12 são o
+   rodar offline nem duplicar. **Feito no #184, mergeado em 24/12** (4d2a55d), com a 046 rodada pelo dono antes e
+   conferida (a coluna, a tabela vazia e as duas funções respondem; o gatilho não se confere pela API): a conta no
+   servidor, 30 m entre as duas e 30 m da porta, e o botão "Juntar à porta do número". Só vale daqui para a frente: a
+   primeira separação precisa de duas entregas novas, em dias diferentes. Ler `portas_separadas` em alguns dias.
+   **Visto no celular isolado em 24/12** (banco falso no PC, nada na produção): a próxima
+   importação mostra a entrada separada como estimativa, a porta geral fica, e o Juntar não é desfeito na planilha
+   seguinte. O celular achou dois defeitos, corrigidos no mesmo PR: o aviso e o cartão chamavam a porta separada de
+   "estimada por quem administra" (f6388e3), e o Juntar deixava o pino no ponto da planilha, dizendo "Na porta do
+   número" (0ee26cb). Falta ver no celular a barra "Pinos novos" e o Juntar sem rede. Os 18 casos de 26/11 a 23/12 são o
    alcance estimado no histórico, não separações a aplicar: o que já está gravado não é separado. No zoom 19 das
    planilhas reais, 4722 pinos viraram 4718, causa não identificada.
 2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
