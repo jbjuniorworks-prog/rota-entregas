@@ -10,8 +10,9 @@ Atualizado em 25/12/2026.
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
 
-**Da revisão completa de 25/12** (seção logo abaixo): dois PRs abertos para revisão, sem merge: o lag do GPS e o
-backup com as 19 tabelas. O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de erro.
+**Da revisão completa de 25/12** (seção logo abaixo): dois PRs abertos para revisão, sem merge: o lag do GPS (#188)
+e o backup com as 19 tabelas (#189). O resto ficou proposto, sem código. O próximo levantamento é o aviso automático
+de erro.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -80,14 +81,18 @@ Medido no PC: build local com a nuvem falsa dos testes, `rota-d.xlsx` (80 parada
 CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava ligado: nada aqui foi medido num celular.
 
 **Aberto para revisão (dono, 25/12: "dois PRs separados, sem merge"):**
-- **O lag do GPS** (branch `gps-distancia-antes`). Cada leitura do GPS redesenha o app, e os pinos (`empilhar`) e o
+- **O lag do GPS** (#188). Cada leitura do GPS redesenha o app, e os pinos (`empilhar`) e o
   topo (`pinosDoDia`) comparam todas as paradas entre si. `mesmoNumeroNoCep` (#139, no ar desde 20/12) lia o endereço
   dos dois lados antes de olhar a distância. No experimento com a troca de ordem, cada leitura passou de 383 ms para
   60 ms (mediana), as tarefas longas em 60 leituras de 22,6 s para 0,8 s, e abrir a lista de 608 ms para 249 ms. Para
   outro PR: guardar a leitura do endereço de cada parada, para os 60 ms que sobram.
-- **O backup diário sem 9 das 19 tabelas** (branch `backup-todas-as-tabelas`). A lista de `ferramentas/banco.mjs`
-  parou em 10. O backup de 25/12 não levou comentários, lixeira, entradas, portas separadas, comerciais, relatos,
-  desvios, caminhos e só-hoje.
+- **O backup diário sem 9 das 19 tabelas** (#189). A lista de `ferramentas/banco.mjs` parou em 10. O backup de 25/12
+  não levou comentários, lixeira, entradas, portas separadas, comerciais, relatos, desvios, caminhos e só-hoje. O PR
+  também restaura e confere as nove. Testado com backup e restauração em dois Supabase locais (Docker), sem a
+  produção. O teste achou um limite que já existia: a restauração renumera os ids, e no banco restaurado o "Devolver"
+  da lixeira insere o id antigo, que já era de outra marca; nada volta e o registro da lixeira é apagado. Ficaram
+  como itens futuros: restaurar mantendo os ids (precisa de migração ou de acesso SQL), o Devolver não apagar quando
+  nada voltou, e repor `perfis.conferir` na restauração.
 
 **Proposto, sem código:**
 - **O aviso automático de erro** (o próximo levantamento). Só o mapa tem proteção (`EscudoDoMapa`, main.tsx): um erro
