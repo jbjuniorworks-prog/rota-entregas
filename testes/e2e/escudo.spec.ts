@@ -69,6 +69,18 @@ test('erro solto entra no registro limpo do dado, sem redesenhar a tela', async 
   erros.length = 0;
 });
 
+test('o que o celular grava não leva e-mail, valor do Postgres nem telefone', async ({page, erros}) => {
+  await abrir(page);
+  await page.evaluate(() => {
+    setTimeout(() => { throw new Error('avisar fulano.teste@example.com ou (79) 99988-7766: Key (endereco)=(Rua das Flores (fundos), 12) já existe'); });
+  });
+  await expect.poll(async () => (await guardados(page)).map(x => x.mensagem)).toEqual(['avisar …@… ou (#: Key (endereco)=(…) já existe']);
+  // o texto inteiro gravado, com a assinatura e a pilha, não só a mensagem
+  const cru = await page.evaluate(k => localStorage.getItem(k)!, ERROS);
+  for (const pedaco of ['fulano', 'example.com', '99988-7766', 'Flores', 'fundos']) expect(cru, pedaco).not.toContain(pedaco);
+  erros.length = 0;
+});
+
 test('promessa recusada entra no registro', async ({page, erros}) => {
   await abrir(page);
   await page.evaluate(() => { void Promise.reject(new Error('recusada sem catch')); });

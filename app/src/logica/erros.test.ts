@@ -37,6 +37,19 @@ describe('limpeza do que o erro diz', () => {
       .toBe('duplicate key value violates unique constraint "…" Key (chave_lugar)=(…) already exists');
   });
 
+  it('tira o valor do Postgres mesmo com parênteses dentro dele', () => {
+    expect(limparTexto('Key (endereco)=(Rua das Flores (fundos), 1234) already exists'))
+      .toBe('Key (endereco)=(…) already exists');
+  });
+
+  it('tira o e-mail', () => {
+    expect(limparTexto('falhou para fulano.teste@example.com, tente de novo')).toBe('falhou para …@… tente de novo');
+  });
+
+  it('tira o telefone com +55 e o sem separador', () => {
+    expect(limparTexto('ligar +55 79 3211-1234 ou 79999881234')).toBe('ligar +# ou #');
+  });
+
   it('da pilha fica função, arquivo e posição, sem a primeira linha que repete a mensagem', () => {
     const pilha = [
       'SyntaxError: Unexpected token \'R\', "Rua das Fl"... is not valid JSON',

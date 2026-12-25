@@ -48,7 +48,8 @@ export function limparTexto(s: string): string {
     .replace(/`[^`]*`?/g, '`…`')
     // a aspa simples só quando não está entre letras: "Can't find variable" fica como está
     .replace(/(^|[^\p{L}\p{N}])'[^']*'(?![\p{L}\p{N}])/gu, "$1'…'")
-    .replace(/=\([^)]*\)?/g, '=(…)')
+    // até o último parêntese da linha: o valor pode ter parênteses dentro ("Rua A (fundos), 12"); sem nenhum, até o fim
+    .replace(/=\((?:.*\)|.*$)/gm, '=(…)')
     .replace(/[^\s@]+@[^\s@]+/g, '…@…')
     .replace(/\d(?:[ .()/-]*\d){4,}/g, '#')
     .replace(/\s+/g, ' ')
