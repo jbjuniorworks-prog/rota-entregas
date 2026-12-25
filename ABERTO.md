@@ -111,7 +111,13 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      de e-mail e de número de 5 dígitos ou mais; no máximo 50 por sessão e 20 tipos; nunca redesenha a tela nem mexe
      na rota ou na fila. Por ora o registro não sai do celular. Com a parada sem texto, o socorro aparece só no topo,
      e o mapa e o cartão da próxima seguem funcionando. O mapa também lança, numa promessa que o `EscudoDoMapa` não
-     pega (escudo só pega desenho); o registro guarda esse também.
+     pega (escudo só pega desenho); o registro guarda esse como `promessa`, e o do topo como `tela`. **Conferido no
+     moto g54 em 25/12** (build isolado, banco falso no PC): rota normal sem socorro, pino e Mais abrem; com a parada
+     sem texto o app não fica branco, o topo e o mapa mostram o socorro, a lista abre e o Entreguei marca; com o texto
+     de volta o socorro some. A pedido do dono, a limpeza ganhou teste com e-mail, valor do Postgres e telefone, e o
+     teste achou o valor com parênteses dentro vazando o resto; consertado no mesmo PR. Para depois: com o topo caído,
+     o botão do Mais some junto; o escudo do mapa diz "Não consegui carregar o mapa" também quando ele caiu ao desenhar.
+     Depois do merge, deixar o registro rodar alguns dias antes de decidir o "Abrir sem a rota".
   2. **Envio automático**: fila separada que só anda com a do motorista vazia; o relato do Mais leva os últimos
      erros; a recusa do banco antes da 047 sai calada, sem contar como pendência.
   3. **A 047 e o quadro no Admin**: o dono roda a migração antes do merge; a tabela entra na lista do backup (o teste
