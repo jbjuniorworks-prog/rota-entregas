@@ -3,12 +3,15 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 23/12/2026.
+Atualizado em 25/12/2026.
 
-## O que vem agora (23/12)
+## O que vem agora (25/12)
 
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
+
+**Da revisão completa de 25/12** (seção logo abaixo): dois PRs abertos para revisão, sem merge: o lag do GPS e o
+backup com as 19 tabelas. O resto ficou proposto, sem código. O próximo levantamento é o aviso automático de erro.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -70,6 +73,51 @@ logo abaixo, fica como registro.
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
+
+Medido no PC: build local com a nuvem falsa dos testes, `rota-d.xlsx` (80 paradas), tela de 412×915 e o Chrome com a
+CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava ligado: nada aqui foi medido num celular.
+
+**Aberto para revisão (dono, 25/12: "dois PRs separados, sem merge"):**
+- **O lag do GPS** (branch `gps-distancia-antes`). Cada leitura do GPS redesenha o app, e os pinos (`empilhar`) e o
+  topo (`pinosDoDia`) comparam todas as paradas entre si. `mesmoNumeroNoCep` (#139, no ar desde 20/12) lia o endereço
+  dos dois lados antes de olhar a distância. No experimento com a troca de ordem, cada leitura passou de 383 ms para
+  60 ms (mediana), as tarefas longas em 60 leituras de 22,6 s para 0,8 s, e abrir a lista de 608 ms para 249 ms. Para
+  outro PR: guardar a leitura do endereço de cada parada, para os 60 ms que sobram.
+- **O backup diário sem 9 das 19 tabelas** (branch `backup-todas-as-tabelas`). A lista de `ferramentas/banco.mjs`
+  parou em 10. O backup de 25/12 não levou comentários, lixeira, entradas, portas separadas, comerciais, relatos,
+  desvios, caminhos e só-hoje.
+
+**Proposto, sem código:**
+- **O aviso automático de erro** (o próximo levantamento). Só o mapa tem proteção (`EscudoDoMapa`, main.tsx): um erro
+  no cartão ou na lista deixa a tela branca. Nada manda `window.onerror` nem `unhandledrejection` para a nuvem, e
+  `relatos` tem 0 linhas desde a 035 (30/11): os defeitos só chegam por vídeo.
+- **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
+  nome, e os arquivos de cada publicação se acumulam dentro dele. O número da versão fica no arquivo principal, e o
+  mapa e o Admin o importam: os três mudam de nome a cada publicação (uns 250 KB comprimidos baixados de novo). Foram
+  102 merges na `main` de 01 a 25/12. Não há `navigator.storage.persist()`. Medir no celular o espaço ocupado.
+- **Lint no CI.** O ESLint avulso de 25/12 (fora do repositório) achou 2 `react-hooks/exhaustive-deps` (Admin.tsx:883
+  e Mapa.tsx:946), 36 `catch` vazios, quase todos de propósito, e nada grave.
+- **Datas "desde" em UTC** (admin.ts:154 e :407, verificadas.ts:15): depois das 21h, a janela começa um dia depois
+  do que devia.
+- **Tela**, cada uma com o visual antes, para o grupo:
+  - as ferramentas da lista empurram a primeira parada para uns 70% da altura;
+  - o cartão da Conferir tem uns 270 px e 5 botões cinza iguais;
+  - o cartão do pino tem 11 toques, e "Comercial" parece etiqueta;
+  - "Posição da planilha" tem o verde de "Número encontrado", e "Verificado" é um verde-azulado quase igual;
+  - 79 textos com "(s)";
+  - o aviso preto cobre o + do zoom e o centralizar;
+  - a busca do Admin fica cortada no celular, e a senha encosta no Entrar.
+- **Antes de piloto pago ou de outra cidade:** o OSRM de demonstração e os quadradinhos do OpenStreetMap não servem
+  para uso comercial ou pesado.
+- **Este arquivo tem quase 5.500 linhas.** Arquivar o registro antigo.
+
+**O que está bem:** de fora, só com a chave pública e sem login, as 19 tabelas e as funções recusam. O
+`npm audit --omit=dev` não acha vulnerabilidade. A fila offline está sólida.
+
+**Separar sozinho (#184):** lido em 25/12, 0 separações e 0 passagens com `chave_entrada` desde a publicação (~21h20
+de 24/12). Ler de novo no primeiro dia de entrega.
 
 ## Os botões de saída da porta, lidos em 23/12 (dono: "separe sempre quem tem o botão disponível de quem de fato o usou")
 
