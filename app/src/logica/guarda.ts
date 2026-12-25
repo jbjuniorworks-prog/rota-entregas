@@ -43,6 +43,8 @@ export const CHAVES = {
   caminhoParaEnviar: 'rota-entregas-caminho-para-enviar',
   guiaDasCurvas: 'rota-entregas-guia-das-curvas',
   mapaGira: 'rota-entregas-mapa-gira',
+  // os erros de JavaScript deste celular, limpos de dado de cliente (logica/erros.ts)
+  erros: 'rota-entregas-erros',
 } as const;
 
 // Cada conta tem o seu dia no aparelho (auditoria da fila, 20/10). As chaves de sempre guardam só
