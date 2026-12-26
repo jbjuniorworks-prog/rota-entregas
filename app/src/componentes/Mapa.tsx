@@ -245,6 +245,20 @@ interface NoMapa {
 // quantas vezes o mapa redesenhou, para o teste ver o que redesenha a tela (gps-fora-da-rota.spec.ts)
 let redesenhos = 0;
 
+// Para onde a bolinha e o mapa deslizam a partir desta leitura, e em quanto tempo: andando, até onde ele
+// estará na próxima leitura; devagar, até a leitura. Os dois usam a mesma conta, para ele ficar no meio.
+// Fora do componente, com o ritmo e o previsto do mapa passados: só mexe neles, então não muda a cada desenho.
+function deslizeDe(eu: NonNullable<typeof loja.ui.euAqui>, ritmo: {ms: number; ultima: number},
+  previsto: {current: {quando: number; para: {lat: number; lng: number}} | null}) {
+  if (eu.quando !== ritmo.ultima) {
+    if (ritmo.ultima) ritmo.ms = ritmoDoGps(ritmo.ms, eu.quando - ritmo.ultima);
+    ritmo.ultima = eu.quando;
+  }
+  const andando = eu.rumo != null && (eu.velocidade ?? 0) >= PREVER_A_PARTIR;
+  previsto.current = {quando: eu.quando, para: adiante(eu, ritmo.ms)};
+  return {para: previsto.current.para, ms: andando ? ritmo.ms : DESLIZAR_MS};
+}
+
 export default function Mapa() {
   const {e, ui} = useLoja();
   redesenhos++;
@@ -282,18 +296,6 @@ export default function Mapa() {
   // Trocando um deslize pelo da leitura nova: o Leaflet encerra o de antes e avisa o fim da mexida ali
   // mesmo, dentro do panTo, e o "voltar para ele" recentrava sem animação, um salto de 10 px por leitura.
   const trocandoDeslize = useRef(false);
-  // Para onde a bolinha e o mapa deslizam a partir desta leitura, e em quanto tempo: andando, até onde ele
-  // estará na próxima leitura; devagar, até a leitura. Os dois usam a mesma conta, para ele ficar no meio.
-  const deslizeDe = (eu: NonNullable<typeof ui.euAqui>) => {
-    const r = ritmo.current;
-    if (eu.quando !== r.ultima) {
-      if (r.ultima) r.ms = ritmoDoGps(r.ms, eu.quando - r.ultima);
-      r.ultima = eu.quando;
-    }
-    const andando = eu.rumo != null && (eu.velocidade ?? 0) >= PREVER_A_PARTIR;
-    previsto.current = {quando: eu.quando, para: adiante(eu, r.ms)};
-    return {para: previsto.current.para, ms: andando ? r.ms : DESLIZAR_MS};
-  };
   // o trecho até a próxima, inteiro, e o traço desenhado dele, cortado onde a bolinha está
   const linhaBase = useRef<{trecho: [number, number][]; traco: L.Polyline} | null>(null);
   const linhaComGps = useRef(false);
@@ -830,7 +832,7 @@ export default function Mapa() {
       // O andar é animado, no tempo de uma leitura do GPS à seguinte, junto com a bolinha (DESLIZAR_MS):
       // o pulo a cada leitura era um tranco, e no mapa girado mais ainda (28/11).
       else {
-        const d = deslizeDe(eu!);
+        const d = deslizeDe(eu!, ritmo.current, previsto);
         trocandoDeslize.current = true;
         try {
           m.panTo(meioDoSeguir(m, {...eu!, ...d.para}, m.getZoom(), giro.current), {animate: true, duration: d.ms / 1000, easeLinearity: 1});
@@ -936,7 +938,7 @@ export default function Mapa() {
       marcadorEu.current.setIcon(iconeDeMim(eu.rumo));
       rumoDoMarcador.current = eu.rumo;
     }
-    const de = euNaTela.current, {para, ms} = deslizeDe(eu);
+    const de = euNaTela.current, {para, ms} = deslizeDe(eu, ritmo.current, previsto);
     const pousar = (p: {lat: number; lng: number}) => { euNaTela.current = p; marcadorEu.current!.setLatLng([p.lat, p.lng]); cortarLinha(); };
     if (!de || haversine(de, para) > DESLIZAR_ATE_M) { pousar(para); return; }
     const inicio = performance.now();
