@@ -15,7 +15,7 @@ export const LEITURAS = new Set(['posicoes', 'portas_sem_numero', 'portas_separa
   'reclamacoes_dos_lugares', 'ancoras_de_cep', 'cobertura', 'contagem_das_rotas', 'marcas_em_conferencia',
   'relatos_recentes', 'abrir_link_do_mapa']);
 export const ESCRITAS = new Set(['registrar_posicoes', 'contar_uso', 'juntar_separada', 'comentar', 'registrar_desvio', 'registrar_so_hoje', 'registrar_entrada', 'registrar_caminho',
-  'relatar', 'nova_senha', 'nomear_ruas', 'mudar_papel', 'marcar_relato', 'devolver_da_lixeira', 'desfazer_separacao',
+  'relatar', 'registrar_erros', 'nova_senha', 'nomear_ruas', 'mudar_papel', 'marcar_relato', 'devolver_da_lixeira', 'desfazer_separacao',
   'decidir_marcas', 'criar_ruas_das_entregas', 'criar_motorista', 'apagar_comentario', 'apagar_com_volta']);
 
 const BANCO = /\.supabase\.co$/;

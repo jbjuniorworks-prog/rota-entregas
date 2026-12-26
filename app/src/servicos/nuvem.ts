@@ -277,6 +277,11 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.from('buscas_de_lista').upsert(e, {onConflict: 'id', ignoreDuplicates: true});
       if (error) throw erro(error);
     },
+    // O banco fica com o maior número de vezes de cada tipo (047): o reenvio não conta em dobro.
+    async registrarErros(erros) {
+      const {error} = await s.rpc('registrar_erros', {erros_: erros});
+      if (error) throw erro(error);
+    },
     async abrirLinkDoMapa(link) {
       const {data, error} = await s.rpc('abrir_link_do_mapa', {link});
       if (error) throw erro(error);

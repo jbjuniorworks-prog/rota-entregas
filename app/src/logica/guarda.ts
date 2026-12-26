@@ -45,6 +45,8 @@ export const CHAVES = {
   mapaGira: 'rota-entregas-mapa-gira',
   // os erros de JavaScript deste celular, limpos de dado de cliente (logica/erros.ts)
   erros: 'rota-entregas-erros',
+  // quantas vezes de cada um já chegaram à nuvem (047)
+  errosEnviados: 'rota-entregas-erros-enviados',
 } as const;
 
 // Cada conta tem o seu dia no aparelho (auditoria da fila, 20/10). As chaves de sempre guardam só
