@@ -94,6 +94,7 @@ resolvia o toque e quebrava a de 28/11. Cada uma tem o seu teste.
 
 ```
 npm run tipos          # tsc
+npm run lint           # eslint (o `any` antigo fica numa lista por arquivo em eslint.config.js)
 npm run test:unidade   # vitest
 npm test               # e2e sobre o build, com nuvem simulada
 npm run rechavear      # recalcula as chaves gravadas (-- gravar para escrever)
