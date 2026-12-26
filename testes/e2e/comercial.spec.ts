@@ -87,7 +87,14 @@ async function duasContas(page: Page, nuvem: any) {
   return contas;
 }
 async function trocarPara(page: Page, contas: {entra: string}, quem: string) {
-  await menu(page, 'Sair');
+  // O Sair desmonta o mapa. No meio de uma animação de zoom (a do montar, por exemplo), o Leaflet
+  // 1.9.4 encerra a animação por um timer de 250 ms que roda depois do remove() e lança
+  // "_leaflet_pos" (CI do #190, 25/12). Com o menu aberto, espera o quadro seguinte e o fim do zoom.
+  await paraABase(page);
+  await page.getByRole('button', {name: 'Mais', exact: true}).click();
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => !document.querySelector('.leaflet-zoom-anim'));
+  await page.locator('.menu').getByRole('button', {name: 'Sair'}).click();
   contas.entra = quem;
   await page.getByLabel('E-mail').fill(quem === B ? 'outro@exemplo.com' : 'teste@exemplo.com');
   await page.getByLabel('Senha', {exact: true}).fill('senha');
