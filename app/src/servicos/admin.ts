@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
 import {ehChaveAntigaSn} from '../logica/texto';
 import {agruparConferencia, marcadasDoMesmoPonto, semSoEntregar, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
-import {desdeEmMaceio, hojeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
+import {desdeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';

@@ -40,6 +40,7 @@ Conferir, na ordem em que o GitHub confere antes de publicar:
 ```
 node ferramentas/guarda-segredos.mjs
 npm run tipos
+npm run lint
 npm run test:unidade
 npm test
 ```
@@ -158,7 +159,7 @@ pôs o dado no GitHub público.
 
 ## Testes e publicação
 
-- `npm run tipos`, `npm run test:unidade`, `npm test` (e2e sobre o build, com a nuvem simulada).
+- `npm run tipos`, `npm run lint`, `npm run test:unidade`, `npm test` (e2e sobre o build, com a nuvem simulada).
 - `npm run test:leitor`: o leitor de texto de verdade (baixa o modelo do CDN), incluindo sem sinal.
 - A tela é testada no tamanho de celular, com `testes/planilhas/rota-d.xlsx` (80 paradas), e o que
   se afirma é o que cansa quem usa: cartão que repete a mesma frase, `Remover` ao lado de botão de

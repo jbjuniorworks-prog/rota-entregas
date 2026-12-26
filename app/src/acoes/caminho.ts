@@ -87,7 +87,7 @@ async function lerBateria() {
   try {
     const b = await (navigator as Navigator & {getBattery(): Promise<Bateria>}).getBattery();
     anota('bateria', {t: Date.now(), nivel: Math.round(b.level * 100), carregando: b.charging, gravando: t.gravando} satisfies LeituraDaBateria);
-  } catch {}
+  } catch { /* sem a leitura da bateria, o teste do caminho só não anota esta */ }
 }
 
 let relogio: ReturnType<typeof setInterval> | null = null;

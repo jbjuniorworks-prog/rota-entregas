@@ -103,14 +103,13 @@ describe('o registro', () => {
 
   it('um erro que nasce dentro do tratamento não vira outro registro, e o tratamento não lança', () => {
     const g = guardaEm(memoria());
-    let r: ReturnType<typeof criarRegistroDeErros>;
     let gravacoes = 0;
     const quebrada: Guarda = {
       ler: g.ler,
       // a gravação gera um erro enquanto trata o primeiro (como um reportError lá dentro faria), e depois lança
       gravar: () => { gravacoes++; r.registrar(new Error('nasceu dentro'), 'erro'); throw new Error('falhou ao gravar'); },
     };
-    r = criarRegistroDeErros(quebrada, ctx);
+    const r = criarRegistroDeErros(quebrada, ctx);
     expect(() => r.registrar(new Error('primeiro'), 'erro')).not.toThrow();
     // sem a trava, o de dentro gravaria de novo, e o de dentro dele, até o limite da sessão
     expect(gravacoes).toBe(1);

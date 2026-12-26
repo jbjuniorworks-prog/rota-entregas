@@ -79,7 +79,7 @@ export async function ligarNuvemFalsa(context: BrowserContext, nuvem: NuvemFalsa
     const cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'};
     if (metodo === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
     const json = (corpo: unknown, status = 200) => r.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(corpo)});
-    let corpo: unknown = null;
+    let corpo: unknown;
     try { corpo = r.request().postDataJSON(); } catch { corpo = r.request().postData(); }
     nuvem.pedidos.push({metodo, caminho, busca: u.search, corpo, prefer: r.request().headers()['prefer'], quem: quemMandou(r.request().headers()['authorization'])});
     if (caminho === 'user') return json(sessaoFalsa().user);
@@ -107,6 +107,7 @@ export async function ligarNuvemFalsa(context: BrowserContext, nuvem: NuvemFalsa
 
 export const test = base.extend<{erros: string[]; nuvem: NuvemFalsa; papel: 'motorista' | 'admin' | null}>({
   papel: ['motorista', {option: true}],
+  // eslint-disable-next-line no-empty-pattern -- o Playwright exige o primeiro argumento do fixture desestruturado
   erros: async ({}, use) => { await use([]); },
   nuvem: async ({papel}, use) => { await use({papel, tabelas: {}, rpc: {}, pedidos: []}); },
   page: async ({page, context, erros, nuvem}, use) => {

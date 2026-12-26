@@ -538,9 +538,8 @@ describe('fila da nuvem', () => {
 
   // Ele tocou de novo enquanto o envio ia: o desejo novo não pode sair da fila junto com o velho.
   it('comercial mudado durante o envio fica para o próximo', async () => {
-    let f: ReturnType<typeof criarFila>;
+    const f = criarFila(guardaNaMemoria());
     const {c, chamadas} = servidor({aoComercial: () => { if (!chamadas.length) f.querComercial('x|1', 'tirar'); }});
-    f = criarFila(guardaNaMemoria());
     f.querComercial('x|1', 'marcar');
     await f.enviar(c);
     expect(f.comerciais()).toEqual({'x|1': 'tirar'});
@@ -602,9 +601,8 @@ describe('fila da nuvem', () => {
     expect(f.buscas()).toBe(0);
   });
   it('o que o motorista faz enquanto um registro vai passa na frente do próximo', async () => {
-    let f: ReturnType<typeof criarFila>;
+    const f = criarFila(guardaNaMemoria());
     const {c, chamadas} = servidor({aoRegistrarBusca: () => { if (chamadas.length === 1) f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1}); }});
-    f = criarFila(guardaNaMemoria());
     f.guardarBusca(busca('b1'));
     f.guardarBusca(busca('b2'));
     await f.enviar(c);
@@ -689,10 +687,8 @@ describe('fila da nuvem', () => {
       expect(chamadas).toEqual(['erros a=1', 'erros a=2']);
     });
     it('o que o motorista faz enquanto os erros vão sai no mesmo envio, depois deles', async () => {
-      let f: ReturnType<typeof criarFila>;
-      const g = guardaNaMemoria(), r = comErros(g);
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
       const {c, chamadas} = servidor({aoErros: () => f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1})});
-      f = criarFila(g);
       r.registrar(erro('a'), 'erro');
       await f.enviar(c);
       expect(chamadas).toEqual(['erros a=1', 'correcao x|1']);

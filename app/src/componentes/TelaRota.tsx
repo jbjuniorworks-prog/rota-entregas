@@ -208,7 +208,7 @@ function BotoesDoEndereco({abertas, ids, quantas, noChao}: {abertas: Parada[]; i
   const entregar = <>
     {/* porta confirmada não se marca de novo na rua: o botão ali é toque errado esperando (28/09) */}
     {noChao && !confirmada && <button className="btn ok" data-acao="aqui" data-ids={ids} onClick={() => { A.contar('balao-aqui'); A.entregueAqui(abertas); }}>Entreguei aqui{quantas}</button>}
-    <button className="btn contorno-ok" data-acao="entregue" data-ids={ids} onClick={() => { A.contar('balao-entreguei'); abertas.length > 1 ? A.entregarTodas(abertas) : A.marcarEntregue(abertas[0], true); }}>Entreguei{quantas}</button>
+    <button className="btn contorno-ok" data-acao="entregue" data-ids={ids} onClick={() => { A.contar('balao-entreguei'); if (abertas.length > 1) A.entregarTodas(abertas); else A.marcarEntregue(abertas[0], true); }}>Entreguei{quantas}</button>
     {!confirmada && <button className="btn contorno" data-acao="arrumar" data-ids={abertas[0].id} onClick={() => A.posicionar(abertas[0].id)}>Arrumar o pino</button>}
   </>;
   // Dentro do app, até este pino, sem mudar a ordem da rota (dono, 30/11). No pino para onde a navegação já
@@ -394,7 +394,7 @@ function LinhaDoEndereco({ps}: {ps: Parada[]}) {
   const {comum, proprio} = partesDoEndereco(ps);
   const partes = comum.split(',').map(x => x.trim()), titulo = partes.slice(0, 2).join(', ');
   // o que diz a casa (bloco, apartamento, referência), sem o bairro e o CEP que a planilha repete
-  const daCasa = partes.slice(2).filter(x => x && !/^CEP/i.test(x) && x.toLowerCase() !== (ps[0].bairro || '').toLowerCase()).join(', ');
+  const daCasa = partes.slice(2).filter(x => x && !/^CEP\b/i.test(x) && x.toLowerCase() !== (ps[0].bairro || '').toLowerCase()).join(', ');
   const resto = ps.length > 1 ? `${ps.length} entregas · ${ps.reduce((n, p) => n + (p.unidades || 1), 0)} pacotes` : proprio[0] || daCasa;
   const etiqueta = etiquetaDaParada(abertas.length ? abertas : ps);
   const p = ps[0];

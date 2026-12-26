@@ -22,7 +22,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // O WhatsApp cerca a menção com marcas de direção de texto; sem tirar, "@⁨Você⁩" não casa com "@Você".
-const INVISIVEIS = /[​-‏‪-‮⁦-⁩﻿]/g;
+const INVISIVEIS = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 const limpar = t => t.replace(INVISIVEIS, '');
 
 /** As mensagens das notificações do WhatsApp num `dumpsys notification --noredact`. */

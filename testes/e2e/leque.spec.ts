@@ -29,7 +29,6 @@ test.describe('no zoom máximo, casa diferente não divide pino', () => {
     await montar(page);
     await garantirMapa(page);
     const [uma, outra] = [await idDe(page, UMA), await idDe(page, OUTRA)];
-    const pinoSo = (id: string) => page.locator(`.pino[data-ids="${id}"]`);
 
     // de longe, um pino com as duas: a tela não vira confusão
     await verNoMapa(page, ...AQUI, 18);

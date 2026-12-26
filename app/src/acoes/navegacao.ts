@@ -48,7 +48,7 @@ function aplicar(p: Passo) {
 
 function marcar(p: Passo, novo: boolean) {
   const m: Marca = {passo: p, altura, sessao: SESSAO};
-  try { if (novo) history.pushState(m, ''); else history.replaceState(m, ''); } catch {}
+  try { if (novo) history.pushState(m, ''); else history.replaceState(m, ''); } catch { /* o navegador recusou mexer no histórico: o voltar só não passa por esta tela */ }
 }
 
 // Saindo da raiz por qualquer toque, a tela de base volta a ser um passo. Empilhando direto na

@@ -361,7 +361,7 @@ function juntarQuebra(atual: string, proxima: string): string | null {
   const letras = (proxima.match(/[a-zà-ÿ]/gi) || []).length;
   if (letras < 3 || letras / proxima.length < 0.35) return null;
   if (/[a-zà-ÿ]$/.test(atual) && /^[a-zà-ÿ]/.test(proxima) && atual.length > 25) return atual + proxima;
-  if (/[,\-]$/.test(atual) || /^[a-zà-ÿ0-9]/.test(proxima)) return atual + ' ' + proxima;
+  if (/[,-]$/.test(atual) || /^[a-zà-ÿ0-9]/.test(proxima)) return atual + ' ' + proxima;
   if (parenteseAberto(atual) && /^[A-Za-zÀ-Ý]/.test(proxima)) return atual + ' ' + proxima;
   return null;
 }
@@ -623,7 +623,7 @@ export function extrairEnderecos(bruto: string): string[] {
     if (aberto && !/\d/.test(aberto.texto) && !COMPLEMENTO.test(l) && /[a-zà-ÿ]{3}/i.test(l) && (RESTO_DA_RUA.test(l) || CONTINUA_O_NOME.test(l))) { aberto.texto += ' ' + l; continue; }
     if (aberto && !TEM_CEP.test(aberto.texto) && (COMPLEMENTO.test(l) || TEM_CEP.test(l) || complementoDoAnterior)) { aberto.texto = aberto.texto.replace(/[\s,]+$/, '') + ', ' + l.replace(/[\s,]+$/, ''); continue; }
     aberto = null;
-    const mn = l.match(/^[#(]?(\d{1,3})(?:[).:\]\-]|\s|$)/);
+    const mn = l.match(/^[#(]?(\d{1,3})(?:[).:\]-]|\s|$)/);
     numeroSolto = mn && !TEM_CEP.test(l) && !/^\d{1,2}:\d{2}/.test(l) ? mn[1] : null;
   }
   for (const e of out) e.texto = portaLegivel(e.texto);
@@ -1017,7 +1017,7 @@ export function nomeDoLugar(texto: string, bairro = ''): {chave: string; nome: s
   return {chave: [...pistas].sort().join(' '), nome: nome.length >= 2 ? nome : pistas.join(' ')};
 }
 
-export const chaveCidade = (cidade: string) => normal(String(cidade || '').split(/[,\-\/]/)[0]);
+export const chaveCidade = (cidade: string) => normal(String(cidade || '').split(/[,\-/]/)[0]);
 
 export function pistasBatem(pa: string[], pb: string[]): string[] {
   if (!pa.length || !pb.length) return [];

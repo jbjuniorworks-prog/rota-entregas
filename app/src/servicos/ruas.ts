@@ -52,7 +52,7 @@ export async function caminhoComManobras(seq: Ponto[]): Promise<{linha: [number,
       const r = j.routes[0];
       return {linha: r.geometry.coordinates.map(([lng, lat]: [number, number]) => [+lat.toFixed(5), +lng.toFixed(5)]), manobras: manobrasDoServico(r)};
     }
-  } catch {}
+  } catch { /* o serviço de rotas não respondeu: segue sem a linha */ }
   return null;
 }
 
@@ -60,6 +60,6 @@ export async function linhaDaRota(seq: Ponto[]): Promise<[number, number][] | nu
   try {
     const j = await osrm(`route/v1/driving/${coordStr(seq)}?overview=full&geometries=geojson`);
     if (j.code === 'Ok') return j.routes[0].geometry.coordinates.map(([lng, lat]: [number, number]) => [+lat.toFixed(5), +lng.toFixed(5)]);
-  } catch {}
+  } catch { /* o serviço de rotas não respondeu: segue sem a linha */ }
   return null;
 }

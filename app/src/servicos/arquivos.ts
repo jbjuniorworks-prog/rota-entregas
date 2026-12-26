@@ -270,7 +270,7 @@ export async function lerArquivos(files: Arquivo[], aviso: Aviso, corrigir: Corr
         const novo = await abrirLeitor();
         await worker.terminate();
         worker = novo;
-      } catch {}
+      } catch { /* o leitor novo não abriu: fica o de antes */ }
     };
     // Uma parte ruim não pode levar embora as que já foram lidas: numa gravação com trinta
     // quadros, um tropeço de sinal custava a rota inteira.

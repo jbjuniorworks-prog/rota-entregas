@@ -61,7 +61,7 @@ test.describe('em tela pequena', () => {
     await expect(page.locator('[data-faixa] [data-frase]')).toHaveText('Rua Professor Carlos Augusto dos Santos');
     // sem a mensagem do topo aberta: com ela, a faixa desce junto e o + também
     if (await page.locator('[data-fechar-aviso]').isVisible()) await page.locator('[data-fechar-aviso]').click();
-    await expect(page.locator('#status')).not.toHaveClass(/on/);
+    await expect(page.locator('#status')).not.toHaveClass(/\bon\b/);
     // pela posição: a faixa não recebe toque, e o elementFromPoint passa por ela como se não estivesse lá
     const fimDaFaixa = async () => (await page.locator('[data-faixa]').boundingBox())!.y + (await page.locator('[data-faixa]').boundingBox())!.height;
     await expect.poll(async () => (await page.locator('.leaflet-control-zoom-in').boundingBox())!.y - await fimDaFaixa(), 'o + começa abaixo da faixa').toBeGreaterThanOrEqual(0);
