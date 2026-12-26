@@ -309,6 +309,7 @@ export async function conferirComOCensoAoAbrir() {
 async function importarPlanilhas(files: Blob[]) {
   const itens = await lerPlanilhas(files);
   const {resumo, rotaDe} = adicionarDaPlanilha(e(), itens, p => memoria.aplicar(p));
+  if (itens.doPlano) resumo.doPlano = itens.doPlano;
   fila.enfileirar(...operacoesDaPlanilha(itens, rotaDe, e().cidade));
   enviarFila();
   // o censo antes do bairro: a porta vale mais que o meio do bairro

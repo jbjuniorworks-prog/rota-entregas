@@ -1,5 +1,6 @@
 import {textoSemSelo} from '../logica/ocr';
-import {ehArquivoZip, itensDaPlanilha, pareceNomeDePlanilha, type ItemPlanilha} from '../logica/planilha';
+import {ehArquivoZip, itensDaPlanilha, linhaDoCabecalho, pareceNomeDePlanilha, type ItemPlanilha} from '../logica/planilha';
+import {comPlanoDaGaiola, ehPlanoDaGaiola, type ArquivoLido, type NumerosDoPlano} from '../logica/planoDaGaiola';
 import {ehComanda, enderecosDaLista, extrairEnderecos, juntarLeituras, juntarQuadros, lerComanda, pareceComanda} from '../logica/texto';
 import {escolherQuadros} from '../logica/video';
 
@@ -42,10 +43,16 @@ export async function linhasDaPlanilha(f: Arquivo): Promise<unknown[][]> {
   return XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: true});
 }
 
-export async function lerPlanilhas(files: Arquivo[]): Promise<ItemPlanilha[]> {
-  const itens: ItemPlanilha[] = [];
-  for (const f of files) itens.push(...itensDaPlanilha(await linhasDaPlanilha(f), f.name || 'planilha'));
-  return itens;
+// Com o plano da gaiola escolhido junto, os números de parada podem vir dele (planoDaGaiola.ts).
+export async function lerPlanilhas(files: Arquivo[]): Promise<ItemPlanilha[] & {doPlano: NumerosDoPlano | null}> {
+  const lidos: ArquivoLido[] = [];
+  for (const f of files) {
+    const linhas = await linhasDaPlanilha(f);
+    const itens = itensDaPlanilha(linhas, f.name || 'planilha');
+    lidos.push({itens, plano: ehPlanoDaGaiola(linhas[linhaDoCabecalho(linhas)])});
+  }
+  const {itens, doPlano} = comPlanoDaGaiola(lidos);
+  return Object.assign(itens, {doPlano});
 }
 
 function carregarScript(src: string, integridade: string, erro: string): Promise<void> {
