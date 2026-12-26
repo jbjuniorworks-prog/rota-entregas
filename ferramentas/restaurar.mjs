@@ -110,6 +110,9 @@ for (const u of usuarios) {
   }
   mapa.set(u.id, criado.id);
   criadas.push(`${u.email}: ${nova}`);
+  // Já aqui, e não só no fim: se a restauração parar no meio, a próxima rodada acha a conta pronta e não cria senha.
+  // Numa recuperação de verdade, esta é a senha nova do motorista.
+  console.log(`conta criada: ${u.email}: ${nova}`);
 }
 // As colunas com o id de uma conta, que no projeto de teste é outro.
 const CONTAS = ['motorista_id', 'apagado_por', 'juntada_por'];
@@ -167,9 +170,11 @@ for (const t of ['perfis', ...TABELAS.filter(x => x !== 'perfis')]) {
     : `FALTAM ${faltando.length}: ` + faltando.slice(0, 2).map(l => essencia(t, l, contextoDoBackup)).join(' / ').slice(0, 80);
   console.log(`${t.padEnd(18)}${String(doBackup.length).padStart(8)}${String(noTeste.length).padStart(11)}   ${marca}`);
 }
-const daCasaContagem = await linhasDe(daCasa, 'correcoes');
-console.log(`\ncorreções no banco de verdade agora: ${daCasaContagem.length}`);
-if (criadas.length) console.log('\nContas criadas no projeto de teste (senhas só valem lá):\n  ' + criadas.join('\n  '));
+if (criadas.length) console.log('\nContas criadas no destino (as senhas só valem lá):\n  ' + criadas.join('\n  '));
+// Numa recuperação de verdade, o banco de antes pode não responder: é só uma contagem para comparar, e não para a conferência.
+const daCasaContagem = await linhasDe(daCasa, 'correcoes').then(l => l.length, () => null);
+console.log(daCasaContagem === null ? '\no banco de verdade (SUPABASE_URL) não respondeu: sem a contagem de correções de lá.'
+  : `\ncorreções no banco de verdade agora: ${daCasaContagem}`);
 console.log(tudoIgual ? '\n✅ Restauração conferida: o backup volta inteiro.' : '\n❌ Faltou dado na restauração — olhe as linhas marcadas acima.');
 if (manter) console.log('Os dados ficaram lá (--manter). Para apagar: npm run restaurar -- --limpar');
 else await limpar(criadas.map(c => c.split(':')[0]));
