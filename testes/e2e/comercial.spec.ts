@@ -32,7 +32,7 @@ function servidorDeMarcas(page: Page) {
     if (metodo === 'OPTIONS') return r.fulfill({status: 204, headers: CORS});
     const u = new URL(r.request().url());
     let corpo: any = null;
-    try { corpo = r.request().postDataJSON(); } catch {}
+    try { corpo = r.request().postDataJSON(); } catch { /* pedido sem corpo JSON (GET, DELETE): fica nulo */ }
     const quem = quemMandou(r);
     pedidos.push({metodo, busca: u.search, corpo, quem, sessao: doToken(r).session_id ?? null});
     const espera = s.segurarEnvio;

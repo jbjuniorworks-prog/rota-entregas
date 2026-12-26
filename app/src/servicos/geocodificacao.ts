@@ -105,7 +105,7 @@ async function cepComCoordenada(cep: string): Promise<Cep | null> {
       const a = await medidor.medir('censo', () => ancoraDoIbge(cep, v.bairro || '', v.localidade || ''));
       return {logradouro: v.logradouro || '', bairro: v.bairro || '', cidade: v.localidade, uf: v.uf, lat: a ? a.lat : null, lng: a ? a.lng : null};
     }
-  } catch {}
+  } catch { /* ViaCEP ou censo fora: segue sem o endereço do CEP */ }
   return null;
 }
 

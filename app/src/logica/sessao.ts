@@ -8,6 +8,6 @@ export function chaveDaSessao(s: {access_token: string; user: {id: string}} | nu
   try {
     const parte = s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     sessionId = String(JSON.parse(atob(parte)).session_id ?? '');
-  } catch {}
+  } catch { /* token sem o session_id legível: fica vazio */ }
   return `${vez}|${s.user.id}|${sessionId}`;
 }

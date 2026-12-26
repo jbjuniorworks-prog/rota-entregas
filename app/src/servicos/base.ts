@@ -82,7 +82,7 @@ async function lugarEnsinado(supa: NonNullable<typeof nuvem.cliente>, ditos: str
         x.situacao === 'confirmado' && pistasBatem(meu, x.nome_chave.split(' ')).length > 0);
       if (achou) return {ponto: {lat: achou.lat, lng: achou.lng}, nome: achou.nome};
     }
-  } catch {}
+  } catch { /* a base não respondeu: segue sem o lugar conhecido */ }
   return null;
 }
 

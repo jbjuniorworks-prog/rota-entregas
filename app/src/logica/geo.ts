@@ -468,7 +468,7 @@ export async function levarParaOCenso(paradas: Parada[], cidade: string, censo: 
           const metros = foraDasPortasDoCep(p, porta, doCep);
           if (metros != null) { levarParaAPortaDoCep(p as Parada & Ponto, porta, metros); foraDoCep.push(p); }
         }
-      } catch {}
+      } catch { /* o censo deste CEP não carregou: as paradas ficam onde estão */ }
       continue;
     }
     try {
@@ -494,7 +494,7 @@ export async function levarParaOCenso(paradas: Parada[], cidade: string, censo: 
         levarParaAPortaDoCenso(p as Parada & Ponto, porta, metros, planilhaForaDaRua(p, porta, rua) == null);
         levadas.push(p);
       }
-    } catch {}
+    } catch { /* o censo desta rua não carregou: as paradas ficam onde estão */ }
   }
   return {levadas, refinadas, genericas, foraDoCep};
 }

@@ -57,7 +57,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
     if (saida.confirmadas || saida.minhas || saida.estimadas || saida.separadasSozinhas || saida.emprestadas) desatualizarRota();
     // o que a barra oferecia acabou de entrar
     ui.pinosNovos = null;
-  } catch {}
+  } catch { /* sem rede ou sem a migração: ficam as posições que já estavam */ }
   if (!valeAinda()) return vazia();
   // O número com o nome de um S/N do CEP (portaPeloNome.ts). Separada: sem a 045 rodada ela falha calada, e o resto
   // chega mesmo assim. Só depois das portas próprias: a que tem porta não entra.
@@ -69,7 +69,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
       saida.peloNome = aplicarPeloNome(e().paradas, sn, comPorta, chaveDe, e().cidade);
       if (saida.peloNome) desatualizarRota();
     }
-  } catch {}
+  } catch { /* sem a 045 ou sem rede: nenhuma vai pelo nome, e o resto segue */ }
   if (!valeAinda()) return vazia();
   // Separada da de cima: sem a 018 rodada ela falha, e as posições têm de chegar mesmo assim.
   // Chave própria: num condomínio a reclamação é do apartamento, não do prédio.
@@ -81,7 +81,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
       if (!valeAinda()) return vazia();
       saida.xaropes = aplicarReclamacoes(e().paradas, r, clienteDe);
     }
-  } catch {}
+  } catch { /* sem a 018 ou sem rede: sem os xaropes, e o resto segue */ }
   if (!valeAinda()) return vazia();
   // Separada também: sem a 031 rodada ela falha, e o resto chega mesmo assim. As entregues entram:
   // o pino delas continua no mapa e tem de continuar quadrado. O endereço que ele tocar enquanto a
@@ -95,7 +95,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
       const tocadas = new Set(todas.filter(k => revisaoComercial(k) !== antes.get(k)));
       aplicarComerciais(e().paradas, r, clienteDe, fila.comerciais(), new Set(todas), tocadas);
     }
-  } catch {}
+  } catch { /* sem a 031 ou sem rede: sem os comerciais, e o resto segue */ }
   if (!valeAinda()) return vazia();
   // Os comentários do lugar (034), pela mesma chave do xarope. Por último: posta antes do comercial,
   // ela atrasava aquela consulta, e o teste do envio preso em A → B → A (comercial.spec) falhou 3 de 3.
@@ -107,7 +107,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
       if (!valeAinda()) return vazia();
       aplicarComentarios(e().paradas, r, clienteDe);
     }
-  } catch {}
+  } catch { /* sem a 034 ou sem rede: sem os comentários, e o resto segue */ }
   if (!valeAinda()) return vazia();
   // A entrada da porta (044), pela chave da porta. Separada: sem a 044 rodada ela falha calada. A rota não é
   // refeita por isso (a ordem mudaria no meio da rua): o caminho até a próxima é pedido de novo, já até a entrada.
@@ -115,7 +115,7 @@ export async function consultarCompartilhadas(): Promise<{confirmadas: number; s
     const r = await medidor.medir('banco', () => c.entradas(chaves));
     if (!valeAinda()) return vazia();
     if (aplicarEntradas(e().paradas, r, chaveDe)) { ui.desvio = null; ui.manobras = null; }
-  } catch {}
+  } catch { /* sem a 044 ou sem rede: sem as entradas, e o resto segue */ }
   if (!valeAinda()) return vazia();
   loja.mudou();
   return saida;
@@ -214,7 +214,7 @@ export async function verPinosNovos() {
   // a 3,4 km. Ela vem pela mesma barra: a entrega é separada e o pino vai para a porta dela quando ele toca em
   // Atualizar. Só a porta verificada, ou a dele: é o que a barra promete.
   let sep: Awaited<ReturnType<typeof conhecidasParaSeparar>> = {juntadas: [], sozinhas: [], portas: []};
-  try { sep = await conhecidasParaSeparar(c); } catch {}
+  try { sep = await conhecidasParaSeparar(c); } catch { /* sem a nuvem, ninguém é separado: a barra só não oferece */ }
   const firmes = new Set(sep.portas.filter(r => r.situacao === 'confirmado' || r.minha).map(r => r.chave_lugar));
   const separar = [...sep.juntadas.filter(p => proprias(p).some(k => firmes.has(k))), ...sep.sozinhas.filter(p => firmes.has(daSolta(p)!))];
   const novos = movem.length || separar.length ? {
@@ -461,7 +461,7 @@ export function tocouNoMapa(lat: number, lng: number) {
 // copiado, pede para colar.
 async function posicaoDoLink(): Promise<Ponto | null> {
   let copiado = '';
-  try { copiado = await navigator.clipboard.readText(); } catch {}
+  try { copiado = await navigator.clipboard.readText(); } catch { /* sem permissão de ler o copiado: pede para colar */ }
   let lido = await lerLinkDoMapa(copiado);
   if (lido.tipo === 'nada') lido = await lerLinkDoMapa(prompt('Cole aqui o link do mapa:'));
   if (lido.tipo === 'posicao') return {lat: lido.lat, lng: lido.lng};
@@ -490,7 +490,7 @@ export async function lerLinkDoMapa(texto: string | null): Promise<{tipo: 'posic
   if (!c) return {tipo: 'sem posicao', aviso: CURTO_SEM_SINAL};
   status(ABRINDO);
   let aberto: ReturnType<typeof posicaoColada> = {tipo: 'nada'};
-  try { aberto = posicaoColada(await c.abrirLinkDoMapa(curto)); } catch {}
+  try { aberto = posicaoColada(await c.abrirLinkDoMapa(curto)); } catch { /* o link curto não abriu: cai no aviso de sem posição */ }
   if (ui.aviso === ABRINDO) status('');
   return aberto.tipo === 'posicao' ? aberto : {tipo: 'sem posicao', aviso: CURTO_SEM_POSICAO};
 }
@@ -991,7 +991,7 @@ export function comMinhaPosicao(
 export async function pedirLocalizacao(p: Parada) {
   contar('pedir-localizacao');
   let copiado = '';
-  try { copiado = await navigator.clipboard.readText(); } catch {}
+  try { copiado = await navigator.clipboard.readText(); } catch { /* sem permissão de ler o copiado: a pergunta vem sem sugestão */ }
   const sugestao = numeroParaWhatsApp(copiado) ? copiado.trim() : '';
   const digitado = prompt('Número do cliente (copie do app da Shopee):', sugestao);
   if (digitado == null) return;
@@ -1250,7 +1250,7 @@ export function minimizarCartao(sim: boolean) {
   ui.minimizado = sim;
   // minimizou de novo o que abriu sozinho na chegada: fica minimizado (abrirAoChegar não reabre)
   if (sim) ui.abertoAoChegar = null;
-  try { if (sim) localStorage.setItem(MINIMIZADO, '1'); else localStorage.removeItem(MINIMIZADO); } catch {}
+  try { if (sim) localStorage.setItem(MINIMIZADO, '1'); else localStorage.removeItem(MINIMIZADO); } catch { /* sem espaço ou modo privado: só não lembra a escolha */ }
   // para saber no Admin se alguém usa
   if (sim) contar('minimizar');
   loja.mudou(false);

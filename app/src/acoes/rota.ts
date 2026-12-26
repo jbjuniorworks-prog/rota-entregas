@@ -147,7 +147,7 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
   // e a de cima (verPinosNovos) é que diz se o pino dela é verificado.
   if (!entregue) { fila.soltar(p.id); desfazerPorta(p); delete p.portaVerificada; }
   // um pulso curto confirma o toque sem olhar a tela; o de 200 ms é o de "próxima a pé"
-  if (entregue) { try { navigator.vibrate?.(35); } catch {} }
+  if (entregue) { try { navigator.vibrate?.(35); } catch { /* aparelho sem vibração */ } }
   loja.mudou();
   if (entregue && avisarProxima) {
     const proxima = e().rota?.areas.flatMap(a => a.ordem).map(loja.parada).find(x => x && !x.entregue && x.lat != null);
@@ -157,7 +157,7 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
     status('Entregue.' + (mudou ? ' ' + SEGUE_DAQUI : '') + aPe, aPe || mudou ? 7000 : 6000, () => {
       status(desfeita('Entrega desfeita.', marcarEntregue(p, false, false, false)), 3000);
     });
-    if (aPe) { try { navigator.vibrate?.(200); } catch {} }
+    if (aPe) { try { navigator.vibrate?.(200); } catch { /* aparelho sem vibração */ } }
   }
   // por onde ele chegou, se não foi pelo fim da linha do app (044): antes de a porta andar para o GPS
   if (entregue) aprenderEntrada(p);

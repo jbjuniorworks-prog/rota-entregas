@@ -28,7 +28,7 @@ export async function garantirRegiao(): Promise<void> {
     try {
       const c = await centroDaCidade(cidade);
       if (c) est.regiao = {nome: cidade, lat: c.lat, lng: c.lng, raio: RAIO_REGIAO};
-    } catch {}
+    } catch { /* sem rede ou sem a cidade no mapa: fica sem a região, como antes */ }
   }
   if (!cidade && (!est.regiao || est.regiao.nome !== 'entregas')) {
     const comLocal = est.paradas.filter(p => p.lat != null && p.lng != null);
@@ -181,7 +181,7 @@ function guardarBuscaDaLista(alvo: Parada[], achadas: Map<string, Ponto | null>,
       id: crypto.randomUUID(), motorista, origem, quando: new Date(), versao: __VERSAO__.id, paradas: e().paradas.length,
       pendentes: alvo.map(p => ({id: p.id, achada: achadas.get(p.id) || null, lat: p.lat, lng: p.lng, fonte: p.fonte})), medicao,
     }));
-  } catch {}
+  } catch { /* o registro da busca é medição nossa: falhar não pode atrapalhar a busca */ }
 }
 
 // As longe da planilha, e o ponto genérico que nem o censo nem as outras entregas do bairro
@@ -198,7 +198,7 @@ async function levarAoBairroPeloMapa(soGenericas = false): Promise<{longe: numbe
       const c = await centroDoBairro(p.bairro!, cidadeDaParada(p, e().cidade));
       if (!c || haversine(c, centro) >= 20000) continue;
       if (p.pontoGenerico) { levarGenericaAoBairro(p, c); n.genericas++; } else { moverParaOBairro(p, c, p.bairro!); n.longe++; }
-    } catch {}
+    } catch { /* o bairro não veio: esta fica onde está, e as outras seguem */ }
   }
   if (n.longe || n.genericas) desatualizarRota(true);
   return n;
@@ -240,7 +240,7 @@ async function genericasNoLugar(): Promise<number> {
     try {
       const [c] = await geocodificar(p.texto, {cidade: cidadeDaParada(p, e().cidade), perto: centroDasEntregas(), bairro: p.bairro || ''});
       if (c && NA_RUA.has(c.precisao)) { levarGenericaParaARua(p, c); n++; }
-    } catch {}
+    } catch { /* a busca falhou: esta fica no bairro, e as outras seguem */ }
   }
   n += moverGenericasPeloBairro(e().paradas).length;
   if (n) desatualizarRota(true);
@@ -409,7 +409,7 @@ async function lerCompartilhado() {
       else files.push(await r.blob());
       await cache.delete(req);
     }
-  } catch {}
+  } catch { /* sem o cache do compartilhamento: segue com o que já leu */ }
   // tira o ?compartilhado da barra sem apagar o passo do voltar que está nesta entrada: com null,
   // fechar o menu caía num estado vazio, e o app avisava que ia sair
   history.replaceState(history.state, '', location.pathname);
