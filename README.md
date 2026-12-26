@@ -144,8 +144,12 @@ Pela tela de Endereços ou compartilhando com o app no Android:
 - **O que a restauração não traz igual:** o id que o banco gera (marcas, passagens, lixeira e as outras com `id`
   numérico) volta renumerado. As passagens das portas separadas são traduzidas para os ids novos. A lixeira volta
   com as linhas inteiras, mas o "Devolver" dela não é confiável no banco restaurado: a linha volta com o id antigo,
-  que pode já ser de outra marca. Aí ela não entra, e o registro da lixeira é apagado do mesmo jeito (visto em 25/12
-  em dois Supabase locais, com uma marca e uma passagem). O arquivo do backup guarda os ids originais.
+  que pode já ser de outra marca. Aí ela não entra (visto em 25/12 em dois Supabase locais, com uma marca e uma
+  passagem). Desde a 048, o registro fica na lixeira e o Admin diz "Nada voltou"; antes ele era apagado do mesmo
+  jeito. O arquivo do backup guarda os ids originais.
+- **O Devolver da lixeira** (048) só tira o registro quando todas as linhas voltaram. Quando volta parte, o registro
+  fica só com as que não voltaram, e o Admin diz "Voltou 1 de 2". Uma passagem não volta quando o mesmo motorista já
+  tem outra no mesmo lugar e dia.
 
 ## Trava contra vazar dado
 

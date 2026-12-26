@@ -104,6 +104,19 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   recuperar o sistema após uma perda, essa diferença importa"). O conserto é restaurar mantendo os ids, o que
   precisa de migração (uma função só para a chave de serviço) ou de acesso SQL ao banco de destino. Junto: o Devolver
   não apagar o registro quando nada voltou, e repor `perfis.conferir`, que a restauração também não traz.
+  **Levantamento de 26/12, aprovado pelo dono em dois PRs, nesta ordem, uma migração de cada vez:**
+  1. **O Devolver honesto (048, branch `devolver-honesto`).** O defeito vale também na produção: a 039 apagava o
+     registro da lixeira mesmo quando a linha não entrava (passagem do mesmo motorista no mesmo lugar e dia), e o
+     Desfazer de 15 s dizia "Devolvida" sem olhar. Num banco restaurado era pior: a reposição de `pendente`/`disputa`
+     casava pelo id e escrevia por cima da outra linha com aquele id. Medido em 26/12, só leitura: os 6 registros da
+     lixeira de produção são marcas, e os 6 voltariam inteiros. Agora o registro só sai quando tudo volta, fica só com
+     o que não voltou, e o Admin diz "Nada voltou" ou "Voltou 1 de 2". Teste de banco (4 sabotagens, 4 derrubam) e
+     e2e (2 sabotagens, 2 derrubam). **Antes do merge:** o dono roda a 048, e um registro de teste na lixeira de
+     produção prova o caso das duas passagens no mesmo dia.
+  2. **Restaurar mantendo os ids (049)**, só depois do 1 validado na produção: a função só da chave de serviço, com lista
+     fechada de tabelas e o ajuste da numeração; a conferência compara `perfis.conferir`; testar se o Supabase aceita
+     criar a conta com o mesmo id; e o passo a passo de uma recuperação de verdade no README.
+  - **Para depois:** a senha dos motoristas numa recuperação de verdade (o e-mail de troca do Supabase, não conferido).
   **Conferido no backup das 21h de 25/12** (pasta `2026-12-26`, a data em UTC): os 19 arquivos de tabela mais o de
   contas; em cada tabela, o arquivo, o resumo e a produção lida às 21h30 têm o mesmo número de linhas; a lixeira
   (6 registros) é igual à da produção, com o que cada um guarda; portas separadas, relatos e só-hoje estão vazias

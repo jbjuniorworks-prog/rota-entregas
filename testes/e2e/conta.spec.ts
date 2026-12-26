@@ -1066,9 +1066,12 @@ test.describe('administrador', () => {
     });
 
     // 07/12, dono: apagar com volta. O que eu apagava por script guardando a linha antes, agora no Admin, com a lixeira
-    // da 039. A nuvem falsa faz o que a 039 faz: tira a linha da tabela e põe de volta com o mesmo id.
-    function comLixeira(nuvem: NuvemFalsa) {
-      const lixo = new Map<number, {tabela: string; linhas: any[]; apagado_em: string}>();
+    // da 039. A nuvem falsa faz o que a 039 e a 048 fazem: tira a linha da tabela e põe de volta com o mesmo id; a que
+    // não entra (o id já usado, ou a passagem do mesmo motorista no mesmo lugar e dia) fica no registro da lixeira.
+    function comLixeira(nuvem: NuvemFalsa, lixo = new Map<number, {tabela: string; linhas: any[]; apagado_em: string}>()) {
+      nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
+      const ocupada = (tabela: string, x: any) => (nuvem.tabelas[tabela] || []).some((o: any) => o.id === x.id
+        || (tabela === 'observacoes' && x.dia && o.dia === x.dia && o.chave_lugar === x.chave_lugar && o.motorista_id === x.motorista_id));
       return {
         apagar_com_volta: (c: {tabela_: string; ids: number[]}) => {
           const linhas = (nuvem.tabelas[c.tabela_] || []).filter((x: any) => c.ids.includes(x.id));
@@ -1080,10 +1083,11 @@ test.describe('administrador', () => {
         },
         devolver_da_lixeira: (c: {lixo: number}) => {
           const l = lixo.get(c.lixo)!;
-          nuvem.tabelas[l.tabela] = [...nuvem.tabelas[l.tabela] || [], ...l.linhas];
-          lixo.delete(c.lixo);
+          const voltam = l.linhas.filter(x => !ocupada(l.tabela, x)), ficam = l.linhas.filter(x => !voltam.includes(x));
+          nuvem.tabelas[l.tabela] = [...nuvem.tabelas[l.tabela] || [], ...voltam];
+          if (ficam.length) lixo.set(c.lixo, {...l, linhas: ficam}); else lixo.delete(c.lixo);
           nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
-          return l.linhas.length;
+          return voltam.length;
         },
       };
     }
@@ -1133,6 +1137,42 @@ test.describe('administrador', () => {
       await expect(aviso(page)).toContainText('Devolvida');
       await expect(lixeira.locator('[data-apagada]'), 'saiu da lixeira').toHaveCount(0);
       expect(nuvem.tabelas.observacoes.map((o: any) => o.id)).toEqual([77]);
+    });
+
+    // 26/12 (048): a 039 tirava o registro da lixeira mesmo quando a linha não entrava, e o Desfazer dizia "Devolvida"
+    test('o Desfazer que não consegue devolver diz que nada voltou, e a passagem continua na lixeira', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      nuvem.tabelas.observacoes[0].dia = '2026-12-06';
+      page.on('dialog', d => d.accept());
+      await h.locator('[data-passagem]').getByRole('button', {name: 'Apagar'}).click();
+      await expect(h.locator('[data-passagem]')).toHaveCount(0);
+      // a passagem do mesmo motorista no mesmo lugar e dia, chegada depois da exclusão
+      nuvem.tabelas.observacoes.push({id: 78, chave_lugar: RUA_DAS_FLORES, motorista_id: 'm1', dia: '2026-12-06', criado_em: '2026-12-06T16:00:00Z', precisao_m: 5, ...NA_PORTA});
+      await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+      await expect(aviso(page)).toContainText('Nada voltou');
+      const lixeira = page.locator('[data-secao="Apagadas pelo Admin"]');
+      await lixeira.locator('summary').click();
+      await expect(lixeira.locator('[data-apagada="9"]'), 'continua na lixeira').toContainText('Passagem do GPS · 49000106|900');
+    });
+
+    test('o Devolver que traz só parte diz quantas voltaram, e a que não voltou continua na lixeira', async ({page, nuvem}) => {
+      const dia = '2026-12-06';
+      const passagem = (id: number, chave: string, criado_em = '2026-12-06T15:00:00Z') =>
+        ({id, chave_lugar: chave, motorista_id: 'm1', dia, criado_em, precisao_m: 8, ...NA_PORTA});
+      nuvem.tabelas.perfis = [{id: 'm1', nome: 'Pedro', papel: 'motorista', ativo: true}];
+      nuvem.tabelas.observacoes = [passagem(90, RUA_DAS_FLORES, '2026-12-06T17:00:00Z')];
+      nuvem.rpc = comLixeira(nuvem, new Map([[20, {tabela: 'observacoes', apagado_em: '2026-12-06T16:00:00Z',
+        linhas: [passagem(77, RUA_DAS_FLORES), passagem(78, '49000106|950')]}]]));
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const lixeira = page.locator('[data-secao="Apagadas pelo Admin"]');
+      await lixeira.locator('summary').click();
+      const apagada = lixeira.locator('[data-apagada="20"]');
+      await expect(apagada).toContainText('Passagens do GPS (2) · 49000106|900');
+      await apagada.getByRole('button', {name: 'Devolver'}).click();
+      await expect(aviso(page)).toContainText('Voltou 1 de 2. A outra continua em "Apagadas pelo Admin".');
+      await expect(apagada, 'ficou só a que não voltou').toContainText('Passagem do GPS · 49000106|900');
+      expect(nuvem.tabelas.observacoes.map((o: any) => o.id).sort()).toEqual([78, 90]);
     });
 
     test('o histórico procura o endereço no Google Maps, com o bairro e a cidade do CEP, mesmo sem rota aberta', async ({page, nuvem}) => {

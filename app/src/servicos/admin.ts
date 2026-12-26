@@ -687,10 +687,26 @@ export async function apagarComVolta(tabela: TabelaDaLixeira, ids: number[]): Pr
   if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
   return typeof data === 'number' ? data : null;
 }
-export async function devolverDaLixeira(lixo: number): Promise<number> {
+// Com a 048, o que não voltou continua no registro da lixeira: quantas ficaram se lê nele, depois da volta.
+// A leitura que falha depois da volta não vira "Não deu certo": a volta já aconteceu, só não se sabe o que ficou.
+export interface Devolvidas {voltaram: number; ficaram: number | null}
+export async function devolverDaLixeira(lixo: number): Promise<Devolvidas> {
   const {data, error} = await cliente().rpc('devolver_da_lixeira', {lixo});
   if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
-  return (data as number) || 0;
+  const voltaram = (data as number) || 0;
+  try {
+    const resto = await cliente().from('lixeira').select('linhas').eq('id', lixo).maybeSingle();
+    if (resto.error) return {voltaram, ficaram: null};
+    return {voltaram, ficaram: (resto.data?.linhas as unknown[] | undefined)?.length || 0};
+  } catch { /* sem rede depois da volta: a mesma resposta de quando a leitura é recusada */
+    return {voltaram, ficaram: null};
+  }
+}
+export function textoDaVolta({voltaram, ficaram}: Devolvidas): string {
+  if (ficaram === null) return `Voltaram ${voltaram}. Veja em "Apagadas pelo Admin" se alguma ficou lá.`;
+  if (!voltaram) return 'Nada voltou: já existe outra linha no lugar dela (a passagem, do mesmo motorista naquele dia). Continua em "Apagadas pelo Admin".';
+  if (!ficaram) return 'Devolvida: voltou como era.';
+  return `Voltou ${voltaram} de ${voltaram + ficaram}. ${ficaram === 1 ? 'A outra continua' : 'As outras continuam'} em "Apagadas pelo Admin".`;
 }
 export interface Apagada {
   id: number;
