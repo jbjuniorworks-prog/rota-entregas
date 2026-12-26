@@ -128,7 +128,7 @@ Pela tela de Endereços ou compartilhando com o app no Android:
 
 ## Backup
 
-- `npm run backup` grava as contas (id, e-mail e nome) e as 19 tabelas das migrações em
+- `npm run backup` grava as contas (id, e-mail e nome) e as 20 tabelas das migrações em
   `OneDrive/backups/rota-entregas/<data>/`, ou na pasta de `BACKUP_DIR` (arquivos `.ndjson.gz` + `resumo.json` com
   contagem e soma de verificação). A lista fica em `ferramentas/banco.mjs`, e o teste `backup.test.ts` quebra se uma
   migração criar tabela que não está nela nem tem a exclusão explicada. Guarda os
@@ -136,20 +136,45 @@ Pela tela de Endereços ou compartilhando com o app no Android:
   "Backup rota-entregas" (`ferramentas/backup-diario.cmd`).
 - `npm run restaurar` devolve o último backup num **projeto Supabase de teste**
   (`SUPABASE_URL_DESTINO` e `SUPABASE_SERVICE_ROLE_KEY_DESTINO` no `.env`), recriando as
-  contas por e-mail, e compara linha a linha com o que foi salvo. `--so-conferir` só compara.
+  contas com o mesmo id e e-mail (e senha nova), e compara linha a linha com o que foi salvo. `--so-conferir` só compara.
   Backup que nunca foi restaurado não conta como backup: a conferência compara o conteúdo
   linha a linha (não só a contagem) e diz qual linha falta. No fim ele **apaga os dados do
   projeto de teste** e as contas que criou, para não deixar cópia de endereço de cliente
   parada lá; `--manter` guarda, e `--limpar` apaga sem restaurar.
-- **O que a restauração não traz igual:** o id que o banco gera (marcas, passagens, lixeira e as outras com `id`
-  numérico) volta renumerado. As passagens das portas separadas são traduzidas para os ids novos. A lixeira volta
-  com as linhas inteiras, mas o "Devolver" dela não é confiável no banco restaurado: a linha volta com o id antigo,
-  que pode já ser de outra marca. Aí ela não entra (visto em 25/12 em dois Supabase locais, com uma marca e uma
-  passagem). Desde a 048, o registro fica na lixeira e o Admin diz "Nada voltou"; antes ele era apagado do mesmo
-  jeito. O arquivo do backup guarda os ids originais.
+- **Os ids voltam iguais** (049). As tabelas com id gerado pelo banco vão pela `restaurar_linhas`, que só a chave de
+  serviço chama: ela insere com o id de antes, deixa os gatilhos de inserção desligados durante a cópia (restaurar é
+  copiar, não repetir os eventos) e acerta a numeração para a próxima linha não pegar um número já usado, contando
+  também as marcas e passagens da lixeira. Por isso a lixeira e as portas separadas apontam para as linhas certas, e o
+  Devolver funciona no banco restaurado. A conferência compara o id dessas tabelas, o id das contas e o `conferir` de
+  cada motorista. O que não volta igual: a senha das contas (o backup não a tem) e o id dos pacotes, que é um uuid que
+  nada referencia. Testado em 26/12 em dois Supabase locais (Docker), com dados inventados.
 - **O Devolver da lixeira** (048) só tira o registro quando todas as linhas voltaram. Quando volta parte, o registro
   fica só com as que não voltaram, e o Admin diz "Voltou 1 de 2". Uma passagem não volta quando o mesmo motorista já
   tem outra no mesmo lugar e dia.
+
+## Recuperar o sistema depois de uma perda
+
+Se o projeto do Supabase se perder ou ficar inutilizável, o caminho é montar um projeto novo com o último backup. O
+`npm run restaurar` faz a cópia e a conferência, mas foi feito para o ensaio: sem `--manter`, ele **apaga tudo o que
+restaurou** no fim.
+
+1. Criar um projeto novo no Supabase e, no SQL Editor dele, rodar `supabase/banco-inteiro.sql` (traz até a 049).
+2. Em Authentication > Sign In / Providers, desligar "Allow new users to sign up". O resto das configurações do painel
+   também não está no backup, que leva só as tabelas e as contas.
+3. No `.env`, pôr o projeto novo em `SUPABASE_URL_DESTINO` e `SUPABASE_SERVICE_ROLE_KEY_DESTINO`. O `SUPABASE_URL` de
+   antes pode ficar: se não responder, a restauração segue sem a contagem de lá.
+4. `npm run restaurar -- <pasta do backup> --manter` (sem a pasta, usa o último). Cada conta criada sai na tela com a
+   **senha nova**, na hora em que é criada: guarde. As contas voltam com o mesmo id, e o celular de cada motorista
+   reconhece a conta dele depois de entrar de novo. Confira o "✅ Restauração conferida" no fim.
+5. Dar a cada motorista a senha nova dele (e ao dono a dele).
+6. Trocar o endereço e a chave pública em `app/src/servicos/nuvem.ts` pelos do projeto novo, e publicar.
+7. No `.env`, pôr o projeto novo também em `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, para o backup das 21h ler dele.
+
+O que se perde: o que já estava na nuvem antiga e não entrou no último backup das 21h não volta. O que ainda estava na
+fila de um celular fica lá: a fila é de cada conta (`logica/guarda.ts`), a conta volta com o mesmo id, e o que ela
+manda aponta para a rota (que volta com o mesmo id) e para o código do pacote, não para o id dele. Pelo código, ela
+sobe para o projeto novo depois que o motorista entra de novo no app que aponta para ele. Isso não foi testado num
+celular.
 
 ## Trava contra vazar dado
 
