@@ -12,7 +12,8 @@ logo abaixo, fica como registro.
 
 **Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
 mergeados em 25/12 com o CI verde. O aviso automático de erro foi levantado e aprovado em três PRs (item logo
-abaixo); o PR 1, escudos e registro no celular, está no #191, sem merge. O resto ficou proposto, sem código.
+abaixo); o PR 1, escudos e registro no celular, foi mergeado no #191 (eb82b34) e publicado em 25/12. O backup das
+21h de 25/12 saiu com as 19 tabelas e foi conferido. O resto ficou proposto, sem código.
 
 **Aprovado, medido antes de fazer:**
 1. **A pergunta no Entreguei: "a porta é aqui?"** (aprovada pelo dono em 15/12). Porta verificada, entrega com
@@ -27,7 +28,8 @@ abaixo); o PR 1, escudos e registro no celular, está no #191, sem merge. O rest
    rodar offline nem duplicar. **Feito no #184, mergeado em 24/12** (4d2a55d), com a 046 rodada pelo dono antes e
    conferida (a coluna, a tabela vazia e as duas funções respondem; o gatilho não se confere pela API): a conta no
    servidor, 30 m entre as duas e 30 m da porta, e o botão "Juntar à porta do número". Só vale daqui para a frente: a
-   primeira separação precisa de duas entregas novas, em dias diferentes. Ler `portas_separadas` em alguns dias.
+   primeira separação precisa de duas entregas novas, em dias diferentes. Ler `portas_separadas` em alguns dias (em
+   25/12, às 21h: vazia na produção e no backup).
    **Visto no celular isolado em 24/12** (banco falso no PC, nada na produção): a próxima
    importação mostra a entrada separada como estimativa, a porta geral fica, e o Juntar não é desfeito na planilha
    seguinte. O celular achou dois defeitos, corrigidos no mesmo PR: o aviso e o cartão chamavam a porta separada de
@@ -80,7 +82,7 @@ abaixo); o PR 1, escudos e registro no celular, está no #191, sem merge. O rest
 Medido no PC: build local com a nuvem falsa dos testes, `rota-d.xlsx` (80 paradas), tela de 412×915 e o Chrome com a
 CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava ligado: nada aqui foi medido num celular.
 
-**Aberto para revisão (dono, 25/12: "dois PRs separados, sem merge"):**
+**Mergeados em 25/12** (dono: "dois PRs separados, sem merge"; o merge veio depois, com o CI verde):
 - **O lag do GPS** (#188). Cada leitura do GPS redesenha o app, e os pinos (`empilhar`) e o
   topo (`pinosDoDia`) comparam todas as paradas entre si. `mesmoNumeroNoCep` (#139, no ar desde 20/12) lia o endereço
   dos dois lados antes de olhar a distância. No experimento com a troca de ordem, cada leitura passou de 383 ms para
@@ -101,10 +103,14 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   recuperar o sistema após uma perda, essa diferença importa"). O conserto é restaurar mantendo os ids, o que
   precisa de migração (uma função só para a chave de serviço) ou de acesso SQL ao banco de destino. Junto: o Devolver
   não apagar o registro quando nada voltou, e repor `perfis.conferir`, que a restauração também não traz.
+  **Conferido no backup das 21h de 25/12** (pasta `2026-12-26`, a data em UTC): os 19 arquivos de tabela mais o de
+  contas; em cada tabela, o arquivo, o resumo e a produção lida às 21h30 têm o mesmo número de linhas; a lixeira
+  (6 registros) é igual à da produção, com o que cada um guarda; portas separadas, relatos e só-hoje estão vazias
+  também na produção.
 - **O aviso automático de erro, em três PRs** (aprovado em 25/12, nesta ordem). O levantamento reproduziu o pior
   caso: uma parada guardada sem o texto deixava o app branco ao abrir, e branco a cada abertura, sem botão para sair.
   Só o mapa tinha escudo, e nenhum erro solto ficava registrado.
-  1. **Escudos e registro no celular** (#191, sem merge). Escudo na raiz, no topo, no painel (onde abre o Admin) e
+  1. **Escudos e registro no celular** (#191, no ar). Escudo na raiz, no topo, no painel (onde abre o Admin) e
      em cada janela, com socorro de texto fixo e "Tentar de novo". O erro que um escudo pega entra no registro como
      de desenho e segue para o console e o teste de tela, que continua falhando com ele (um `test.fail` cobra isso).
      O registro (`logica/erros.ts`) guarda o erro solto e a promessa recusada, limpos de aspas, de `Key (...)=(...)`,
@@ -117,13 +123,23 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      de volta o socorro some. A pedido do dono, a limpeza ganhou teste com e-mail, valor do Postgres e telefone, e o
      teste achou o valor com parênteses dentro vazando o resto; consertado no mesmo PR. Para depois: com o topo caído,
      o botão do Mais some junto; o escudo do mapa diz "Não consegui carregar o mapa" também quando ele caiu ao desenhar.
-     Depois do merge, deixar o registro rodar alguns dias antes de decidir o "Abrir sem a rota".
+     O registro é só local: deixá-lo rodar alguns dias dá amostras dos aparelhos que der para inspecionar, não a
+     frequência de erros na equipe inteira, que só vem com o envio (2 e 3).
   2. **Envio automático**: fila separada que só anda com a do motorista vazia; o relato do Mais leva os últimos
      erros; a recusa do banco antes da 047 sai calada, sem contar como pendência.
   3. **A 047 e o quadro no Admin**: o dono roda a migração antes do merge; a tabela entra na lista do backup (o teste
      do #189 cobra).
-  O botão "Abrir sem a rota (ela fica guardada)" espera o registro mostrar se o estado que quebra a cada abertura
-  acontece de fato.
+  O botão "Abrir sem a rota (ela fica guardada)" fica fora dos três. O registro local só mostra se o estado que quebra
+  a cada abertura acontece nos aparelhos inspecionados; quantas vezes acontece na equipe, só o envio mostra.
+- **O `_leaflet_pos` no CI do main do #190** (25/12). Teste frágil: `comercial.spec.ts` tocava em Sair logo depois do
+  `montar`, ainda na animação de zoom, e o Leaflet 1.9.4 encerra o zoom por um timer de 250 ms que roda depois do
+  `remove()` e lê o painel apagado. Visto 1 vez em 361 rodadas do CI desde 07/11; no PC, nenhuma em 91 rodadas do
+  teste (40 sozinho, 40 com a CPU 4x mais lenta, 10 com o arquivo repetido e 1 no conjunto completo). O conserto do
+  teste está no #193 (o `trocarPara` espera o zoom acabar), sem merge. A mesma corrida no app (o Sair, ou a sessão
+  que acaba, no meio de um zoom) está na #192, sem conserto: pelo código, o erro não muda a tela, mas entra no
+  registro local.
+- **Outro teste que já falhou duas vezes seguidas no CI:** `mapa.spec.ts`, "o toque no ponto de um condomínio abre as
+  que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Não investigado.
 
 **Proposto, sem código:**
 - **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
