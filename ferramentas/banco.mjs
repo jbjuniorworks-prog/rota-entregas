@@ -1,10 +1,12 @@
 import {readFileSync} from 'node:fs';
 
 // Todas as tabelas. Duas vezes o backup disse "todas" e não levou as criadas depois desta lista: de 21/09 a 21/10 os
-// lugares e mais três, e até 25/12 as nove da 031 à 046 (a lixeira e as portas separadas entre elas).
+// lugares e mais três, e até 25/12 as nove da 031 à 046 (a lixeira e as portas separadas entre elas). A 047 entrou
+// junto com a tabela: o backup.test.ts cobra.
 export const TABELAS = ['perfis', 'rotas', 'pacotes', 'correcoes', 'observacoes', 'ruas',
   'lugares', 'reclamacoes', 'uso_dos_botoes', 'buscas_de_lista',
-  'comerciais', 'comentarios', 'relatos', 'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas'];
+  'comerciais', 'comentarios', 'relatos', 'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas',
+  'erros_do_celular'];
 
 // Tabela das migrações que não vai no backup, com o motivo. O teste (backup.test.ts) cobra que toda tabela das
 // migrações esteja em TABELAS ou aqui: a próxima tabela esquecida quebra o teste.
@@ -34,6 +36,7 @@ export const ESSENCIA = {
   lixeira: l => [l.tabela, l.apagado_em, json((l.linhas || []).map(({motorista_id, ...resto}) => resto))].join('|'),
   so_hoje: l => [l.id_cliente, l.chave_lugar, l.chave_unidade, l.metros, l.criado_em].join('|'),
   entradas: l => [l.id_cliente, l.chave_lugar, json(l.trecho), l.criado_em].join('|'),
+  erros_do_celular: l => [l.dia, l.primeiro, l.assinatura, l.vezes, l.ultimo, l.tela, l.versao, json(l.pilha)].join('|'),
   // As passagens são ids de observacoes, que o banco renumera ao restaurar: compara-se a passagem a que cada id aponta
   // (contexto.passagem), não o número.
   portas_separadas: (l, contexto) => [l.chave_entrada, l.chave_lugar, l.lat, l.lng, l.criado_em, l.juntada_em, !!l.juntada_por,
