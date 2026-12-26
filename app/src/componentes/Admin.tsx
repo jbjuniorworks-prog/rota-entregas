@@ -534,7 +534,8 @@ function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
   if (lixo == null) { status(msg, 4000); return; }
   status(msg, 15000, async () => {
     status('Devolvendo…');
-    await tentar(() => Adm.devolverDaLixeira(lixo), 'Devolvida: voltou como era.');
+    const r = await tentar(() => Adm.devolverDaLixeira(lixo));
+    if (r) status(Adm.textoDaVolta(r), 6000);
     depois();
   });
 }
@@ -754,9 +755,9 @@ function Apagadas() {
   const {ocupado, correr, fazendo} = useTrabalho();
   const ler = () => { setR('lendo'); Adm.lixeira().then(setR, err => setR({erro: (err as Error).message})); };
   const devolver = async (a: Adm.Apagada) => {
-    const n = await correr('devolver' + a.id, () => Adm.devolverDaLixeira(a.id));
-    if (n === undefined) return;
-    status(n ? 'Devolvida: voltou como era.' : 'Nada voltou: já havia uma passagem do mesmo motorista naquele dia.', 6000);
+    const r = await correr('devolver' + a.id, () => Adm.devolverDaLixeira(a.id));
+    if (r === undefined) return;
+    status(Adm.textoDaVolta(r), 6000);
     ler();
   };
   return <details data-secao="Apagadas pelo Admin" onToggle={ev => { if ((ev.currentTarget as HTMLDetailsElement).open && r === 'fechada') ler(); }}>
@@ -765,7 +766,9 @@ function Apagadas() {
     {typeof r === 'object' && !Array.isArray(r) && <div className="aviso">Não consegui ler a lixeira: {r.erro}</div>}
     {Array.isArray(r) && !r.length && <div className="info">Nada apagado pelo Admin.</div>}
     {Array.isArray(r) && r.map(a => <div className="item" key={a.id} data-apagada={a.id}>
-      <div className="orig">{a.tabela === 'correcoes' ? 'Marca' : 'Passagem do GPS'}{a.linhas.length > 1 ? `s (${a.linhas.length})` : ''} · {a.linhas[0]?.chave_lugar}</div>
+      <div className="orig">{a.linhas.length > 1
+        ? (a.tabela === 'correcoes' ? 'Marcas' : 'Passagens do GPS') + ` (${a.linhas.length})`
+        : (a.tabela === 'correcoes' ? 'Marca' : 'Passagem do GPS')} · {a.linhas[0]?.chave_lugar}</div>
       <div className="achado">Apagada em {dataHora(a.apagado_em)} · feita em {a.linhas[0] ? dataHora(a.linhas[0].criado_em) : '?'}</div>
       <div className="linha">
         {a.linhas[0] && <button className="btn peq" onClick={() => mostrarNoMapa(a.linhas.map(x => ({lat: x.lat, lng: x.lng, rotulo: a.tabela === 'correcoes' ? 'M' : 'G', texto: `Apagada · ${x.chave_lugar}`, cor: '#6b7280'})))}>Ver no mapa</button>}
