@@ -150,6 +150,14 @@ export function marcarErrosEnviados(g: Guarda, foram: ErroGuardado[]) {
   g.gravar(CHAVES.errosEnviados, depois);
 }
 
+// Os últimos erros no relato do Mais: quem lê o relato vê o que quebrou perto dele. Só a assinatura e a contagem,
+// que o contexto do relato tem limite de tamanho no banco (035). O registro já fica do visto por último.
+export const ERROS_NO_RELATO = 5;
+export function ultimosErros(g: Guarda): {assinatura: string; origem: string; tela: string; versao: string; vezes: number; ultimo: number}[] {
+  return g.ler<ErroGuardado[]>(CHAVES.erros, []).slice(0, ERROS_NO_RELATO)
+    .map(x => ({assinatura: String(x.assinatura).slice(0, 160), origem: x.origem, tela: x.tela, versao: x.versao, vezes: x.vezes, ultimo: x.ultimo}));
+}
+
 // Os ouvintes da janela. Não cancelam o evento: o console e o teste de tela continuam vendo o erro.
 export function ouvirErros(alvo: Pick<EventTarget, 'addEventListener'>, registrar: (erro: unknown, origem: ErroGuardado['origem']) => boolean) {
   alvo.addEventListener('error', ev => {

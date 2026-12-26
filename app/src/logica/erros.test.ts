@@ -1,4 +1,4 @@
-import {criarRegistroDeErros, ERROS_POR_SESSAO, errosParaEnviar, limparPilha, marcarErrosEnviados, limparTexto, ouvirErros, TIPOS_GUARDADOS, type ErroGuardado} from './erros';
+import {criarRegistroDeErros, ERROS_NO_RELATO, ERROS_POR_SESSAO, errosParaEnviar, limparPilha, marcarErrosEnviados, ultimosErros, limparTexto, ouvirErros, TIPOS_GUARDADOS, type ErroGuardado} from './erros';
 import {CHAVES, guardaEm, type Guarda} from './guarda';
 
 function memoria(): Storage {
@@ -198,5 +198,13 @@ describe('o que vai para a nuvem', () => {
     marcarErrosEnviados(g, errosParaEnviar(g));
     r.registrar(erro('a'), 'erro');
     expect(errosParaEnviar(g).map(x => [x.mensagem, x.vezes])).toEqual([['a', 1]]);
+  });
+
+  it(`o relato leva os ${ERROS_NO_RELATO} últimos, do mais novo, só com a assinatura e a contagem`, () => {
+    const {g, r} = novo();
+    for (let i = 0; i < 8; i++) r.registrar(erro('e' + i), 'erro');
+    const u = ultimosErros(g);
+    expect(u.map(x => x.assinatura)).toEqual(['e7', 'e6', 'e5', 'e4', 'e3'].map(m => `Error: ${m} @ ?`));
+    expect(Object.keys(u[0]).sort()).toEqual(['assinatura', 'origem', 'tela', 'ultimo', 'versao', 'vezes']);
   });
 });

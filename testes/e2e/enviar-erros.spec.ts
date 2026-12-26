@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, expect, test, type NuvemFalsa} from './apoio';
+import {abrir, aviso, expect, menu, test, type NuvemFalsa} from './apoio';
 
 // O envio dos erros de JavaScript do celular (047), o passo 2 do levantamento de 25/12. O registro (escudo.spec.ts)
 // guardava no aparelho; aqui ele chega ao banco, sem atrapalhar o motorista e sem o dado do cliente.
@@ -59,5 +59,19 @@ test('sem a 047 no banco, o erro espera no celular sem aviso nem "para enviar"',
   expect(pedidos).toBe(1);
   expect(await jaEnviados(page)).toEqual({});
   await expect(page.getByText(/recusou um envio|para enviar/)).toHaveCount(0);
+  erros.length = 0;
+});
+
+test('o relato do Mais leva os últimos erros do celular', async ({page, nuvem, erros}) => {
+  await abrir(page);
+  await lancar(page, 'quebrou ao tocar no pino');
+  await expect.poll(() => erros.length).toBe(1);
+  await menu(page, 'Mandar dúvida ou problema');
+  await page.getByLabel('O relato').fill('O app travou no pino');
+  await page.getByRole('button', {name: 'Mandar', exact: true}).click();
+  await expect(aviso(page)).toContainText('Relato guardado.');
+  const relatos = () => nuvem.pedidos.filter(p => p.caminho === 'rpc/relatar').map(p => (p.corpo as {contexto_: {erros: {assinatura: string; vezes: number}[]}}).contexto_);
+  await expect.poll(() => relatos().length, {timeout: 20_000}).toBe(1);
+  expect(relatos()[0].erros).toEqual([expect.objectContaining({vezes: 1, assinatura: expect.stringContaining('Error: quebrou ao tocar no pino @ ')})]);
   erros.length = 0;
 });
