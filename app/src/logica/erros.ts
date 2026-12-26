@@ -2,8 +2,8 @@ import {CHAVES, type Guarda} from './guarda';
 import {hojeLocal} from './uso';
 
 // O registro dos erros de JavaScript no celular (levantamento de 25/12). Até aqui um erro solto, de botão, de
-// timer ou de promessa, não chegava a ninguém, e um erro de desenho apagava a tela sem deixar rastro. Por ora o
-// registro fica só no celular: o envio para a nuvem é o passo seguinte, e é com ele que o dado sai do aparelho.
+// timer ou de promessa, não chegava a ninguém, e um erro de desenho apagava a tela sem deixar rastro. O
+// registro fica no celular, e a fila o manda à nuvem quando o trabalho do motorista já foi (errosParaEnviar, 047).
 //
 // Ele roda justamente quando algo deu errado, então não pode piorar nada: não redesenha a tela, não mostra aviso,
 // não mexe na rota nem na fila, e nunca deixa escapar o erro de si mesmo.
@@ -125,6 +125,29 @@ export function criarRegistroDeErros(g: Guarda, contexto: () => Contexto, agora:
   }
 
   return {registrar, guardados: ler};
+}
+
+// O envio (047). A fila entrega pelo menos uma vez, então cada tipo vai com o acumulado do dia, e o banco fica com o
+// maior: reenviado depois de uma falha de rede, não conta em dobro. Um tipo é a entrada do registro; o `primeiro`
+// separa a que saiu pelo limite de 20 e voltou no mesmo dia, que recomeça a contar do 1.
+const chaveDoEnvio = (x: ErroGuardado) => `${x.dia}|${x.primeiro}|${x.assinatura}`;
+
+/** Os tipos do registro com mais vezes do que já chegaram à nuvem. */
+export function errosParaEnviar(g: Guarda): ErroGuardado[] {
+  const enviados = g.ler<Record<string, number>>(CHAVES.errosEnviados, {});
+  return g.ler<ErroGuardado[]>(CHAVES.erros, []).filter(x => x.vezes > (enviados[chaveDoEnvio(x)] ?? 0));
+}
+
+// `foram`: os que o banco aceitou, com as vezes que levaram. Um que somou enquanto o pedido ia continua com mais
+// vezes do que chegou, e vai de novo no próximo envio. O que já saiu do registro sai daqui também.
+export function marcarErrosEnviados(g: Guarda, foram: ErroGuardado[]) {
+  const antes = g.ler<Record<string, number>>(CHAVES.errosEnviados, {}), depois: Record<string, number> = {};
+  const levaram = new Map(foram.map(x => [chaveDoEnvio(x), x.vezes]));
+  for (const x of g.ler<ErroGuardado[]>(CHAVES.erros, [])) {
+    const k = chaveDoEnvio(x), n = Math.max(antes[k] ?? 0, levaram.get(k) ?? 0);
+    if (n) depois[k] = n;
+  }
+  g.gravar(CHAVES.errosEnviados, depois);
 }
 
 // Os ouvintes da janela. Não cancelam o evento: o console e o teste de tela continuam vendo o erro.

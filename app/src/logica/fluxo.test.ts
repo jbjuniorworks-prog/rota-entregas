@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import XLSX from 'xlsx';
-import {BUSCAS_MAX, ErroNuvem, FILA_MAX, criarFila, operacoesDaPlanilha, type ClienteNuvem} from './fila';
+import {criarRegistroDeErros} from './erros';
+import {BUSCAS_MAX, ERROS_ESPERAM_A_MIGRACAO, ErroNuvem, FILA_MAX, criarFila, operacoesDaPlanilha, type ClienteNuvem} from './fila';
 import {CHAVES, backupRecente, carregarEstado, estadoVazio, guardaEm, guardadaDe, guardaNaMemoria, resetarDia, salvarEstado, trocarDeConta} from './guarda';
 import {adicionarDaPlanilha, adicionarLinhas, resumoPlanilha} from './importar';
 import {criarMemoria} from './memoria';
@@ -285,6 +286,8 @@ describe('guardar estado e reset do dia', () => {
 describe('fila da nuvem', () => {
   function servidor(falhas: {rede?: number; recusar?: string; buscaRede?: number; buscaRecusada?: boolean; aoRegistrarBusca?: () => void;
     comercial?: {como: 'rede' | 'ausente' | 'recusar'; vezes: number}; aoComercial?: () => void;
+    // os erros de JavaScript (047): sem sinal, sem a função (PGRST202) ou recusados, as primeiras `vezes`
+    erros?: {como: 'rede' | 'ausente' | 'recusar'; vezes: number}; aoErros?: () => void;
     // a conta da sessão em que o cliente nasceu, e se ela ainda é a da sessão e a dona do aparelho
     conta?: string; vale?: () => boolean; esperarComercial?: (o: string) => Promise<void>} = {}) {
     const chamadas: string[] = [];
@@ -337,6 +340,14 @@ describe('fila da nuvem', () => {
         if (falhas.buscaRecusada) throw new ErroNuvem('new row violates row-level security policy', false);
         chamadas.push('busca ' + ev.id);
         falhas.aoRegistrarBusca?.();
+      },
+      async registrarErros(lista) {
+        falhas.aoErros?.();
+        const f = falhas.erros;
+        if (f && f.vezes-- > 0) throw f.como === 'rede' ? new ErroNuvem('offline', true)
+          : f.como === 'ausente' ? new ErroNuvem('Could not find the function public.registrar_erros', false, true)
+            : new ErroNuvem('conta desativada', false);
+        chamadas.push('erros ' + lista.map(x => `${x.mensagem}=${x.vezes}`).sort().join(' '));
       },
     };
     return {c, chamadas};
@@ -636,6 +647,103 @@ describe('fila da nuvem', () => {
     expect(f.buscas()).toBe(1);
   });
 
+  // Os erros de JavaScript do celular (047): medição nossa, depois de tudo o que é do motorista e da busca.
+  describe('os erros do celular', () => {
+    const comErros = (g: ReturnType<typeof guardaNaMemoria>) => criarRegistroDeErros(g, () => ({tela: 'rota', versao: 'v1'}));
+    // erro sem pilha: a assinatura é o nome e a mensagem, e cada mensagem é um tipo
+    const erro = (mensagem: string) => { const e = new Error(mensagem); e.stack = ''; return e; };
+
+    it('saem depois da fila do motorista e da busca, todos num pedido', async () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g), {c, chamadas} = servidor();
+      r.registrar(erro('a'), 'erro');
+      r.registrar(erro('b'), 'promessa');
+      f.guardarBusca(busca('b1'));
+      f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1});
+      await f.enviar(c);
+      expect(chamadas).toEqual(['correcao x|1', 'busca b1', 'erros a=1 b=1']);
+    });
+    it('não contam no "N para enviar"', () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
+      r.registrar(erro('a'), 'erro');
+      expect(f.pendentes()).toBe(0);
+    });
+    it('o que já chegou não vai de novo; o que somou vai com o acumulado, não com a diferença', async () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g), {c, chamadas} = servidor();
+      r.registrar(erro('a'), 'erro');
+      r.registrar(erro('b'), 'erro');
+      await f.enviar(c);
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1 b=1']);
+      r.registrar(erro('a'), 'erro');
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1 b=1', 'erros a=3']);
+    });
+    it('o que somou enquanto o pedido ia vai no envio seguinte', async () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
+      const {c, chamadas} = servidor({aoErros: () => { if (!chamadas.length) r.registrar(erro('a'), 'erro'); }});
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1']);
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1', 'erros a=2']);
+    });
+    it('o que o motorista faz enquanto os erros vão sai no mesmo envio, depois deles', async () => {
+      let f: ReturnType<typeof criarFila>;
+      const g = guardaNaMemoria(), r = comErros(g);
+      const {c, chamadas} = servidor({aoErros: () => f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1})});
+      f = criarFila(g);
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1', 'correcao x|1']);
+    });
+    it('sem internet ficam, e vão quando a rede volta', async () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g), {c, chamadas} = servidor({erros: {como: 'rede', vezes: 1}});
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      expect(chamadas).toEqual([]);
+      await f.enviar(c);
+      expect(chamadas).toEqual(['erros a=1']);
+    });
+    it('sem a 047 no banco esperam guardados, sem aviso, e só tentam de novo passados 10 min', async () => {
+      vi.useFakeTimers();
+      try {
+        const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
+        let tentativas = 0;
+        const {c, chamadas} = servidor({erros: {como: 'ausente', vezes: 1}, aoErros: () => { tentativas++; }});
+        r.registrar(erro('a'), 'erro');
+        await f.enviar(c);
+        await f.enviar(c);
+        expect(tentativas).toBe(1);
+        expect(f.erro()).toBe('');
+        vi.advanceTimersByTime(ERROS_ESPERAM_A_MIGRACAO);
+        await f.enviar(c);
+        expect(chamadas).toEqual(['erros a=1']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+    it('recusados (conta desativada) saem calados e não voltam', async () => {
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
+      let tentativas = 0;
+      const {c, chamadas} = servidor({erros: {como: 'recusar', vezes: 1}, aoErros: () => { tentativas++; }});
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      await f.enviar(c);
+      expect(tentativas).toBe(1);
+      expect(chamadas).toEqual([]);
+      expect(f.erro()).toBe('');
+    });
+    it('a conta que trocou no meio do pedido não marca como enviado o registro da outra', async () => {
+      let vale = true;
+      const g = guardaNaMemoria(), r = comErros(g), f = criarFila(g);
+      const {c} = servidor({vale: () => vale, aoErros: () => { vale = false; }});
+      r.registrar(erro('a'), 'erro');
+      await f.enviar(c);
+      expect(g.ler(CHAVES.errosEnviados, {})).toEqual({});
+    });
+  });
+
   // Revisão de 24/11: com a fila cheia, o corte das 3.000 levava a que estava em envio, e ao fim do
   // envio o app tirava a seguinte, que nunca tinha ido. A que estava em envio foi; a seguinte tem de ir.
   it('com a fila cheia, a seguinte à que está em envio não some', async () => {
@@ -726,6 +834,7 @@ describe('desfazer correção já enviada', () => {
       tirarComercial: async () => {},
       comerciais: async () => [],
       registrarBusca: async () => {},
+      registrarErros: async () => {},
       abrirLinkDoMapa: async () => null,
       minhasMarcas: async () => ({passagens: [], correcoes: []}),
     };

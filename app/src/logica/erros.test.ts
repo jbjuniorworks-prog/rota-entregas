@@ -1,4 +1,4 @@
-import {criarRegistroDeErros, ERROS_POR_SESSAO, limparPilha, limparTexto, ouvirErros, TIPOS_GUARDADOS, type ErroGuardado} from './erros';
+import {criarRegistroDeErros, ERROS_POR_SESSAO, errosParaEnviar, limparPilha, marcarErrosEnviados, limparTexto, ouvirErros, TIPOS_GUARDADOS, type ErroGuardado} from './erros';
 import {CHAVES, guardaEm, type Guarda} from './guarda';
 
 function memoria(): Storage {
@@ -147,5 +147,56 @@ describe('os ouvintes da janela', () => {
     alvo.dispatchEvent(promessa);
     expect(vistos).toEqual([['solto', 'erro'], ['recusada', 'promessa']]);
     expect([erro.defaultPrevented, promessa.defaultPrevented]).toEqual([false, false]);
+  });
+});
+
+describe('o que vai para a nuvem', () => {
+  const novo = () => { const g = guardaEm(memoria()); let t = 1000; return {g, r: criarRegistroDeErros(g, ctx, () => t++)}; };
+  const erro = (m: string) => { const e = new Error(m); e.stack = ''; return e; };
+
+  it('vai o que nunca foi, e o que já foi não vai de novo', () => {
+    const {g, r} = novo();
+    r.registrar(erro('a'), 'erro');
+    expect(errosParaEnviar(g).map(x => x.mensagem)).toEqual(['a']);
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    expect(errosParaEnviar(g)).toEqual([]);
+  });
+
+  it('o que somou depois volta, com as vezes todas', () => {
+    const {g, r} = novo();
+    r.registrar(erro('a'), 'erro');
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    r.registrar(erro('a'), 'erro');
+    expect(errosParaEnviar(g).map(x => x.vezes)).toEqual([2]);
+  });
+
+  it('marcar o que levou 1 vez não apaga o 3 que já tinha chegado', () => {
+    const {g, r} = novo();
+    for (let i = 0; i < 3; i++) r.registrar(erro('a'), 'erro');
+    const tres = errosParaEnviar(g);
+    marcarErrosEnviados(g, tres);
+    marcarErrosEnviados(g, tres.map(x => ({...x, vezes: 1})));
+    expect(errosParaEnviar(g)).toEqual([]);
+  });
+
+  it('o tipo que saiu do registro pelo limite sai também da conta do que foi enviado', () => {
+    const {g, r} = novo();
+    r.registrar(erro('velho'), 'erro');
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    for (let i = 0; i < TIPOS_GUARDADOS; i++) r.registrar(erro('e' + i), 'erro');
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    const enviados = Object.keys(g.ler<Record<string, number>>(CHAVES.errosEnviados, {}));
+    expect(enviados).toHaveLength(TIPOS_GUARDADOS);
+    expect(enviados.some(k => k.includes('velho'))).toBe(false);
+  });
+
+  it('o tipo que saiu pelo limite e voltou no mesmo dia vai de novo, contando do 1', () => {
+    const {g, r} = novo();
+    r.registrar(erro('a'), 'erro');
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    for (let i = 0; i < TIPOS_GUARDADOS; i++) r.registrar(erro('e' + i), 'erro');
+    marcarErrosEnviados(g, errosParaEnviar(g));
+    r.registrar(erro('a'), 'erro');
+    expect(errosParaEnviar(g).map(x => [x.mensagem, x.vezes])).toEqual([['a', 1]]);
   });
 });
