@@ -394,7 +394,7 @@ function LinhaDoEndereco({ps}: {ps: Parada[]}) {
   const {comum, proprio} = partesDoEndereco(ps);
   const partes = comum.split(',').map(x => x.trim()), titulo = partes.slice(0, 2).join(', ');
   // o que diz a casa (bloco, apartamento, referência), sem o bairro e o CEP que a planilha repete
-  const daCasa = partes.slice(2).filter(x => x && !/^CEP/i.test(x) && x.toLowerCase() !== (ps[0].bairro || '').toLowerCase()).join(', ');
+  const daCasa = partes.slice(2).filter(x => x && !/^CEP\b/i.test(x) && x.toLowerCase() !== (ps[0].bairro || '').toLowerCase()).join(', ');
   const resto = ps.length > 1 ? `${ps.length} entregas · ${ps.reduce((n, p) => n + (p.unidades || 1), 0)} pacotes` : proprio[0] || daCasa;
   const etiqueta = etiquetaDaParada(abertas.length ? abertas : ps);
   const p = ps[0];
