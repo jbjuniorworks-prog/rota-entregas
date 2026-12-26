@@ -148,8 +148,10 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   102 merges na `main` de 01 a 25/12. Não há `navigator.storage.persist()`. Medir no celular o espaço ocupado.
 - **Lint no CI.** O ESLint avulso de 25/12 (fora do repositório) achou 2 `react-hooks/exhaustive-deps` (Admin.tsx:883
   e Mapa.tsx:946), 36 `catch` vazios, quase todos de propósito, e nada grave.
-- **Datas "desde" em UTC** (admin.ts:154 e :407, verificadas.ts:15): depois das 21h, a janela começa um dia depois
-  do que devia.
+- **Datas "desde" em UTC** (admin.ts:154 e :407, verificadas.ts:15): depois das 21h, a janela começava um dia depois
+  do que devia. **Consertado no branch `datas-desde-locais`** (25/12, sem merge): `desdeEmMaceio` (`logica/painel.ts`)
+  dá o primeiro dia no calendário de Maceió, o de `rotas.dia`. Um e2e por janela (rotas do Admin, uso dos botões,
+  Minhas portas), às 22h: os três falhavam no código antigo e passavam às 20h.
 - **Tela**, cada uma com o visual antes, para o grupo:
   - as ferramentas da lista empurram a primeira parada para uns 70% da altura;
   - o cartão da Conferir tem uns 270 px e 5 botões cinza iguais;

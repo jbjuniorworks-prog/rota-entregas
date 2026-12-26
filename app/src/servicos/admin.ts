@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
 import {ehChaveAntigaSn} from '../logica/texto';
 import {agruparConferencia, marcadasDoMesmoPonto, semSoEntregar, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
-import {hojeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
+import {desdeEmMaceio, hojeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
@@ -151,7 +151,7 @@ export type RotaBase = Omit<RotaResumo, 'pacotes' | 'entregues'>;
 // (2,1 s com o admin, 19/10) segurava os números do dia sem que eles a usassem.
 export async function listarRotasDoPeriodo(dias = 14): Promise<RotaBase[]> {
   const s = cliente();
-  const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
+  const desde = desdeEmMaceio(dias);
   // em partes: o servidor devolve 1.000 e cala, e 14 dias passam disso com uns 70 motoristas por dia
   const rotas = await paginado<any>((de, ate) => s.from('rotas').select('id, dia, at_id, arquivo, criado_em, motorista_id, perfis(nome, papel)').gte('dia', desde)
     .order('dia', {ascending: false}).order('criado_em', {ascending: false}).order('id').range(de, ate));
@@ -404,7 +404,7 @@ export interface UsoDoBotao {
 // Soma os dias e os motoristas. Linha com `antes` vazio é o total do botão; com `antes`
 // preenchido é "este botão foi tocado logo depois daquele".
 export async function usoDosBotoes(dias = 30): Promise<{lista: UsoDoBotao[]; diasComDado: number}> {
-  const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
+  const desde = desdeEmMaceio(dias);
   // em partes: o limit(5000) não passava das 1.000 que o servidor devolve, e 30 dias passam disso
   // no ritmo de outubro (uns 230 por semana)
   const linhas = await paginado<{dia: string; botao: string; antes: string; vezes: number}>((de, ate) => cliente().from('uso_dos_botoes')

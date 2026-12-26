@@ -1,3 +1,4 @@
+import {desdeEmMaceio} from '../logica/painel';
 import {minhasPortas, type MarcaDoDia, type MinhaRota, type MinhasPortas, type PacoteDaRota} from '../logica/verificacao';
 import {nuvem} from './nuvem';
 import {falhou, paginado, pedacos} from './paginado';
@@ -12,7 +13,7 @@ export async function minhasPortasVerificadas(agora = Date.now()): Promise<Minha
   const s = nuvem.cliente, eu = nuvem.sessao?.user.id;
   if (!s || !eu) throw new Error('entre na conta para ver as suas portas');
   // o mesmo corte do Admin (`listarRotasDoPeriodo`)
-  const desde = new Date(agora - DIAS_DAS_PORTAS * 864e5).toISOString().slice(0, 10);
+  const desde = desdeEmMaceio(DIAS_DAS_PORTAS, agora);
   const rotas = await paginado<MinhaRota>((de, ate) => s.from('rotas').select('id, dia, arquivo')
     .eq('motorista_id', eu).gte('dia', desde).order('dia', {ascending: false}).order('id').range(de, ate));
   const pacotes: (PacoteDaRota & {rota_id: string})[] = [];

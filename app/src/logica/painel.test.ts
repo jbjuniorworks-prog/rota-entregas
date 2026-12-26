@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {hojeEmMaceio, inicioDeHojeEmMaceio, PARADA_MIN, resumirDia, rotasDeAntes, rotasDoDia, situacaoDaRota, suspeitaDaRota} from './painel';
+import {desdeEmMaceio, hojeEmMaceio, inicioDeHojeEmMaceio, PARADA_MIN, resumirDia, rotasDeAntes, rotasDoDia, situacaoDaRota, suspeitaDaRota} from './painel';
 
 const AGORA = Date.parse('2026-10-19T19:00:00Z'); // 16:00 em Maceió
 const antes = (min: number) => new Date(AGORA - min * 60000).toISOString();
@@ -19,6 +19,11 @@ describe('situação da rota no painel', () => {
 
   it('o dia é o de Maceió, não o de Greenwich', () => {
     expect(hojeEmMaceio(Date.parse('2026-10-20T01:30:00Z'))).toBe('2026-10-19');
+  });
+
+  // as janelas do Admin e do Minhas portas (revisão de 25/12): em UTC, às 22h o primeiro dia já era o seguinte
+  it('o primeiro dia de uma janela também é o de Maceió depois das 21h', () => {
+    expect(desdeEmMaceio(14, Date.parse('2026-12-26T01:00:00Z'))).toBe('2026-12-11');
   });
 });
 
