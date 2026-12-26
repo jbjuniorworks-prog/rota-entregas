@@ -2,7 +2,7 @@ import {createHash, randomInt} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {readFileSync, existsSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {ambiente, api, chaveDe, contextoDe, ESSENCIA, linhasDe, mesmoBanco, usuariosDe, TABELAS} from './banco.mjs';
+import {ambiente, api, chaveDe, COM_ID, contextoDe, ESSENCIA, linhasDe, mesmoBanco, usuariosDe, TABELAS} from './banco.mjs';
 
 const PADRAO = join(process.env.USERPROFILE || process.env.HOME || '.', 'OneDrive', 'backups', 'rota-entregas');
 const alvo = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : ultimoBackup();
@@ -34,6 +34,21 @@ if (mesmoBanco(deVerdade, destino)) {
 }
 const daCasa = api(deVerdade);
 const doTeste = api(destino);
+
+// As tabelas com id gerado vão pela restaurar_linhas (049), que insere com o id de antes e acerta a numeração: sem
+// ela o banco renumerava tudo, e a lixeira e as portas separadas apontavam para linhas que não eram as delas.
+async function restaurarComId(tabela, linhas) {
+  for (let i = 0; i < linhas.length; i += 500) {
+    try {
+      await doTeste('/rest/v1/rpc/restaurar_linhas', {method: 'POST', body: JSON.stringify({tabela_: tabela, linhas: linhas.slice(i, i + 500)})});
+    } catch (err) {
+      if (/→ 404:.*PGRST202/.test(err.message)) {
+        throw new Error('o destino não tem a função da 049: rode supabase/049_restaurar_com_ids.sql no SQL Editor dele (o banco-inteiro.sql já a traz)', {cause: err});
+      }
+      throw err;
+    }
+  }
+}
 
 async function enviar(tabela, linhas, opcoes = '') {
   for (let i = 0; i < linhas.length; i += 500) {
@@ -82,9 +97,17 @@ for (const u of usuarios) {
   if (existente) { mapa.set(u.id, existente.id); continue; }
   if (soConferir) continue;
   const nova = senha();
-  const criado = await doTeste('/auth/v1/admin/users', {
-    method: 'POST', body: JSON.stringify({email: u.email, password: nova, email_confirm: true, user_metadata: {nome: u.nome}}),
-  });
+  const conta = {email: u.email, password: nova, email_confirm: true, user_metadata: {nome: u.nome}};
+  // Com o mesmo id de antes (a API de contas aceita, conferido no Supabase local e na nuvem em 26/12): as linhas
+  // voltam apontando para a mesma conta, e o celular reconhece o motorista. Se o destino já usa o id em outra conta,
+  // ela nasce com outro, e as linhas dela são trocadas (trocar, abaixo).
+  let criado;
+  try {
+    criado = await doTeste('/auth/v1/admin/users', {method: 'POST', body: JSON.stringify({id: u.id, ...conta})});
+  } catch {
+    criado = await doTeste('/auth/v1/admin/users', {method: 'POST', body: JSON.stringify(conta)});
+    console.log(`⚠️ ${u.email}: o id de antes já é de outra conta no destino; esta voltou com outro id.`);
+  }
   mapa.set(u.id, criado.id);
   criadas.push(`${u.email}: ${nova}`);
 }
@@ -95,7 +118,6 @@ const trocar = linha => {
   for (const c of CONTAS) if (nova[c]) nova[c] = mapa.get(nova[c]) || nova[c];
   return nova;
 };
-const semId = ({id, ...resto}) => resto;
 
 if (!soConferir) {
   for (const p of ler('perfis')) {
@@ -104,59 +126,44 @@ if (!soConferir) {
   }
   await enviar('rotas', ler('rotas').map(trocar), '?on_conflict=id');
   await enviar('pacotes', ler('pacotes').map(({id, ...resto}) => resto), '?on_conflict=rota_id,spx_tn');
-  await enviar('correcoes', ler('correcoes').map(({id, ...resto}) => trocar(resto)));
-  await enviar('observacoes', ler('observacoes').map(({id, ...resto}) => trocar(resto)));
-  await enviar('ruas', ler('ruas').map(({id, ...resto}) => resto), '?on_conflict=osm_id');
-  // o id dos lugares e das reclamações o banco gera (identity), e recusa o que vier junto
-  await enviar('lugares', ler('lugares').map(({id, ...resto}) => trocar(resto)), '?on_conflict=nome_chave,cidade,motorista_id,dia');
-  await enviar('reclamacoes', ler('reclamacoes').map(({id, ...resto}) => trocar(resto)), '?on_conflict=chave_lugar,motivo,motorista_id');
   await enviar('uso_dos_botoes', ler('uso_dos_botoes').map(trocar), '?on_conflict=motorista_id,dia,botao,antes');
   await enviar('buscas_de_lista', ler('buscas_de_lista').map(trocar), '?on_conflict=id');
-  // da 031 em diante, todas com o id gerado pelo banco; as que o celular manda com id_cliente voltam uma vez só
-  await enviar('comerciais', ler('comerciais').map(l => trocar(semId(l))));
-  await enviar('comentarios', ler('comentarios').map(l => trocar(semId(l))));
-  await enviar('relatos', ler('relatos').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
-  await enviar('desvios', ler('desvios').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
-  await enviar('caminhos', ler('caminhos').map(l => trocar(semId(l))), '?on_conflict=motorista_id,id_cliente');
-  await enviar('so_hoje', ler('so_hoje').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
-  await enviar('entradas', ler('entradas').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
-  await enviar('erros_do_celular', ler('erros_do_celular').map(l => trocar(semId(l))), '?on_conflict=motorista_id,dia,primeiro,assinatura');
-  // A lixeira guarda a linha apagada inteira, com o id e a conta de quem a fez: a conta é trocada, o id fica.
-  await enviar('lixeira', ler('lixeira').map(l => trocar({...semId(l), linhas: (l.linhas || []).map(trocar)})));
-  // As passagens de cada porta separada são ids de observacoes, que voltaram com ids novos: a ponte é a chave única da
-  // passagem (chave_lugar, motorista_id, dia; 004). O gatilho da 046 já pode ter separado a entrada ao receber as
-  // passagens; o que o backup tem vale por cima (on_conflict na entrada).
-  const chavePassagem = o => [o.chave_lugar, o.motorista_id, o.dia].join('|');
-  const idNovo = new Map((await linhasDe(doTeste, 'observacoes')).map(o => [chavePassagem(o), o.id]));
-  const ponte = new Map(ler('observacoes').map(o => [o.id, idNovo.get(chavePassagem(trocar(o)))]));
-  let semPonte = 0;
-  const separadas = ler('portas_separadas').map(l => trocar({...semId(l), passagens: (l.passagens || []).map(p => {
-    const n = ponte.get(p);
-    if (n == null) semPonte++;
-    return n ?? p;
-  })}));
-  await enviar('portas_separadas', separadas, '?on_conflict=chave_entrada');
-  if (semPonte) console.log(`⚠️ ${semPonte} passagem(ns) das portas separadas sem par entre as restauradas: ficou o id de antes.`);
+  // Com o id de antes. A lixeira guarda a linha apagada inteira, com o id e a conta de quem a fez: a conta é trocada
+  // (quando o destino deu outro id a ela), o id fica. As passagens das portas separadas são ids de observacoes, que
+  // voltam iguais.
+  for (const t of COM_ID) {
+    const linhas = ler(t).map(trocar);
+    await restaurarComId(t, t === 'lixeira' ? linhas.map(l => ({...l, linhas: (l.linhas || []).map(trocar)})) : linhas);
+  }
 }
 
 // O contexto de cada lado: as passagens a que apontam os ids das portas separadas.
 const contextoDoBackup = contextoDe(ler('observacoes'));
 const contextoDoTeste = contextoDe(await linhasDe(doTeste, 'observacoes'));
+// Nas tabelas com id gerado, o id entra na comparação: a linha certa com outro número não é a mesma linha.
+const essencia = (tabela, l, contexto) => (COM_ID.includes(tabela) ? l.id + '#' : '') + ESSENCIA[tabela](l, contexto);
 const digerir = (tabela, linhas) =>
-  createHash('sha256').update(linhas.map(l => ESSENCIA[tabela](l, contextoDoBackup)).sort().join('|')).digest('hex').slice(0, 12);
+  createHash('sha256').update(linhas.map(l => essencia(tabela, l, contextoDoBackup)).sort().join('|')).digest('hex').slice(0, 12);
 
 console.log('tabela            no backup   no teste   conteúdo');
 let tudoIgual = true;
+// A conta com outro id no destino: as linhas dela foram trocadas e voltam, mas o celular do motorista não a reconhece
+// como a mesma (o que ele guarda é por conta).
+const semConta = usuarios.filter(u => !mapa.has(u.id)), outroId = usuarios.filter(u => mapa.has(u.id) && mapa.get(u.id) !== u.id);
+if (semConta.length || outroId.length) tudoIgual = false;
+console.log(`${'contas'.padEnd(18)}${String(usuarios.length).padStart(8)}${String(usuarios.length - semConta.length).padStart(11)}   ${
+  semConta.length ? `FALTAM ${semConta.length}: ${semConta.map(u => u.email).join(', ')}`
+    : outroId.length ? `OUTRO ID em ${outroId.length}: ${outroId.map(u => u.email).join(', ')}` : 'igual (mesmo id)'}`);
 for (const t of ['perfis', ...TABELAS.filter(x => x !== 'perfis')]) {
   const doBackup = ler(t);
   const noTeste = await linhasDe(doTeste, t);
-  const chavesLa = new Set(noTeste.map(l => ESSENCIA[t](l, contextoDoTeste)));
-  const faltando = doBackup.filter(l => !chavesLa.has(ESSENCIA[t](l, contextoDoBackup)));
+  const chavesLa = new Set(noTeste.map(l => essencia(t, l, contextoDoTeste)));
+  const faltando = doBackup.filter(l => !chavesLa.has(essencia(t, l, contextoDoBackup)));
   const igual = !faltando.length;
   if (!igual) tudoIgual = false;
   const marca = igual
     ? (doBackup.length === noTeste.length ? 'igual (' + digerir(t, doBackup) + ')' : 'tudo presente, e mais ' + (noTeste.length - doBackup.length) + ' que já estavam lá')
-    : `FALTAM ${faltando.length}: ` + faltando.slice(0, 2).map(l => ESSENCIA[t](l, contextoDoBackup)).join(' / ').slice(0, 80);
+    : `FALTAM ${faltando.length}: ` + faltando.slice(0, 2).map(l => essencia(t, l, contextoDoBackup)).join(' / ').slice(0, 80);
   console.log(`${t.padEnd(18)}${String(doBackup.length).padStart(8)}${String(noTeste.length).padStart(11)}   ${marca}`);
 }
 const daCasaContagem = await linhasDe(daCasa, 'correcoes');

@@ -14,8 +14,14 @@ export const FORA_DO_BACKUP = {};
 
 const json = v => JSON.stringify(v ?? null);
 
-// O que a restauração compara em cada tabela: o conteúdo, sem o que muda ao restaurar (o id que o banco gera e o id
-// da conta, que é outro no projeto de teste).
+// As tabelas com id gerado pelo banco (generated always as identity). A restauração as manda pela restaurar_linhas
+// (049), que mantém o id de antes, e a conferência compara o id delas também. O backup.test.ts cobra que a lista seja a
+// das migrações e a da própria 049: a próxima tabela com id gerado que ficar de fora quebra o teste.
+export const COM_ID = ['correcoes', 'observacoes', 'ruas', 'lugares', 'reclamacoes', 'comerciais', 'comentarios', 'relatos',
+  'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas', 'erros_do_celular'];
+
+// O que a restauração compara em cada tabela: o conteúdo, sem o id da conta, que pode ser outro no destino (a conta
+// volta com o mesmo id quando o destino deixa). O id das tabelas de COM_ID a restauração compara à parte.
 export const ESSENCIA = {
   rotas: l => [l.at_id, l.dia, l.arquivo].join('|'),
   pacotes: l => [l.spx_tn, l.endereco, l.lat, l.lng, l.chave_lugar].join('|'),
@@ -37,8 +43,8 @@ export const ESSENCIA = {
   so_hoje: l => [l.id_cliente, l.chave_lugar, l.chave_unidade, l.metros, l.criado_em].join('|'),
   entradas: l => [l.id_cliente, l.chave_lugar, json(l.trecho), l.criado_em].join('|'),
   erros_do_celular: l => [l.dia, l.primeiro, l.assinatura, l.vezes, l.ultimo, l.tela, l.versao, json(l.pilha)].join('|'),
-  // As passagens são ids de observacoes, que o banco renumera ao restaurar: compara-se a passagem a que cada id aponta
-  // (contexto.passagem), não o número.
+  // As passagens são ids de observacoes: compara-se também a passagem a que cada id aponta (contexto.passagem), para a
+  // conferência dizer qual passagem falta, e não só um número.
   portas_separadas: (l, contexto) => [l.chave_entrada, l.chave_lugar, l.lat, l.lng, l.criado_em, l.juntada_em, !!l.juntada_por,
     (l.passagens || []).map(id => contexto ? contexto.passagem(id) : id).join(',')].join('|'),
 };
