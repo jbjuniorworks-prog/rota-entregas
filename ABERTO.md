@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 25/12/2026.
+Atualizado em 26/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -125,8 +125,14 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      o botão do Mais some junto; o escudo do mapa diz "Não consegui carregar o mapa" também quando ele caiu ao desenhar.
      O registro é só local: deixá-lo rodar alguns dias dá amostras dos aparelhos que der para inspecionar, não a
      frequência de erros na equipe inteira, que só vem com o envio (2 e 3).
-  2. **Envio automático**: fila separada que só anda com a do motorista vazia; o relato do Mais leva os últimos
-     erros; a recusa do banco antes da 047 sai calada, sem contar como pendência.
+  2. **Envio automático** (branch `enviar-erros`, 26/12). Depois da fila do motorista e da busca, uma vez por envio,
+     os tipos que mudaram vão num pedido só para a `registrar_erros` (047), cada um com o acumulado do dia: o banco
+     fica com o maior, e o reenvio não conta em dobro. Nunca entram no "N para enviar". Sem a 047, esperam no celular
+     e tentam de novo a cada 10 min; outra recusa (conta desativada) os deixa sair calados. A conta trocada no meio
+     do pedido não marca nada como enviado. O relato do Mais leva os 5 últimos (assinatura e contagem); o pior caso
+     medido no Postgres 17 dá 2.995 bytes, do limite de 4.000 do contexto. Testado: unidade (9 casos da fila, 6 da
+     parte pura) e e2e (3), cada um derrubado por uma sabotagem (12 de 12); suíte inteira verde no PC (1.141 de
+     unidade, 698 de e2e). Não visto num celular.
   3. **A 047 e o quadro no Admin**: o dono roda a migração antes do merge; a tabela entra na lista do backup (o teste
      do #189 cobra).
   O botão "Abrir sem a rota (ela fica guardada)" fica fora dos três. O registro local só mostra se o estado que quebra

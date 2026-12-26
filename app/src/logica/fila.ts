@@ -6,6 +6,7 @@ import type {ReclamacaoDaNuvem} from './reclamacoes';
 import type {ComentarioDaNuvem} from './comentarios';
 import type {EntradaDaNuvem} from './entradaDaPorta';
 import type {EventoBusca} from './telemetria';
+import {errosParaEnviar, marcarErrosEnviados, type ErroGuardado} from './erros';
 import {chaveLugar} from './texto';
 import type {MotivoReclamacao} from './tipos';
 import type {LinhaDeUso} from './uso';
@@ -115,6 +116,8 @@ export interface ClienteNuvem {
   tirarComercial(chave: string, todas: boolean): Promise<void>;
   comerciais(chaves: string[]): Promise<ComercialDaNuvem[]>;
   registrarBusca(e: EventoBusca): Promise<void>;
+  // os tipos de erro de JavaScript do celular, cada um com o acumulado do dia (047, logica/erros.ts)
+  registrarErros(erros: ErroGuardado[]): Promise<void>;
   abrirLinkDoMapa(link: string): Promise<string | null>;
   minhasMarcas(desde: string): Promise<{passagens: MarcaDoDia[]; correcoes: MarcaDoDia[]}>;
 }
@@ -125,6 +128,7 @@ export const FILA_MAX = 3000;
 // disputaria a vez com entrega, desfazer e passagem, e o corte das 3.000 podia levar uma entrega no
 // lugar dela. Fica numa fila própria, pequena, que só anda com a dele vazia; cheia, sai a mais antiga.
 export const BUSCAS_MAX = 30;
+export const ERROS_ESPERAM_A_MIGRACAO = 10 * 60_000;
 
 export function operacoesDaPlanilha(itens: ItemPlanilha[], rotaDe: (it: ItemPlanilha) => string, cidade: string): Operacao[] {
   const porRota = new Map<string, Extract<Operacao, {tipo: 'rota'}>>();
@@ -248,6 +252,27 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
     }
   }
 
+  // Os erros de JavaScript do celular (047): medição nossa, como a busca, então nunca contam no "N para enviar".
+  // Os que mudaram vão num pedido só. Sem a 047 no banco, esperam guardados e só tentam de novo passados 10 min,
+  // para não fazer um pedido recusado por minuto; outra recusa (conta desativada) os deixa sair calados.
+  let errosEsperamAte = 0;
+  async function enviarErros(c: ClienteNuvem): Promise<'ok' | 'rede' | 'parar'> {
+    if (Date.now() < errosEsperamAte) return 'ok';
+    const lista = errosParaEnviar(g);
+    if (!lista.length) return 'ok';
+    try {
+      await c.registrarErros(lista);
+    } catch (e) {
+      if (!c.vale()) return 'parar';
+      if (!(e instanceof ErroNuvem) || e.deRede) return 'rede';
+      if (e.ausente) { errosEsperamAte = Date.now() + ERROS_ESPERAM_A_MIGRACAO; return 'ok'; }
+    }
+    // A conta pode ter trocado enquanto o pedido ia: o registro guardado agora é o da outra.
+    if (!c.vale()) return 'parar';
+    marcarErrosEnviados(g, lista);
+    return 'ok';
+  }
+
   return {
     // o contador de botões não é trabalho do motorista: não entra no "⏳ N para enviar"
     pendentes: () => ler().filter(op => op.tipo !== 'uso').length + Object.keys(lerComerciais()).length,
@@ -311,7 +336,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
     async enviar(c: ClienteNuvem | null): Promise<void> {
       if (!c || enviando) return;
       enviando = true;
-      let comerciaisFeitos = false;
+      let comerciaisFeitos = false, errosFeitos = false;
       try {
         for (;;) {
           if (ler().length) {
@@ -335,9 +360,15 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
           // Só com a fila do motorista vazia, e uma de cada vez: o que ele fizer enquanto uma vai
           // passa na frente da próxima.
           const b = lerBuscas()[0];
-          if (!b) break;
-          if (await enviarBusca(c, b) === 'rede') break;
-          g.gravar(CHAVES.buscas, lerBuscas().filter(x => x.id !== b.id));
+          if (b) {
+            if (await enviarBusca(c, b) === 'rede') break;
+            g.gravar(CHAVES.buscas, lerBuscas().filter(x => x.id !== b.id));
+            continue;
+          }
+          // Por último, e uma vez por envio: o que ele fizer enquanto vai também passa na frente.
+          if (errosFeitos) break;
+          errosFeitos = true;
+          if (await enviarErros(c) !== 'ok') break;
         }
       } finally {
         enviando = false;
