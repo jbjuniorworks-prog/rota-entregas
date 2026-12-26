@@ -122,7 +122,8 @@ const trocar = linha => {
 if (!soConferir) {
   for (const p of ler('perfis')) {
     const id = mapa.get(p.id);
-    if (id) await doTeste(`/rest/v1/perfis?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({nome: p.nome, papel: p.papel, ativo: p.ativo})});
+    // conferir (022): sem ele, o motorista em conferência voltava confiado, e o que marcasse valia para todos
+    if (id) await doTeste(`/rest/v1/perfis?id=eq.${id}`, {method: 'PATCH', body: JSON.stringify({nome: p.nome, papel: p.papel, ativo: p.ativo, conferir: p.conferir ?? false})});
   }
   await enviar('rotas', ler('rotas').map(trocar), '?on_conflict=id');
   await enviar('pacotes', ler('pacotes').map(({id, ...resto}) => resto), '?on_conflict=rota_id,spx_tn');
