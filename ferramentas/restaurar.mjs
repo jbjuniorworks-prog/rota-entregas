@@ -120,6 +120,7 @@ if (!soConferir) {
   await enviar('caminhos', ler('caminhos').map(l => trocar(semId(l))), '?on_conflict=motorista_id,id_cliente');
   await enviar('so_hoje', ler('so_hoje').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
   await enviar('entradas', ler('entradas').map(l => trocar(semId(l))), '?on_conflict=id_cliente');
+  await enviar('erros_do_celular', ler('erros_do_celular').map(l => trocar(semId(l))), '?on_conflict=motorista_id,dia,primeiro,assinatura');
   // A lixeira guarda a linha apagada inteira, com o id e a conta de quem a fez: a conta é trocada, o id fica.
   await enviar('lixeira', ler('lixeira').map(l => trocar({...semId(l), linhas: (l.linhas || []).map(trocar)})));
   // As passagens de cada porta separada são ids de observacoes, que voltaram com ids novos: a ponte é a chave única da

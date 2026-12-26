@@ -12,7 +12,8 @@ logo abaixo, fica como registro.
 
 **Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
 mergeados em 25/12 com o CI verde. O aviso automático de erro foi levantado e aprovado em três PRs (item logo
-abaixo); o PR 1, escudos e registro no celular, foi mergeado no #191 (eb82b34) e publicado em 25/12. O backup das
+abaixo); o PR 1, escudos e registro no celular, foi mergeado no #191 (eb82b34) e publicado em 25/12; o PR 2, o envio pela
+fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já rodada). O backup das
 21h de 25/12 saiu com as 19 tabelas e foi conferido. O resto ficou proposto, sem código.
 
 **Aprovado, medido antes de fazer:**
@@ -125,7 +126,7 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      o botão do Mais some junto; o escudo do mapa diz "Não consegui carregar o mapa" também quando ele caiu ao desenhar.
      O registro é só local: deixá-lo rodar alguns dias dá amostras dos aparelhos que der para inspecionar, não a
      frequência de erros na equipe inteira, que só vem com o envio (2 e 3).
-  2. **Envio automático** (branch `enviar-erros`, 26/12). Depois da fila do motorista e da busca, uma vez por envio,
+  2. **Envio automático** (#197, mergeado e publicado em 26/12, 264c429). Depois da fila do motorista e da busca, uma vez por envio,
      os tipos que mudaram vão num pedido só para a `registrar_erros` (047), cada um com o acumulado do dia: o banco
      fica com o maior, e o reenvio não conta em dobro. Nunca entram no "N para enviar". Sem a 047, esperam no celular
      e tentam de novo a cada 10 min; outra recusa (conta desativada) os deixa sair calados. A conta trocada no meio
@@ -133,8 +134,14 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      medido no Postgres 17 dá 2.995 bytes, do limite de 4.000 do contexto. Testado: unidade (9 casos da fila, 6 da
      parte pura) e e2e (3), cada um derrubado por uma sabotagem (12 de 12); suíte inteira verde no PC (1.141 de
      unidade, 698 de e2e). Não visto num celular.
-  3. **A 047 e o quadro no Admin**: o dono roda a migração antes do merge; a tabela entra na lista do backup (o teste
-     do #189 cobra).
+  3. **A 047 e o quadro no Admin** (#198, 26/12). A 047 foi rodada pelo dono em 26/12 e conferida só lendo: a tabela
+     `erros_do_celular` responde, vazia, e sem conta a tabela e as duas funções recusam (42501, não PGRST202). A
+     tabela guarda uma linha por tipo de um celular num dia e fica com o maior número de vezes; recusa mensagem com
+     5 dígitos seguidos; pula o item ruim sem derrubar o pedido; 50 itens por pedido e 300 linhas por motorista por
+     dia. "Erros do app" no Admin (fechado de início) soma por tipo: vezes, motoristas, dias, tela, versão e pilha; o
+     relato mostra os erros do celular de quem mandou. Backup e restauração levam a tabela. Testado: o banco num
+     Postgres descartável (7 sabotagens, 7 derrubam) e o Admin no e2e (4 de 4). Não testado: a restauração num
+     segundo Supabase e o quadro com dados reais. **Ler o quadro depois de um dia de entregas.**
   O botão "Abrir sem a rota (ela fica guardada)" fica fora dos três. O registro local só mostra se o estado que quebra
   a cada abertura acontece nos aparelhos inspecionados; quantas vezes acontece na equipe, só o envio mostra.
 - **O `_leaflet_pos` no CI do main do #190** (25/12). Teste frágil: `comercial.spec.ts` tocava em Sair logo depois do
