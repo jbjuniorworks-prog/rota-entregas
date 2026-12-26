@@ -153,15 +153,25 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   `remove()`, a limpeza do mapa dá a animação por encerrada, e o timer sai logo. O e2e `mapa-desmontado.spec.ts` toca
   em Sair no meio de um zoom: falhava 5 de 5 sem a linha, passa 5 de 5 com ela.
 - **Outro teste que já falhou duas vezes seguidas no CI:** `mapa.spec.ts`, "o toque no ponto de um condomínio abre as
-  que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Não investigado.
+  que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Em 26/12, repetido no PC: 4 falhas em 20 na
+  `main` (0cdc129) e 1 em 10 no branch do lint, sempre "Neste pino: 3 entregas" sem o cartão abrir depois do clique no
+  ponto. Causa não identificada.
 
 **Proposto, sem código:**
 - **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
   nome, e os arquivos de cada publicação se acumulam dentro dele. O número da versão fica no arquivo principal, e o
   mapa e o Admin o importam: os três mudam de nome a cada publicação (uns 250 KB comprimidos baixados de novo). Foram
   102 merges na `main` de 01 a 25/12. Não há `navigator.storage.persist()`. Medir no celular o espaço ocupado.
-- **Lint no CI.** O ESLint avulso de 25/12 (fora do repositório) achou 2 `react-hooks/exhaustive-deps` (Admin.tsx:883
-  e Mapa.tsx:946), 36 `catch` vazios, quase todos de propósito, e nada grave.
+- **Lint no CI** (26/12). Os 2 `exhaustive-deps` foram consertados no #199 (mergeado), reestruturando o código: o
+  porquê do Admin depende dos campos da rota, com um e2e que pega a busca repetida a cada 30 s, e o `deslizeDe` saiu do
+  componente do mapa. O ESLint 10 roda no CI depois do typecheck (branch `lint-no-ci`), com as recomendadas do ESLint e
+  do typescript-eslint e as duas dos hooks como erro. Os 37 `catch` vazios ganharam o motivo, e `no-empty` vale em tudo.
+  A única exceção é o `any` que já existia (477 em 77 arquivos, 406 nos e2e), listado arquivo por arquivo em
+  `eslint.config.js`; arquivo novo pega a regra. O `no-control-regex` achou duas regex com um backspace (0x08) gravado
+  no lugar do `\b`: no cartão (desde 02/12; sem efeito medido nas 121 planilhas reais, porque o `decompor` já tira o
+  CEP) e no teste da faixa em tela pequena (desde 30/11; a verificação passava com o aviso aberto). **Para depois:**
+  tipar o `any`, arquivo por arquivo; formatação no CI (não há formatador no repositório); as 5 vulnerabilidades do
+  `npm audit` no Vite e no Vitest, que já existiam (3 críticas, só nas ferramentas de desenvolvimento).
 - **Datas "desde" em UTC** (admin.ts:154 e :407, verificadas.ts:15): depois das 21h, a janela começava um dia depois
   do que devia. **Consertado no branch `datas-desde-locais`** (25/12, sem merge): `desdeEmMaceio` (`logica/painel.ts`)
   dá o primeiro dia no calendário de Maceió, o de `rotas.dia`. Um e2e por janela (rotas do Admin, uso dos botões,
