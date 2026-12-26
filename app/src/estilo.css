@@ -66,6 +66,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .relato{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--bd);border-radius:10px;resize:vertical}
 .relatos .item{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
 .relatos .item.resolvido{opacity:.55}
+.relatos .pilha{margin:0;font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--mut)}
 .lugares{display:grid;gap:6px;margin-top:6px}
 .lugares .lugar{display:grid;gap:2px}
 .btn.whatsapp{background:#16a34a;color:#fff;border-color:#16a34a;justify-self:start}

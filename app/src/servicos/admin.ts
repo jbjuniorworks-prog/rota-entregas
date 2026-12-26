@@ -92,6 +92,32 @@ export async function relatosRecentes(dias = 30): Promise<RelatoDaNuvem[] | null
   return (data || []) as RelatoDaNuvem[];
 }
 
+// Os erros de JavaScript dos celulares (047), um tipo por linha, já somados pelo banco.
+export interface ErroDoApp {
+  assinatura: string;
+  nome: string;
+  mensagem: string;
+  origem: 'erro' | 'promessa' | 'tela';
+  pilha: string[];
+  vezes: number;
+  motoristas: string[];
+  versoes: string[];
+  telas: string[];
+  dias_com_erro: number;
+  primeiro: string;
+  ultimo: string;
+}
+
+// Sem a migração, a função não existe: volta nulo, e o Admin diz.
+export async function errosRecentes(dias = 7): Promise<ErroDoApp[] | null> {
+  const {data, error} = await cliente().rpc('erros_recentes', {dias});
+  if (error) {
+    if (/erros_recentes|function|does not exist|schema cache/i.test(error.message)) return null;
+    falhou(error);
+  }
+  return (data || []) as ErroDoApp[];
+}
+
 export async function marcarRelato(id: number, resolvido: boolean) {
   const {error} = await cliente().rpc('marcar_relato', {id_: id, resolvido_: resolvido});
   falhou(error);

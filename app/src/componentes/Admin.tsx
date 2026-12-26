@@ -229,6 +229,7 @@ export function TelaAdmin() {
       </div>
     </div>
     <RelatosDosMotoristas />
+    <ErrosDoApp />
     {rotas && <Rotas lista={rotas} />}
     {t && t.outras.length > 0 && <Lugares titulo={`Marcações mais antigas (${t.outras.length})`} lista={t.outras} {...doLugar} vazio="" />}
     {motoristas && <Motoristas lista={motoristas} recarregar={carregar} />}
@@ -1348,11 +1349,46 @@ function RelatosDosMotoristas() {
         <div><b>{r.motorista}</b> · {new Date(r.quando).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</div>
         <div style={{whiteSpace: 'pre-wrap'}}>{r.texto}</div>
         <div className="info">{[r.contexto.tela && `tela ${String(r.contexto.tela)}`, r.contexto.versao && `versão ${String(r.contexto.versao)}`, r.contexto.online === false && 'sem internet'].filter(Boolean).join(' · ')}</div>
+        <ErrosDoRelato erros={r.contexto.erros} />
         <button className="btn peq" onClick={() => { void Adm.marcarRelato(r.id, !r.resolvido).then(ler); }}>{r.resolvido ? 'Reabrir' : 'Resolvido'}</button>
       </div>)}
     </div>}
   </details>;
 }
+
+// Os últimos erros do celular de quem mandou o relato (contextoDoRelato), para ler o relato junto do que quebrou.
+function ErrosDoRelato({erros}: {erros: unknown}) {
+  if (!Array.isArray(erros) || !erros.length) return null;
+  const lista = erros.filter((x): x is {assinatura: string; vezes: number} => !!x && typeof x.assinatura === 'string');
+  if (!lista.length) return null;
+  return <div className="info" data-relato-erros>Erros no celular: {lista.map(x => `${x.assinatura.split(' @ ')[0]} (${x.vezes}×)`).join(' · ')}</div>;
+}
+
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+
+// Os erros de JavaScript dos celulares (047), do que aparece em mais motoristas para o de menos. Fechado de início:
+// é para quem cuida do app, não para a decisão do dia.
+function ErrosDoApp() {
+  const [lista, setLista] = useState<Adm.ErroDoApp[] | null | 'erro' | 'lendo'>('lendo');
+  useEffect(() => { Adm.errosRecentes().then(setLista, () => setLista('erro')); }, []);
+  const n = Array.isArray(lista) ? lista.length : 0;
+  return <details data-erros>
+    <summary>Erros do app{n ? ` (${n} ${n === 1 ? 'tipo' : 'tipos'} em 7 dias)` : ''}</summary>
+    {lista === 'lendo' && <div className="info">Carregando…</div>}
+    {lista === 'erro' && <div className="aviso">Não consegui ler os erros.</div>}
+    {lista === null && <div className="info">Falta rodar a migração 047_erros_do_celular.sql no Supabase. Até lá os erros esperam no celular de cada motorista.</div>}
+    {Array.isArray(lista) && !lista.length && <div className="info">Nenhum erro nos últimos 7 dias.</div>}
+    {Array.isArray(lista) && lista.length > 0 && <div className="relatos">
+      {lista.map(x => <div key={x.assinatura} className="item" data-erro-item>
+        <div><b>{x.nome}: {x.mensagem}</b></div>
+        <div>{x.vezes === 1 ? '1 vez' : `${x.vezes} vezes`} · {x.motoristas.join(', ')} · {x.dias_com_erro === 1 ? '1 dia' : `${x.dias_com_erro} dias`} · último {quando(x.ultimo)}</div>
+        <div className="info">{[ORIGEM_DO_ERRO[x.origem] ?? x.origem, `tela ${x.telas.join(', ')}`, `versão ${x.versoes.join(', ')}`].join(' · ')}</div>
+        {x.pilha.length > 0 && <pre className="pilha">{x.pilha.join('\n')}</pre>}
+      </div>)}
+    </div>}
+  </details>;
+}
+const ORIGEM_DO_ERRO: Record<string, string> = {erro: 'erro solto', promessa: 'promessa recusada', tela: 'desenho (escudo)'};
 
 function RotasParaConferir({lista, recarregar}: {lista: ParaConferir[]; recarregar: () => void}) {
   const {ocupado, correr, fazendo} = useTrabalho();
