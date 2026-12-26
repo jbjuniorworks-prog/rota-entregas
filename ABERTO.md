@@ -183,6 +183,10 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Em 26/12, repetido no PC: 4 falhas em 20 na
   `main` (0cdc129) e 1 em 10 no branch do lint, sempre "Neste pino: 3 entregas" sem o cartão abrir depois do clique no
   ponto. Causa não identificada.
+- **Mais um teste instável:** `faixa-telas.spec.ts`, "a mensagem de cima não empurra o mapa". Falhou na tentativa e na
+  repetição do CI do #202 (26/12), um PR que não muda o app nem os testes de tela (os mesmos da `main` 90a13e6, onde
+  ele tinha passado uma hora antes). Repetido no PC no mesmo código: 1 falha em 10, sempre com o mapa 16 px mais
+  baixo depois da mensagem (194,97 esperado, 210,97 lido). Causa não identificada.
 
 **Proposto, sem código:**
 - **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
