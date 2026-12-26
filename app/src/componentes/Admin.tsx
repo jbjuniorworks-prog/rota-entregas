@@ -1,4 +1,4 @@
-﻿import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
+﻿import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {cidadeDoCep, haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
@@ -877,11 +877,14 @@ function NovaConta({recarregar}: {recarregar: () => void}) {
 // porquê de cada endereço entregue sem a porta verificada, num toque, em vez de pedir a medição.
 function PorQueNaoVerificou({rota}: {rota: {id: string; dia: string; motorista_id?: string | null}}) {
   const [r, setR] = useState<PortasDaRota | {erro: string} | null>(null);
-  const ver = () => {
+  // Pelos campos, não pelo objeto: quem chama monta a rota a cada desenho (Minhas portas), e depender dela buscaria
+  // as portas de novo a cada leitura do GPS.
+  const {id, dia, motorista_id} = rota;
+  const ver = useCallback(() => {
     setR(null);
-    Adm.portasDaRota(rota).then(setR, err => setR({erro: (err as Error).message}));
-  };
-  useEffect(ver, [rota.id]);
+    Adm.portasDaRota({id, dia, motorista_id}).then(setR, err => setR({erro: (err as Error).message}));
+  }, [id, dia, motorista_id]);
+  useEffect(ver, [ver]);
   if (!r) return <div className="info" data-porque-buscando>Buscando as portas desta rota…</div>;
   if ('erro' in r) return <div className="aviso">Não consegui ver as portas desta rota: {r.erro} <button className="link" onClick={ver}>Tentar de novo</button></div>;
   return <div data-porque={rota.id}><PortasExplicadas r={r} textos={MOTIVOS} /></div>;

@@ -46,4 +46,28 @@ test.describe('painel do dia ao vivo', () => {
     await expect(page.locator('.mapwrap .pino', {hasText: '✓'})).toHaveCount(1);
     expect(await page.evaluate(() => (window as any).rotaTeste.zoomAtual())).toBe(12);
   });
+
+  // Cada atualização monta de novo a rota que o porquê recebe. Ele depende do id, do dia e do motorista, não do
+  // objeto (exhaustive-deps, 26/12): senão buscaria as portas de novo a cada 30 s e piscaria "Buscando".
+  test('o porquê aberto não busca de novo a cada atualização do dia', async ({page, nuvem}) => {
+    const pacotes = [pacote(1), pacote(2), pacote(3)];
+    pacotes[1].entregue_em = antes(30);
+    nuvem.tabelas = {perfis: [LUAN], rotas: [rota], pacotes};
+    const doPorque = () => nuvem.pedidos.filter(p => p.caminho === 'observacoes' && new URLSearchParams(p.busca).get('motorista_id') === 'eq.m1').length;
+    await page.clock.install();
+    await abrir(page);
+    await menu(page, /^Admin/);
+    const hoje = page.locator('[data-secao="Rotas de hoje"]');
+    await hoje.locator('[data-porque-abrir="r-luan"]').click();
+    const porque = hoje.locator('[data-porque="r-luan"]');
+    await expect(porque).toContainText('endereço(s) entregue(s)');
+    expect(doPorque()).toBe(1);
+    // duas atualizações do dia, a segunda com uma entrega nova: o painel muda, o porquê não busca de novo
+    await page.clock.fastForward(31_000);
+    pacotes[0].entregue_em = new Date().toISOString();
+    await page.clock.fastForward(31_000);
+    await expect(page.locator('[data-rota-hoje="r-luan"]')).toContainText('2/3');
+    await expect(porque).toContainText('endereço(s) entregue(s)');
+    expect(doPorque()).toBe(1);
+  });
 });
