@@ -113,9 +113,23 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      o que não voltou, e o Admin diz "Nada voltou" ou "Voltou 1 de 2". Teste de banco (4 sabotagens, 4 derrubam) e
      e2e (2 sabotagens, 2 derrubam). **Antes do merge:** o dono roda a 048, e um registro de teste na lixeira de
      produção prova o caso das duas passagens no mesmo dia.
-  2. **Restaurar mantendo os ids (049)**, só depois do 1 validado na produção: a função só da chave de serviço, com lista
-     fechada de tabelas e o ajuste da numeração; a conferência compara `perfis.conferir`; testar se o Supabase aceita
-     criar a conta com o mesmo id; e o passo a passo de uma recuperação de verdade no README.
+     **Feito:** #201 mergeado em 26/12. A 048 foi rodada pelo dono e validada na produção, com uma conta admin
+     temporária e lugares falsos: de duas passagens, voltou 1, a outra ficou sozinha no registro, e tocar de novo não
+     mudou nada. Tudo apagado no fim; a lixeira voltou aos registros 1 a 6.
+  2. **Restaurar mantendo os ids (049, branch `restaurar-com-ids`).**
+     - `restaurar_linhas`: só a chave de serviço chama, com lista fechada de tabelas. Insere com o id de antes, com os
+       gatilhos de inserção desligados só durante a cópia (sem isso, a 046 separaria entradas que a produção não
+       separou). Acerta a numeração sem voltar para trás e contando as marcas e passagens da lixeira, para a marca nova
+       não pegar o número de uma apagada.
+     - Contas com o mesmo id: a API aceita, conferido no local e na produção (conta temporária, apagada).
+     - A conferência compara o id das tabelas, o id das contas e o `perfis.conferir`, que a restauração agora repõe.
+     - As senhas novas saem na tela na criação de cada conta, e a restauração segue se o banco de antes não responder.
+     - O passo a passo de uma recuperação de verdade está no README.
+     - Testado: o teste de banco (9 sabotagens, 9 derrubam); a lista de tabelas, por teste de unidade contra as
+       migrações e a 049 (2 sabotagens); e ponta a ponta em dois Supabase locais (Docker), onde origem e destino
+       ficaram com os mesmos ids e o Devolver funcionou no restaurado (4 sabotagens, 4 derrubam a conferência).
+     - **Não testado:** uma restauração num projeto da nuvem, e a fila de um celular subindo para um projeto novo.
+     - **Antes do merge:** o dono roda a 049 na produção, e a função tem de recusar quem não é a chave de serviço.
   - **Para depois:** a senha dos motoristas numa recuperação de verdade (o e-mail de troca do Supabase, não conferido).
   **Conferido no backup das 21h de 25/12** (pasta `2026-12-26`, a data em UTC): os 19 arquivos de tabela mais o de
   contas; em cada tabela, o arquivo, o resumo e a produção lida às 21h30 têm o mesmo número de linhas; a lixeira
