@@ -102,6 +102,9 @@ export interface Dia {
 }
 
 export const hojeEmMaceio = (agora = Date.now()) => new Date(agora).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+// O primeiro dia de "os últimos N dias", no dia de Maceió, que é o de `rotas.dia` e `uso_dos_botoes.dia`. O dia em
+// UTC (toISOString) já é o seguinte depois das 21h, e a janela perdia o dia mais antigo (revisão de 25/12).
+export const desdeEmMaceio = (dias: number, agora = Date.now()) => hojeEmMaceio(agora - dias * 864e5);
 // Maceió não tem horário de verão: o dia começa às 03:00 UTC
 export const inicioDeHojeEmMaceio = (agora = Date.now()) => new Date(hojeEmMaceio(agora) + 'T00:00:00-03:00').toISOString();
 
