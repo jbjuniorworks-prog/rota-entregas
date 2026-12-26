@@ -136,8 +136,9 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   `remove()` e lê o painel apagado. Visto 1 vez em 361 rodadas do CI desde 07/11; no PC, nenhuma em 91 rodadas do
   teste (40 sozinho, 40 com a CPU 4x mais lenta, 10 com o arquivo repetido e 1 no conjunto completo). O conserto do
   teste está no #193 (o `trocarPara` espera o zoom acabar), sem merge. A mesma corrida no app (o Sair, ou a sessão
-  que acaba, no meio de um zoom) está na #192, sem conserto: pelo código, o erro não muda a tela, mas entra no
-  registro local.
+  que acaba, no meio de um zoom) é a #192, **consertada no branch `sair-no-meio-do-zoom`** (25/12, sem merge): antes do
+  `remove()`, a limpeza do mapa dá a animação por encerrada, e o timer sai logo. O e2e `mapa-desmontado.spec.ts` toca
+  em Sair no meio de um zoom: falhava 5 de 5 sem a linha, passa 5 de 5 com ela.
 - **Outro teste que já falhou duas vezes seguidas no CI:** `mapa.spec.ts`, "o toque no ponto de um condomínio abre as
   que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Não investigado.
 

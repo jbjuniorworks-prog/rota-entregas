@@ -534,6 +534,9 @@ export default function Mapa() {
       document.removeEventListener('pointercancel', sobe, true);
       window.removeEventListener('online', voltouARede);
       clearTimeout(marcada);
+      // #192: no meio de uma animação de zoom, o Leaflet 1.9.4 a encerra por um timer de 250 ms que o remove() não
+      // cancela, e o timer lia o painel que o remove() apaga ("_leaflet_pos"). Sem animação em curso, ele sai logo.
+      (m as unknown as {_animatingZoom: boolean})._animatingZoom = false;
       m.remove();
       if ((window as any).rotaTeste === daqui) delete (window as any).rotaTeste;
     };
