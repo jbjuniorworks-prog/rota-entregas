@@ -53,6 +53,7 @@ export function limparTexto(s: string): string {
     .replace(/[^\s@]+@[^\s@]+/g, '…@…')
     .replace(/\d(?:[ .()/-]*\d){4,}/g, '#')
     .replace(/\s+/g, ' ')
+    // eslint-disable-next-line no-control-regex -- o \u0000 é a marca posta acima, que nenhuma mensagem traz
     .replace(/\u0000(\d+)\u0000/g, (_, i) => `'${propriedades[+i].replace(/\d{5,}/g, '#')}'`)
     .trim()
     .slice(0, TAMANHO_DA_MENSAGEM);

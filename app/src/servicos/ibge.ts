@@ -9,7 +9,7 @@ import type {Candidato, Ponto} from '../logica/tipos';
 // Um arquivo por cidade: aracaju-v1.bin, nossa-senhora-do-socorro-v1.bin… O mesmo apelido que
 // `npm run cnefe` usa para gravar. Cidade sem arquivo responde 404 e o app segue sem o censo.
 export const apelidoDaCidade = (cidade: string) =>
-  normal(cidade).split(/[,\/]/)[0].trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  normal(cidade).split(/[,/]/)[0].trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export interface AchadoIbge {
   lat: number;
@@ -53,7 +53,7 @@ export function lerTabela(bruto: Uint8Array): Tabela {
   };
   let p = quebra + 1;
   const proximo = () => {
-    let v = 0, deslocamento = 0, b = 0;
+    let v = 0, deslocamento = 0, b: number;
     do {
       b = bruto[p++];
       v |= (b & 0x7f) << deslocamento;
@@ -139,7 +139,7 @@ export async function enderecoDoIbge(cep: string, numero: string, cidade: string
   soExato = false): Promise<Candidato | null> {
   const t = await tabela(cidade);
   if (!t) return null;
-  const daCidade = normal(String(cidade || '').split(/[,\-\/]/)[0]);
+  const daCidade = normal(String(cidade || '').split(/[,\-/]/)[0]);
   if (daCidade && daCidade !== t.cidade) return null;
   const pedido = parseInt(numero, 10);
   const achado = procurar(t, cep, pedido);
@@ -276,7 +276,7 @@ export async function ruaDoIbge(rua: string, numero: string, cidade: string,
   perto: Ponto | null, bairro = ''): Promise<Candidato | null> {
   const t = await tabela(cidade);
   if (!t) return null;
-  const daCidade = normal(String(cidade || '').split(/[,\-\/]/)[0]);
+  const daCidade = normal(String(cidade || '').split(/[,\-/]/)[0]);
   if (daCidade && daCidade !== t.cidade) return null;
   const pedido = parseInt(numero, 10);
   return bairro ? candidatoDaRua(procurarRua(t, rua, pedido, perto, bairro), pedido) : candidatoSemCep(t, rua, pedido, perto);
@@ -374,7 +374,7 @@ export async function corretorDeNomes(cidade: string): Promise<{corrigir: (linha
 
 async function tabelaDaCidade(cidade: string): Promise<Tabela | null> {
   const t = await tabela(cidade);
-  const daCidade = normal(String(cidade || '').split(/[,\-\/]/)[0]);
+  const daCidade = normal(String(cidade || '').split(/[,\-/]/)[0]);
   return t && (!daCidade || daCidade === t.cidade) ? t : null;
 }
 export async function ruaNoIbge(rua: string, cidade: string): Promise<boolean | null> {
@@ -456,7 +456,7 @@ export function acharAncoraDoBairro(t: Tabela, bairro: string): Ancora | null {
 export async function ancoraDoIbge(cep: string | null, bairro: string, cidade: string): Promise<Ancora | null> {
   const t = await tabela(cidade);
   if (!t) return null;
-  const daCidade = normal(String(cidade || '').split(/[,\-\/]/)[0]);
+  const daCidade = normal(String(cidade || '').split(/[,\-/]/)[0]);
   if (daCidade && daCidade !== t.cidade) return null;
   const pelaRua = bairro ? acharAncoraDoBairro(t, bairro) : null;
   if (pelaRua) return pelaRua;

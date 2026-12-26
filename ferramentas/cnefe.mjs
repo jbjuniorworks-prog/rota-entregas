@@ -3,7 +3,7 @@
 // Uso: npm run cnefe                                  (Aracaju)
 //      npm run cnefe -- "Nossa Senhora do Socorro"    (qualquer município de Sergipe)
 //      npm run cnefe -- arquivo.csv Aracaju           (usa um CSV já baixado)
-import {createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {inflateRawSync} from 'node:zlib';
@@ -14,11 +14,11 @@ const PASTA = 'https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_
 
 // o mesmo apelido que o app usa para achar o arquivo da cidade
 export const apelido = nome => String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .toLowerCase().split(/[,\/]/)[0].trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  .toLowerCase().split(/[,/]/)[0].trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // o mesmo que o normal() do app: é assim que o cabeçalho guarda o nome da cidade
 const normalizado = nome => String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .toLowerCase().split(/[,\/]/)[0].replace(/\s+/g, ' ').trim();
+  .toLowerCase().split(/[,/]/)[0].replace(/\s+/g, ' ').trim();
 
 // o IBGE nomeia o arquivo pelo código do município; pergunta a ele em vez de chutar
 async function arquivoDoIbge(cidade) {

@@ -269,7 +269,7 @@ test.describe('corrigir pela localização do motorista', () => {
   test('porta confirmada pergunta antes de arrumar; recusando, nada muda', async ({page}) => {
     let aceitar = false;
     const perguntas: string[] = [];
-    page.on('dialog', d => { perguntas.push(d.message()); aceitar ? d.accept() : d.dismiss(); });
+    page.on('dialog', d => { perguntas.push(d.message()); if (aceitar) d.accept(); else d.dismiss(); });
     await abrir(page);
     await carregar(page, ROTA_A);
     const antes = await page.evaluate(t => {

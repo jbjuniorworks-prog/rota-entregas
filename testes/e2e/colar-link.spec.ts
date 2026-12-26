@@ -166,7 +166,7 @@ test.describe('Colar link do mapa sem ler a área de transferência', () => {
     Object.assign(alvoInicial, alvo);
     const porta = aNorte(alvo, 120);
     const perguntas: string[] = [];
-    page.on('dialog', d => { perguntas.push(d.type()); d.type() === 'prompt' ? d.accept(linkDe(porta)) : d.accept(); });
+    page.on('dialog', d => { perguntas.push(d.type()); if (d.type() === 'prompt') d.accept(linkDe(porta)); else d.accept(); });
     await page.locator('.proxima [data-acao="colar-link"]').click();
     await expect(aviso(page)).toContainText('Pino no local do link');
     expect(perguntas).toContain('prompt');

@@ -30,7 +30,7 @@ const bate = (a: string, b: string) => !!a && !!b && (a === b || a.includes(b) |
 
 export function escolherTrecho(trechos: Trecho[], cidade: string, perto: Ponto | null, tipo = '', lugares: string[] = []): Trecho | null {
   if (!trechos.length) return null;
-  const nome = normal(cidade.split(/[,\-\/]/)[0]);
+  const nome = normal(cidade.split(/[,\-/]/)[0]);
   const daCidade = nome ? trechos.filter(t => normal(t.cidade) === nome) : [];
   const naCidade = daCidade.length ? daCidade : trechos;
   const doTipo = tipo ? naCidade.filter(t => !t.tipo || t.tipo === tipo) : [];
@@ -88,7 +88,7 @@ async function lugarEnsinado(supa: NonNullable<typeof nuvem.cliente>, ditos: str
 
 async function lugarNaBase(ditos: string[], cidade: string): Promise<{ponto: Ponto; nome: string} | null> {
   const supa = nuvem.cliente;
-  const daCidade = normal(cidade.split(/[,\-\/]/)[0]);
+  const daCidade = normal(cidade.split(/[,\-/]/)[0]);
   if (!supa || !daCidade) return null;
   const ensinado = await lugarEnsinado(supa, ditos, daCidade);
   if (ensinado) return ensinado;
@@ -133,7 +133,7 @@ export async function ruaNaBase(rua: string, cidade: string, perto: Ponto | null
     const peloNome = data.filter((t: any) => chaveRua(t.nome || '') === chave);
     if (!peloNome.length) {
       const palavra = maiorPalavra(rua);
-      const daCidade = normal(cidade.split(/[,\-\/]/)[0]);
+      const daCidade = normal(cidade.split(/[,\-/]/)[0]);
       const parecidas = palavra.length >= 4 && daCidade
         ? await medidor.medir('banco', () => supa.from('ruas').select(campos).ilike('nome_chave', `%${palavra}%`).ilike('cidade', daCidade).limit(80))
         : {data: []};

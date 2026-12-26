@@ -343,6 +343,7 @@ export default function Mapa() {
       if (!navigator.onLine) return;
       // o que saiu da tela o Leaflet já tirou do mapa; o que está nele carrega pelo mesmo endereço, e o Leaflet
       // o recebe como o pedaço que esperava
+      // eslint-disable-next-line no-self-assign -- dar o mesmo src de novo é o que faz a imagem ser pedida outra vez
       for (const t of [...falharam]) { falharam.delete(t); if (t.isConnected) t.src = t.src; }
     };
     ruas.on('tileerror', ev => {

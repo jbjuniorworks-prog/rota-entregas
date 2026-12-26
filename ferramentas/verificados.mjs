@@ -38,7 +38,7 @@ for (const dia of dias) {
       for (const x of await c('/rest/v1/rpc/posicoes_com', {method: 'POST', body: JSON.stringify({chaves: chaves.slice(i, i + 300), incluir: null})})) resp.set(x.chave_lugar, x);
     }
     const motivo = {};
-    const conta = (m, k) => { motivo[m] = (motivo[m] || 0) + 1; (exemplos[m] ||= []).length < 4 && exemplos[m].push(`${nome(r.motorista_id)} ${dia} ${k}`); };
+    const conta = (m, k) => { motivo[m] = (motivo[m] || 0) + 1; if ((exemplos[m] ||= []).length < 4) exemplos[m].push(`${nome(r.motorista_id)} ${dia} ${k}`); };
     const semChave = feitos.filter(p => !p.chave_lugar).length;
     if (semChave) motivo['sem chave (sem CEP/número)'] = semChave;
     for (const k of chaves) {

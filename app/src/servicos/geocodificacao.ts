@@ -72,7 +72,7 @@ export async function centroDaCidade(cidade: string): Promise<{lat: number; lng:
 }
 
 export function separarCidadeUf(cidade: string): {cidade: string; uf: string} | null {
-  const m = cidade.match(/^\s*([^,\/-]+?)\s*[,\/-]\s*([A-Za-z]{2})\s*$/);
+  const m = cidade.match(/^\s*([^,/-]+?)\s*[,/-]\s*([A-Za-z]{2})\s*$/);
   return m ? {cidade: m[1], uf: m[2].toUpperCase()} : null;
 }
 
@@ -111,7 +111,7 @@ async function cepComCoordenada(cep: string): Promise<Cep | null> {
 
 export function comCidade(txt: string, cidade: string): string {
   if (!cidade) return txt;
-  const nome = normal(cidade.split(/[,\-\/]/)[0]);
+  const nome = normal(cidade.split(/[,\-/]/)[0]);
   return nome && normal(txt).includes(nome) ? txt : txt + ', ' + cidade;
 }
 

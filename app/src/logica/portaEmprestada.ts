@@ -96,7 +96,7 @@ export function aplicarEmprestadas(paradas: Parada[], resultados: PosicaoCompart
     p.emprestada = emprestada;
     const atual: Candidato[] = !planilha && p.lat != null && p.lng != null && p.precisao !== 'emprestada'
       ? [{lat: p.lat, lng: p.lng, exibido: 'A posição de agora (busca)', precisao: p.precisao, fonte: 'original'}] : [];
-    p.candidatos = [...daPlanilha, ...atual.filter(c => !outras.some(o => o.fonte === 'original')), ...outras,
+    p.candidatos = [...daPlanilha, ...(outras.some(o => o.fonte === 'original') ? [] : atual), ...outras,
       {lat: g.lat, lng: g.lng, precisao: 'emprestada', fonte: 'porta emprestada',
         exibido: `Só em Conferir: ${ORIGEM}${distancia != null ? `, a ${metros(distancia)} do ${planilha ? 'ponto da planilha' : 'ponto que a busca achou'}` : ''}`}];
     soEmConferir++;

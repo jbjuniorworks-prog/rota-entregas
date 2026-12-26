@@ -5,7 +5,7 @@ export async function buscarJson<T = any>(url: string | URL, ms = 15000): Promis
   try {
     r = await fetch(url, {signal: AbortSignal.timeout(ms)});
   } catch (e: any) {
-    throw new Error(e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? `sem resposta em ${Math.round(ms / 1000)}s (internet fraca)` : 'sem conexão');
+    throw new Error(e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? `sem resposta em ${Math.round(ms / 1000)}s (internet fraca)` : 'sem conexão', {cause: e});
   }
   if (!r.ok) throw new Error('o serviço respondeu ' + r.status);
   return r.json();
