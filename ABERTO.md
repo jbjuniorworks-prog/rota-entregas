@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -77,6 +77,30 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## O pino longe de tudo (27/12, rota do João: pino da planilha a 16,8 km do resto da rota; dono: "é um defeito sim, depois de tantas rotas já era pra ter identificado esse padrão")
+
+**O defeito:** a leitura da planilha marca "longe das outras entregas" (`marcarIsoladas`) antes de olhar o censo e o
+CEP, e a checagem do CEP (`marcarLongeDoCep`, `longeDoProprioCep`) só olhava a precisão "planilha". O pino mais
+suspeito pulava o aviso vermelho do CEP. A entrega de 27/12 estava a 15 km das portas do próprio CEP, sem aviso.
+
+**Medido antes:** nas 121 planilhas reais (8.058 paradas, sem as portas da nuvem), 8 paradas ficaram "longe"; das 7 com
+entrega depois, 6 tinham o pino a 11–25 km da porta. Longe da rota e a mais de 10 km das portas do próprio CEP: 4 (3
+endereços), as 4 erradas. No banco, desde 09/10, só 22 pacotes ficaram "longe" depois de tudo: a porta que outro motorista já
+verificou corrige o endereço que já teve entrega, e o que escapa é o cliente novo.
+
+**Feito:** o ponto da planilha marcado "longe" passa pela checagem do CEP como os outros. Com os dois sinais juntos, o
+pino vai para a porta do censo do CEP e do número (a vizinha mais perto, quando o número exato não está lá), e o ponto
+da planilha fica em Conferir; sem porta no censo, fica onde está, com o aviso. Vale na leitura e ao abrir o app. Nas
+121 planilhas: 3 levadas, de 17,4 km para 34 m da porta real (duas, o mesmo endereço) e de 15,3 km para 2,2 km. O
+caminho geral do censo (`levarParaOCenso`) ficou como estava: numa conta aproximada (mesma rua e mais de 80 m), não moveria nenhuma das 8.
+
+**Recusado depois de medir:** usar só a parte antes da barra do bairro ("Robalo / Rodovia Dos Náufragos"): 1 caso no
+banco, nenhum nas 121 planilhas.
+
+**Para depois:** casar as grafias diferentes do bairro ("Rubalo", "Pov. Areia Branca -zona de exp"), que deixavam a
+parada sem vizinhas para o `moverPeloBairro`; e a etiqueta "longe" em 17 portas verificadas de uma rota de 17/12
+(o pino estava certo, causa não identificada).
 
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
