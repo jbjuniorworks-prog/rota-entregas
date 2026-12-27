@@ -120,8 +120,8 @@ lugares, o último mudando a porta do número.
 - **Fora, para depois:** a porta geral do número 80 foi aprendida com as entregas da travessa (sem chave própria); a
   entrega sem complemento ali continua na porta da outra cliente até alguém separar a porta. Ler os contadores
   `entregue-pacote` e `desfazer-pacote` em alguns dias.
-- **Pedido do Pedro, no mesmo dia, não feito:** o pino de muitas entregas abre com 80% da tela (pedido do Luan, 01/12) e
-  cobre o mapa de quem só quer olhar o número. Proposto: abrir baixo e a lista subir puxando. Espera o dono.
+- **Pedido do Pedro, no mesmo dia:** o pino de muitas entregas abria com 80% da tela e cobria o mapa. Feito no #207:
+  abre baixo e a lista sobe pela alça (seção "O pino de muitas entregas abre baixo", abaixo).
 
 ## A porta antiga do S/N para o endereço que a entregou (27/12, Luan: "Esse endereço já foi verificado, porque ainda está aparecendo para verificar?")
 
@@ -139,6 +139,17 @@ antiga, a entrega do mesmo endereço escrito, a menos de 30 m do pino.
 - **Fora:** a marca sem passagem par (Arrumar, a de quem administra) e a regravação completa de 21/12, ainda não
   autorizada (`npm run previa-sn`). Uma chave do "-" junta duas escritas da mesma rua (uma com o nome de uma mercearia
   antes do S/N): fica como a regra do "-" já faz com as entregas de hoje.
+
+## O pino de muitas entregas abre baixo (27/12, Pedro, com print: "cobre o mapa quase todo; eu só quero olhar o número do endereço")
+
+O cartão do pino com quatro entregas ou mais, ou com três endereços ou mais, abria com 80% da tela desde 01/12. O Luan tinha pedido isso para dar baixa em quarenta. O Pedro, ao tocar num pino só para olhar, perdia o mapa.
+
+- Agora abre com os 52vh de um pino tocado, com o pino à vista acima do cartão.
+- A alça no alto ("Subir a lista" / "Baixar a lista") sobe a lista. Funciona tocando ou arrastando.
+- Alta, a lista fica com a tela menos uma tira de mapa de 14vh, como o Ver a lista. Os 80vh de antes davam 692 px numa tela de 809 no Chrome do celular de teste, porque o vh do Android conta a tela sem a barra de endereço. A tira caía para 68 px, e o aviso "Instale o app" cobria a alça.
+- Escolher uma parada na barra (P1, P2) também sobe: ali ele vai dar baixa.
+- Outro pino de muitas entregas abre baixo de novo.
+- Contadores: `subir-lista-do-pino` e `baixar-lista-do-pino`. Ler em alguns dias quantos sobem: se quase todos sobem, o Luan perdeu um toque por pino.
 
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 

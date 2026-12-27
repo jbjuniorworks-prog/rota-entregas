@@ -276,6 +276,9 @@ test.describe('a lista de um pino com a faixa encostada no topo', () => {
     await page.locator('.pino').filter({hasText: /\+4/}).click();
     await expect(page.locator('[data-lista-do-pino]')).toContainText('Neste pino: 5 entregas');
     await expect(page.locator('[data-faixa]'), 'a premissa: a faixa continua').toBeVisible();
+    // a lista puxada para cima (desde 27/12 ela abre baixa): é a alta que apertava o mapa
+    await page.locator('[data-lista-do-pino] [data-puxar-lista]').click();
+    await expect(page.locator('[data-lista-do-pino] [data-puxar-lista]')).toContainText('Baixar a lista');
   }
 
   test('sobra uma tira de mapa entre a faixa e a lista', async ({page, context}) => {
