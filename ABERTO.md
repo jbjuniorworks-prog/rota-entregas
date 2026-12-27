@@ -83,7 +83,8 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
 O cartão do pino com quatro entregas ou mais, ou com três endereços ou mais, abria com 80% da tela desde 01/12. O Luan tinha pedido isso para dar baixa em quarenta. O Pedro, ao tocar num pino só para olhar, perdia o mapa.
 
 - Agora abre com os 52vh de um pino tocado, com o pino à vista acima do cartão.
-- A alça no alto ("Subir a lista" / "Baixar a lista") sobe a lista até os 80%. Funciona tocando ou arrastando.
+- A alça no alto ("Subir a lista" / "Baixar a lista") sobe a lista. Funciona tocando ou arrastando.
+- Alta, a lista fica com a tela menos uma tira de mapa de 14vh, como o Ver a lista. Os 80vh de antes davam 692 px numa tela de 809 no Chrome do celular de teste, porque o vh do Android conta a tela sem a barra de endereço. A tira caía para 68 px, e o aviso "Instale o app" cobria a alça.
 - Escolher uma parada na barra (P1, P2) também sobe: ali ele vai dar baixa.
 - Outro pino de muitas entregas abre baixo de novo.
 - Contadores: `subir-lista-do-pino` e `baixar-lista-do-pino`. Ler em alguns dias quantos sobem: se quase todos sobem, o Luan perdeu um toque por pino.
