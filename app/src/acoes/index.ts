@@ -16,5 +16,6 @@ export * from './gaiola';
 export * from './reorganizar';
 export * from './romaneio';
 export * from './caminho';
+export * from './km';
 export {guiaLigado, irAte, mapaGira, norteParaCima, trocarGiro, trocarGuia, voltarParaAOrdem} from './desvio';
 export {mandarRelato} from './relatos';

@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import * as A from '../acoes';
 import {haversine, RAIO_BLOCO} from '../logica/geo';
 import {escolhidasValidas, LETRAS} from '../logica/escolha';
@@ -568,6 +568,7 @@ function CartaoProxima() {
       {falta
         ? <>
           <div className="grande">Sequência concluída. Falta(m) {falta}{adiadas || sem ? ', na lista' : ''}.</div>
+          <KmDaRota />
           {/* dono, 26/11: o que sobra costuma ser ocorrência; sem o botão, o cartão esperava para sempre */}
           <button className="btn pri" data-encerrar onClick={() => { A.contar('encerrar-com-sobras'); A.encerrarComSobras(); }}>Encerrar a rota</button>
           <div className="info">As que faltam ficam como não entregues. Limpa o celular para a rota de amanhã.</div>
@@ -575,6 +576,7 @@ function CartaoProxima() {
         : <>
           <div className="grande">Rota finalizada</div>
           <ResumoDoDia />
+          <KmDaRota />
           <button className="btn pri" data-encerrar onClick={() => { A.contar('encerrar-rota'); A.encerrarRota(); }}>Encerrar a rota</button>
           <div className="info">Limpa o celular para a rota de amanhã. As portas que você marcou continuam guardadas.</div>
         </>}
@@ -765,6 +767,32 @@ function ResumoDoDia() {
   const {e} = useLoja();
   const r = resumoDoDia(e);
   return <div className="info" data-resumo-do-dia>{r.entregas === 1 ? '1 entrega' : `${r.entregas} entregas`}{r.de != null && r.ate != null ? `, das ${hhmm(r.de)} às ${hhmm(r.ate)}` : ''}.</div>;
+}
+
+// Luan e João, 27/12: "uma estimativa de quantos km rodaram na rota toda, do primeiro pino ao último" (logica/kmDaRota.ts).
+// Também no fim com sobras: o dia costuma acabar com uma ocorrência, e ali o número nunca apareceria.
+function KmDaRota() {
+  const {e} = useLoja();
+  const r = resumoDoDia(e);
+  const [estado, setEstado] = useState<A.ResultadoDoKm | 'calculando'>('calculando');
+  // a conta espera a sessão voltar (acoes/km.ts): quando ela chega, tenta de novo
+  const conta = nuvem.sessao?.user.id;
+  const tentar = useCallback(() => { setEstado('calculando'); void A.calcularKm().then(setEstado); }, []);
+  useEffect(() => {
+    tentar();
+    // sem rede no fim da rota: a conta sai sozinha quando a rede volta
+    addEventListener('online', tentar);
+    return () => removeEventListener('online', tentar);
+  }, [tentar, r.entregas, r.ate, conta]);
+  const km = A.kmGuardado();
+  if (km) return <div className="info" data-km>
+    Cerca de {fmtKm(km.ruas)} do primeiro ao último pino, pelas ruas, na ordem das entregas.
+    {km.gps != null && ` Pelo caminho gravado: ${fmtKm(km.gps)}.`}</div>;
+  if (estado === 'nada') return null;
+  if (estado === 'sem-rede') return <div className="info" data-km>O km do primeiro ao último pino sai quando a rede voltar.</div>;
+  if (estado === 'falhou') return <div className="info" data-km>Não consegui calcular o km do primeiro ao último pino agora.{' '}
+    <button className="link" onClick={tentar}>Tentar de novo</button></div>;
+  return <div className="info" data-km>Calculando o km do primeiro ao último pino…</div>;
 }
 
 function PortasDasEntregas() {
