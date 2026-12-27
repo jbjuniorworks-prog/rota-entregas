@@ -41,7 +41,7 @@ test('o erro chega ao banco limpo, e de novo com o acumulado quando se repete', 
   erros.length = 0;
 });
 
-test('sem a 047 no banco, o erro espera no celular sem aviso nem "para enviar"', async ({page, erros}) => {
+test('sem a 047 no banco, o erro espera no celular sem aviso nem "a enviar"', async ({page, erros}) => {
   let pedidos = 0;
   await page.route('**/rest/v1/rpc/registrar_erros', r => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({status: 204, headers: CORS});
@@ -58,7 +58,7 @@ test('sem a 047 no banco, o erro espera no celular sem aviso nem "para enviar"',
   await page.waitForTimeout(500);
   expect(pedidos).toBe(1);
   expect(await jaEnviados(page)).toEqual({});
-  await expect(page.getByText(/recusou um envio|para enviar/)).toHaveCount(0);
+  await expect(page.getByText(/recusou um envio|a enviar/)).toHaveCount(0);
   erros.length = 0;
 });
 

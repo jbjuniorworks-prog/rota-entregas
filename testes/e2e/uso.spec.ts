@@ -38,6 +38,9 @@ test('o contador não aparece como trabalho pendente do motorista', async ({page
   await aba(page, '2. Conferir');
   await page.locator('[data-item]').first().getByRole('button', {name: 'Ver no mapa'}).click();
   await aba(page, '3. Rota');
+  // O contador de botões sobe em segundos, e o "a enviar" do topo espera 1 minuto (26/12): o que garante que ele não
+  // conta é o teste da fila em fluxo.test.ts, que falha se ele contar. Aqui fica a tela inteira.
+  await expect(page.locator('[data-para-enviar]')).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText('para enviar');
 });
 

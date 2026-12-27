@@ -1774,8 +1774,12 @@ test.describe('um condomínio com muitas entregas no mesmo pino', () => {
     // manter o meio: 92 px, com a lista do condomínio aberta. Medidos um de cada vez, um pino podia
     // sair de antes do arraste e o outro de depois, e o CI de 16/11 viu 92 px entre dois pinos que
     // estavam juntos. Os dois saem da mesma leitura, com o mapa do tamanho da caixa e parado: é
-    // nessa posição que o dedo toca.
-    const lerOsDois = () => page.evaluate(() => {
+    // nessa posição que o dedo toca. Cada leitura espera dois quadros: ao fechar o cartão, o app avisa o Leaflet do
+    // tamanho novo sem arrastar (e o emDia já dá certo), e o arraste que mantém o meio, uns 217 px, só vem do
+    // ResizeObserver na etapa de desenho seguinte. Duas leituras antes dela davam iguais, e o dedo ia para onde o pino
+    // estava (no PC, em 26/12: 1 falha em 300 sem esperar o quadro, 0 em 300 esperando).
+    const lerOsDois = () => page.evaluate(async () => {
+      await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
       const caixa = (txt: string) => [...document.querySelectorAll('.leaflet-marker-icon')]
         .find(el => el.querySelector('.pino')?.textContent?.includes(txt))!.getBoundingClientRect();
       const p = caixa('+2'), e = caixa('✓');

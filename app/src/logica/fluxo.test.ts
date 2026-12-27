@@ -510,6 +510,30 @@ describe('fila da nuvem', () => {
     expect(f.pendentes()).toBe(0);
   });
 
+  // O topo só mostra o "para enviar" com 1 minuto de espera (26/12), e o minuto conta do que espera há mais tempo. O
+  // comercial não tinha relógio: esperando sozinho, nunca aparecia; com uma entrega, valia o relógio dela.
+  it('o comercial que espera tem o seu relógio, e ele zera quando ele sai', async () => {
+    vi.useFakeTimers({toFake: ['Date']});
+    try {
+      vi.setSystemTime(1_000_000);
+      const f = criarFila(guardaNaMemoria()), {c} = servidor({comercial: {como: 'ausente', vezes: 1}});
+      f.querComercial('x|1', 'marcar');
+      vi.setSystemTime(1_000_000 + 120_000);
+      f.querComercial('y|2', 'marcar');
+      expect(f.desde()).toBe(1_000_000);
+      // a correção chega depois, sai, e o comercial continua esperando desde o começo
+      f.enfileirar({tipo: 'correcao', chave: 'k|1', lat: 1, lng: 1});
+      await f.enviar(c);
+      expect(f.comerciais()).toEqual({'x|1': 'marcar'});
+      expect(f.desde()).toBe(1_000_000);
+      await f.enviar(c);
+      expect(f.pendentes()).toBe(0);
+      expect(f.desde()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A migração pode chegar depois do app. Sem a tabela, a marca espera — não é recusa para jogar
   // fora — e a entrega e a passagem de depois dela saem do mesmo jeito.
   it('sem a tabela no servidor, o comercial espera e o resto da fila sai', async () => {

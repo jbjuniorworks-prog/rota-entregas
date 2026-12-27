@@ -236,7 +236,11 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
       }
       if (!c.vale()) return 'parar';
       const agora = lerComerciais();
-      if (agora[chave] === desejo) { delete agora[chave]; g.gravar(CHAVES.comerciais, agora); }
+      if (agora[chave] === desejo) {
+        delete agora[chave];
+        g.gravar(CHAVES.comerciais, agora);
+        if (!Object.keys(agora).length) g.gravar(CHAVES.comerciaisDesde, 0);
+      }
     }
     return 'ok';
   }
@@ -278,7 +282,11 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
     pendentes: () => ler().filter(op => op.tipo !== 'uso').length + Object.keys(lerComerciais()).length,
     // as portas esperando o prazo de desfazer: também saem só com ele, quando vencem
     aguardando: () => lerSeguradas().reduce((n, s) => n + s.ops.length, 0),
-    desde: () => g.ler<number>(CHAVES.filaDesde, 0),
+    // o que espera há mais tempo: a fila ou os comerciais, que vão à parte
+    desde: () => {
+      const ts = [g.ler<number>(CHAVES.filaDesde, 0), g.ler<number>(CHAVES.comerciaisDesde, 0)].filter(t => t > 0);
+      return ts.length ? Math.min(...ts) : 0;
+    },
     erro: () => erro,
     enfileirar(...ops: Operacao[]) {
       if (!ler().length) g.gravar(CHAVES.filaDesde, Date.now());
@@ -325,6 +333,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
       return resto.length ? Math.min(...resto.map(x => x.ate)) : null;
     },
     querComercial(chave: string, desejo: DesejoComercial) {
+      if (!Object.keys(lerComerciais()).length) g.gravar(CHAVES.comerciaisDesde, Date.now());
       g.gravar(CHAVES.comerciais, {...lerComerciais(), [chave]: desejo});
     },
     comerciais: lerComerciais,
