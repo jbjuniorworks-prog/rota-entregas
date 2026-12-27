@@ -158,6 +158,20 @@ O "Voltar para a rota" tirava a marca de depois e deixava a parada fora da sequ�
 - Agora ela volta direto para a sequência, no trecho que falta, onde o desvio em linha reta é menor (`logica/encaixar.ts`). Com rede, o refazer automático melhora a ordem depois.
 - Por entregar, com posição e fora da sequência (uma parada nova, por exemplo) agora conta no "faltam". Com ela, o cartão diz "Sequência concluída. Falta(m) N fora da sequência", e não "Rota finalizada".
 
+## O km da rota, do primeiro pino ao último (27/12, Luan no grupo: "consegue estimar o km total da rota?"; dono: "do primeiro pino ao último consegue?")
+
+O cartão do fim diz "Cerca de N km do primeiro ao último pino, pelas ruas, na ordem das entregas". O número sai das entregas feitas, na ordem da hora de cada uma, ligadas pelo serviço de rotas (`logica/kmDaRota.ts`, `acoes/km.ts`). Fica guardado na rota, e abrir de novo sem rede ainda o mostra. Sem rede no fim, o cartão diz que o km sai quando a rede voltar. Com o serviço fora, diz que não conseguiu e dá "Tentar de novo".
+
+- Medido contra o caminho gravado do dono, sem buracos: 23,4 contra 23,1 km (27/12), 20,2 contra 18,6 (24/12), 18,4 contra 13,5 (23/12). A estimativa nunca saiu abaixo do GPS e chegou a um terço acima. Por isso o texto diz "cerca de".
+- Com "Gravar meu caminho" ligado e o caminho inteiro (nenhum buraco de 5 min entre a primeira e a última entrega), o cartão mostra também o km do caminho gravado. Com buraco, não mostra: o número sairia a menos. Em 27/12, só o dono gravava o caminho inteiro.
+- No Admin, cada linha de "Rotas de hoje" tem "Ver o km": o mesmo cálculo, pelos pacotes entregues até a hora do toque. Ele só calcula no toque, porque o painel se refaz a cada 30 s.
+- Fica de fora a ida de casa até o primeiro pino e a volta do último.
+- Fica para depois:
+  - o km previsto ao abrir a planilha, que Luan pediu primeiro;
+  - o km que se refaz quando um pino muda de lugar;
+  - o km no painel com os buracos do GPS, para quem grava.
+- Visto no celular depois de devolver uma parada do "depois": o cartão do fim ainda mostra "As posições mudaram… Refazer a rota". Não mexido aqui.
+
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
 Medido no PC: build local com a nuvem falsa dos testes, `rota-d.xlsx` (80 paradas), tela de 412×915 e o Chrome com a

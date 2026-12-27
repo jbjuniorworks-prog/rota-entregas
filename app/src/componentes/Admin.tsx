@@ -2,6 +2,7 @@
 import {cidadeDoCep, haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
+import {lugaresDosPacotes, pedacos} from '../logica/kmDaRota';
 import {fmtKm} from '../logica/otimizacao';
 import {montarHistorico, type EntradaDoLugar, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
@@ -9,6 +10,7 @@ import {mapaDaRevisao, type PontoDaRota} from '../logica/mapaDaRevisao';
 import {ACERTOU_ATE, RESULTADOS, type LinhaDoPlacar, type Resultado} from '../logica/placarDaRevisao';
 import {LONGE_DA_SHOPEE, MOTIVOS_DA_REVISAO, pacotesDaPlanilha, type MotivoDaRevisao, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
 import {lerPlanilhas} from '../servicos/arquivos';
+import {metrosPelasRuas} from '../servicos/ruas';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
 import type {RelatoDaNuvem} from '../logica/relatos';
 import {MOTIVOS, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
@@ -331,7 +333,8 @@ function RotasDeHoje({dia, corDe, diaEm}: {dia: Dia | {erro: string} | null; cor
             : <b>{l.motorista}</b>}<div className="achado">{l.arquivo || 'sem arquivo'}</div>
             {l.entregues < l.pacotes && <button className="link" data-revisar={l.id} aria-expanded={revisando === l.id}
               onClick={() => setRevisando(revisando === l.id ? null : l.id)}>{revisando === l.id ? 'Fechar a revisão' : 'Revisar a rota'}</button>}</td>
-          <td>{l.entregues}/{l.pacotes}{l.pacotes > 0 && <div className="barra"><i style={{width: `${Math.round(100 * l.entregues / l.pacotes)}%`}} /></div>}</td>
+          <td>{l.entregues}/{l.pacotes}{l.pacotes > 0 && <div className="barra"><i style={{width: `${Math.round(100 * l.entregues / l.pacotes)}%`}} /></div>}
+            {dia && !('erro' in dia) && <KmNoPainel pontos={dia.pontos.filter(p => p.rota_id === l.id)} rota={l.id} />}</td>
           {/* o porquê dos que faltam, num toque (dono, 29/10) */}
           <td>{l.entregues > 0
             ? <button className="link" data-porque-abrir={l.id} aria-expanded={aberta === l.id} onClick={() => setAberta(aberta === l.id ? null : l.id)}>{l.verificados}/{l.enderecos}</button>
@@ -344,6 +347,26 @@ function RotasDeHoje({dia, corDe, diaEm}: {dia: Dia | {erro: string} | null; cor
       </Fragment>)}</tbody>
     </table></div>}
   </section>;
+}
+
+// O km do primeiro ao último pino, o mesmo do cartão do fim no celular (Luan, 27/12). Só no toque: o painel se refaz a
+// cada 30 s, e calcular sozinho chamaria o serviço de rotas por motorista a cada vez. Pelos pinos entregues até agora,
+// na ordem das entregas; refeito no toque, já que a rota anda.
+function KmNoPainel({pontos, rota}: {pontos: Dia['pontos']; rota: string}) {
+  const [estado, setEstado] = useState<{metros: number} | 'calculando' | 'falhou' | 'sem-rede' | null>(null);
+  const lugares = lugaresDosPacotes(pontos);
+  if (lugares.length < 2) return null;
+  const calcular = () => {
+    if (!navigator.onLine) { setEstado('sem-rede'); return; }
+    setEstado('calculando');
+    void metrosPelasRuas(pedacos(lugares)).then(m => setEstado(m == null ? 'falhou' : {metros: m}));
+  };
+  if (estado === 'calculando') return <div className="achado" data-km-painel={rota}>Calculando o km…</div>;
+  if (estado && typeof estado === 'object') return <div className="achado" data-km-painel={rota}>Cerca de {fmtKm(estado.metros)} do 1º ao último pino
+    {' '}<button className="link" onClick={calcular}>Refazer</button></div>;
+  return <div className="achado" data-km-painel={rota}>
+    {estado === 'falhou' && 'Não consegui calcular. '}{estado === 'sem-rede' && 'Sem rede. '}
+    <button className="link" data-km-calcular={rota} onClick={calcular}>{estado ? 'Tentar de novo' : 'Ver o km'}</button></div>;
 }
 
 // O motorista novo em conferência (022): o que ele marcou ou entregou e mudaria a porta para os
