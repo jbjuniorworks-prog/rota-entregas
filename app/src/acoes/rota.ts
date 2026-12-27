@@ -275,13 +275,16 @@ export function entregarUmPacote(p: Parada, i: number) {
   const r = tirarParaEntregar(e(), p, i);
   if (!r) return;
   const {q, levadaM} = r;
-  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino, q.id]});
+  // O cartão fica com o que está no pino: a que foi para o ponto dela sai dele (celular de teste, 27/12: ele
+  // continuava "Neste pino: 2 entregas", com ela dentro, a 423 m dali).
+  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino.filter(id => !levadaM || id !== p.id), q.id]});
   if (levadaM) desatualizarRota(true);
   const daqui = marcarEntregue(q, true, false) ? ' ' + SEGUE_DAQUI : '';
   const foi = levadaM ? ` ${maiuscula(nomeDoPacote(p))} foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : '';
   status(`Entregue só ${nomeDoPacote(q)}.${foi}${daqui}`, 8000, () => {
     const voltou = marcarEntregue(q, false, false, false);
     if (!voltarAoPino(e(), p, antes, q, false)) { status(desfeita('Entrega desfeita.', voltou), 3000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: [...ui.pino.filter(id => id !== q.id && id !== p.id), p.id]});
     if (levadaM) desatualizarRota(true);
     loja.mudou();
     status(desfeita('Entrega desfeita: os pacotes voltaram a ser uma parada só.', voltou), 3000);
@@ -295,7 +298,7 @@ export function desfazerUmPacote(p: Parada, i: number) {
   const r = tirarParaDesfazer(e(), p, i);
   if (!r) return;
   const {q, levadaM} = r;
-  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino, q.id]});
+  if (ui.pino?.includes(p.id) && !levadaM) trocar({pino: [...ui.pino, q.id]});
   const avisar = (quando: string | null) => {
     if (!q.rota || !q.pacotes?.length) return;
     fila.enfileirar({tipo: 'entregue', rota: q.rota, tns: q.pacotes, quando});
@@ -307,6 +310,7 @@ export function desfazerUmPacote(p: Parada, i: number) {
   const foi = levadaM ? ` Foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : ' Ela ficou no mesmo pino.';
   status(`${maiuscula(nomeDoPacote(q))} voltou para a lista; a outra continua entregue.${foi}`, 8000, () => {
     if (!voltarAoPino(e(), p, antes, q, false)) { status('Não dá para desfazer: ela já foi entregue.', 4000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: ui.pino.filter(id => id !== q.id)});
     avisar(antes.entregueEm ? new Date(antes.entregueEm).toISOString() : null);
     desatualizarRota(!!levadaM);
     loja.mudou();

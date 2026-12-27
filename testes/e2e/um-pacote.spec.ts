@@ -64,6 +64,8 @@ test('o desfazer do aviso volta a ser um pino com os dois pacotes', async ({page
   await expect.poll(async () => (await paradas(page)).length).toBe(2);
   const juntada = (await paradas(page)).find(p => p.itens)!;
   expect(juntada).toMatchObject({entregue: false, lat: PORTA[0], lng: PORTA[1], precisao: 'confirmado', pacotes: [P13, P11]});
+  // e o cartão volta a ser o do pino juntado, com os dois pacotes
+  await expect(page.locator(`${CARTAO} [data-pacotes]`)).toContainText('Os 2 pacotes desta parada');
 });
 
 test('no pino entregue junto, o ✓ marcado desfaz só um, e a nuvem desfaz só o pacote dele', async ({page, nuvem}) => {
@@ -80,4 +82,25 @@ test('o pino entregue mostra a lista dos pacotes, cada um com o ✓ marcado', as
   await pinoJuntado(page, true);
   await expect(page.locator(`${CARTAO} [data-acao="desfazer-pacote"]`)).toHaveCount(2);
   await expect(page.locator(`${CARTAO} [aria-label="Desfazer só P13"]`)).toBeVisible();
+});
+
+// Celular de teste, 27/12: a P13 ia para o ponto dela, e o cartão continuava "Neste pino: 2 entregas", com ela
+// dentro, a 423 m dali. O cartão fica com o que está no pino.
+test('a que foi para o ponto dela sai do cartão do pino', async ({page}) => {
+  await pinoJuntado(page);
+  await linha(page, P11).locator('[data-acao="entregue-pacote"]').click();
+  await expect.poll(async () => (await doPacote(page, P13))?.precisao).toBe('manual');
+  const id13 = (await doPacote(page, P13))!.id, id11 = (await doPacote(page, P11))!.id;
+  await expect(page.locator(`${CARTAO} [data-item="${id13}"]`)).toHaveCount(0);
+  await expect(page.locator(CARTAO)).not.toContainText('2 entregas');
+  await expect(page.locator(`${CARTAO} [data-item="${id11}"]`)).toContainText('Entregue');
+});
+
+test('no pino entregue, a desfeita que foi para o ponto dela sai do cartão', async ({page}) => {
+  await pinoJuntado(page, true);
+  await linha(page, P13).locator('[data-acao="desfazer-pacote"]').click();
+  await expect.poll(async () => (await doPacote(page, P13))?.precisao).toBe('manual');
+  const id13 = (await doPacote(page, P13))!.id;
+  await expect(page.locator(`${CARTAO} [data-item="${id13}"]`)).toHaveCount(0);
+  await expect(page.locator(CARTAO)).not.toContainText('2 entregas');
 });
