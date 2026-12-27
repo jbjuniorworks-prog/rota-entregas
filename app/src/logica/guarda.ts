@@ -34,6 +34,8 @@ export const CHAVES = {
   buscas: 'rota-entregas-buscas',
   adminVisto: 'rota-entregas-admin-visto',
   comerciais: 'rota-entregas-comerciais',
+  // desde quando o primeiro comercial que ainda não subiu espera: entra no "para enviar há N min" do topo
+  comerciaisDesde: 'rota-entregas-comerciais-desde',
   localGuardado: 'rota-entregas-local-guardado',
   dono: 'rota-entregas-dono',
   somPerto: 'rota-entregas-som-perto',
