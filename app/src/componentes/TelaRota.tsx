@@ -522,17 +522,21 @@ function CartaoProxima() {
   const faltam = daRota().filter(p => !p.entregue).length;
   const adiadas = e.paradas.filter(p => p.adiada && !p.entregue).length;
   const sem = semLocal().length;
-  const puxar = <button className="puxador" data-lista onClick={() => A.abrir({folha: 'lista'})}><i />Ver a lista · faltam {faltam + adiadas + sem}</button>;
+  // por entregar, com posição, e fora da sequência (parada nova, ou a que voltou de depois antes de 27/12): não contava
+  // em lugar nenhum, e com a sequência vazia o cartão dava a rota por finalizada com "faltam 0" (dono, 27/12)
+  const naRota = new Set(daRota().map(p => p.id));
+  const fora = e.paradas.filter(p => !p.entregue && !p.adiada && p.lat != null && !naRota.has(p.id)).length;
+  const puxar = <button className="puxador" data-lista onClick={() => A.abrir({folha: 'lista'})}><i />Ver a lista · faltam {faltam + adiadas + sem + fora}</button>;
   if (!agora) {
     // com uma sem local por entregar, "todas feitas" mentia
-    const falta = [adiadas && `${adiadas} deixada(s) para depois`, sem && `${sem} sem local`].filter(Boolean).join(' e ');
+    const falta = [fora && `${fora} fora da sequência`, adiadas && `${adiadas} deixada(s) para depois`, sem && `${sem} sem local`].filter(Boolean).join(' e ');
     return <div className="folha proxima" data-folha="fim">{puxar}<AvisosDaRota />
       {/* "o app fica nisso mesmo, não finaliza nada" (dono, 16/11): o fim da rota limpa o celular
           para amanhã, sem ter de achar o Resetar no Mais. O botão logo abaixo do resumo: depois dos
           links das portas, saía do cartão em 412×915 */}
       {falta
         ? <>
-          <div className="grande">Sequência concluída. Falta(m) {falta}, na lista.</div>
+          <div className="grande">Sequência concluída. Falta(m) {falta}{adiadas || sem ? ', na lista' : ''}.</div>
           {/* dono, 26/11: o que sobra costuma ser ocorrência; sem o botão, o cartão esperava para sempre */}
           <button className="btn pri" data-encerrar onClick={() => { A.contar('encerrar-com-sobras'); A.encerrarComSobras(); }}>Encerrar a rota</button>
           <div className="info">As que faltam ficam como não entregues. Limpa o celular para a rota de amanhã.</div>
