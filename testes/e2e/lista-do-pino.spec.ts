@@ -181,3 +181,42 @@ test.describe('o pino de muitas entregas abre baixo, e a lista sobe pela alça',
     await expect.poll(() => altura(page)).toBeLessThan(915 * 0.55);
   });
 });
+
+// Celular de teste, 27/12: com a lista puxada, a tira de mapa ficou com 68 px, e o aviso "Instale o app", que flutua no
+// alto do mapa (#status), cobriu a alça, o único jeito de baixar a lista sem fechar o cartão. Lá o 80vh dava 692 px numa
+// tela de 809: o vh do Chrome do Android conta a tela sem a barra de endereço. A lista alta deixa a tira de mapa do Ver
+// a lista (14vh), e o resto é dela. Aqui o vh é a tela, e o mesmo aperto vem de um topo 90 px mais alto.
+test.describe('a lista alta com o aviso de instalar no alto', () => {
+  test.use({viewport: {width: 432, height: 809}});
+
+  async function altaComAviso(page: Page) {
+    await condominio(page);
+    await page.addStyleTag({content: '#app.tela-rota>.cima{padding-bottom:90px}'});
+    await page.evaluate(() => {
+      const ev: any = new Event('beforeinstallprompt', {cancelable: true});
+      ev.prompt = () => Promise.resolve(); ev.userChoice = Promise.resolve({outcome: 'dismissed'});
+      window.dispatchEvent(ev);
+    });
+    await expect(page.getByRole('button', {name: 'Instalar'}), 'a premissa: o aviso aparece').toBeVisible();
+    await page.locator(`${CARTAO} [data-puxar-lista]`).click();
+    await expect(page.locator(`${CARTAO} [data-puxar-lista]`)).toContainText('Baixar a lista');
+  }
+
+  test('sobra uma tira de mapa', async ({page}) => {
+    await altaComAviso(page);
+    await expect.poll(async () => (await page.locator('.mapwrap').boundingBox())!.height).toBeGreaterThanOrEqual(100);
+  });
+
+  test('a alça fica à vista, e o toque nela chega nela', async ({page}) => {
+    await altaComAviso(page);
+    await expect.poll(() => page.locator(`${CARTAO} [data-puxar-lista]`).evaluate(a => {
+      const r = a.getBoundingClientRect(), no = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!no && a.contains(no);
+    })).toBe(true);
+  });
+
+  test('a lista continua alta, com mais da metade da tela', async ({page}) => {
+    await altaComAviso(page);
+    await expect.poll(() => altura(page)).toBeGreaterThan(809 * 0.55);
+  });
+});
