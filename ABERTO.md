@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -77,6 +77,27 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## Um pacote só, no pino que junta pacotes (27/12, João: "tentei separar os pinos, não consegui"; dono: "viu como é trabalhoso na rua? vamos arrumar isso")
+
+A P13 (sem complemento) e a P11 (com a travessa no complemento), do mesmo número, viraram um pino: a chave que junta
+as linhas da planilha só guarda complemento de unidade (apto, bloco, casa, lote, quadra). Ele tocou em Entreguei aqui
+na casa da P11 e entregou as duas; o cartão entregue não tinha como tirar uma, e o conserto eram seis toques em dois
+lugares, o último mudando a porta do número.
+
+- **Feito:** cada pacote da lista com o seu ✓. Na parada aberta, entrega só ele; na entregue, desfaz só ele (e a nuvem
+  desfaz só o pacote dele). A que fica aberta vai para o ponto dela na planilha quando a Shopee a pôs em outra parada e
+  a mais de 150 m do pino, como "manual" (o Atualizar, o censo e o bairro não a levam de volta); o pino juntado fica em
+  Conferir. O ponto de cada linha passou a ser guardado na leitura: **rota lida antes desta versão só separa**, sem ir
+  para o ponto da planilha.
+- **Medido:** 121 planilhas, 1.561 pinos juntando linhas do mesmo endereço escrito; 85 com paradas diferentes da
+  Shopee (mediana de 12 m entre os pontos); com duas paradas numeradas a mais de 150 m, 2, e mais o do João. Por isso
+  a leitura da planilha continua juntando: os dados não sustentam separar na leitura.
+- **Fora, para depois:** a porta geral do número 80 foi aprendida com as entregas da travessa (sem chave própria); a
+  entrega sem complemento ali continua na porta da outra cliente até alguém separar a porta. Ler os contadores
+  `entregue-pacote` e `desfazer-pacote` em alguns dias.
+- **Pedido do Pedro, no mesmo dia, não feito:** o pino de muitas entregas abre com 80% da tela (pedido do Luan, 01/12) e
+  cobre o mapa de quem só quer olhar o número. Proposto: abrir baixo e a lista subir puxando. Espera o dono.
 
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
