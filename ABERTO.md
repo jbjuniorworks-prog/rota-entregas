@@ -179,14 +179,20 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
   que acaba, no meio de um zoom) é a #192, **consertada no branch `sair-no-meio-do-zoom`** (25/12, sem merge): antes do
   `remove()`, a limpeza do mapa dá a animação por encerrada, e o timer sai logo. O e2e `mapa-desmontado.spec.ts` toca
   em Sair no meio de um zoom: falhava 5 de 5 sem a linha, passa 5 de 5 com ela.
-- **Outro teste que já falhou duas vezes seguidas no CI:** `mapa.spec.ts`, "o toque no ponto de um condomínio abre as
-  que faltam" (16/11 no main; 25/12 num commit do #191, que passou depois). Em 26/12, repetido no PC: 4 falhas em 20 na
-  `main` (0cdc129) e 1 em 10 no branch do lint, sempre "Neste pino: 3 entregas" sem o cartão abrir depois do clique no
-  ponto. Causa não identificada.
-- **Mais um teste instável:** `faixa-telas.spec.ts`, "a mensagem de cima não empurra o mapa". Falhou na tentativa e na
-  repetição do CI do #202 (26/12), um PR que não muda o app nem os testes de tela (os mesmos da `main` 90a13e6, onde
-  ele tinha passado uma hora antes). Repetido no PC no mesmo código: 1 falha em 10, sempre com o mapa 16 px mais
-  baixo depois da mensagem (194,97 esperado, 210,97 lido). Causa não identificada.
+- **Os dois testes instáveis de 26/12, consertados no branch `testes-instaveis`** (sem merge):
+  - `mapa.spec.ts`, "o toque no ponto de um condomínio abre as que faltam": o teste lia o lugar dos pinos antes de o
+    mapa terminar de se ajustar ao fechar o cartão. O `invalidateSize` sem arraste vem na hora, e o arraste que mantém
+    o meio (uns 217 px) só vem do `ResizeObserver` na etapa de desenho seguinte. Duas leituras antes dele davam
+    iguais, e o dedo ia para onde o pino estava. Cada leitura agora espera dois quadros. No PC: 1 falha em 300 antes,
+    0 em 300 depois; com o pino entregue posto por cima de propósito, o teste novo falha 3 de 3. Só o teste mudou.
+  - `faixa-telas.spec.ts`, "a mensagem de cima não empurra o mapa": o defeito era do app. A cada entrega, o
+    " · 1 para enviar (agora)" quebrava a linha do topo (65 para 81 px, em 360, 412 e 432 px), e o mapa descia
+    16 px até a fila subir; o teste falhava quando a foto pegava esse momento. Decisão do dono (26/12): o contador só
+    aparece com a fila esperando há 1 minuto ou mais, como "4 a enviar há 5 min". Com sinal ele não aparece. Sem
+    sinal, aparece uma vez e fica. O teste novo "sem sinal, a entrega não faz o topo crescer" falha com o contador
+    imediato; o antigo passou 40 de 40 no PC (antes, 1 falha em 10). As marcas de comercial não tinham relógio de
+    espera e, sozinhas, nunca mostrariam o contador: ganharam o seu (`comerciaisDesde`), com teste de unidade que
+    falha sem a linha que o zera.
 
 **Proposto, sem código:**
 - **O service worker** (app/public/sw.js). O `activate` apaga os caches de outro nome, mas o `rota-v2` não muda de
