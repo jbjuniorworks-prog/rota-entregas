@@ -77,3 +77,27 @@ describe('o pino da planilha longe do próprio CEP', () => {
     expect(distanciaAoCep({lat: -10.87464, lng: -37.088531}, '49089141', t)!).toBeLessThan(500);
   });
 });
+
+// Solares, 27/12: o pino da planilha a 16,8 km do resto da rota e a 15 km das portas do próprio CEP. A leitura da
+// planilha o marcava "longe" das outras entregas antes de olhar o CEP, e o CEP só olhava "planilha": o pino mais
+// suspeito pulava o aviso. Nas 121 planilhas reais, 8 paradas ficaram "longe"; das 7 entregues, 6 estavam a 11–25 km
+// da porta.
+describe('o pino da planilha longe das outras entregas', () => {
+  const longeDaRota = (texto: string, extra: Partial<Parada> = {}) =>
+    parada(texto, LONGE, {precisao: 'longe', precisaoAntes: 'planilha', ...extra});
+
+  it('longe do próprio CEP, é marcado', () => {
+    const p = longeDaRota('Rua Teste, 250, CEP 49099-101');
+    expect(marcarLongeDoCep([p], CENSO)).toEqual([p]);
+  });
+
+  it('marcado, entra no aviso vermelho', () => {
+    const p = longeDaRota('Rua Teste, 250, CEP 49099-101', {longeDoCep: 14400});
+    expect(longeDoProprioCep([p])).toEqual([p]);
+  });
+
+  it('longe por outro motivo que não a planilha (o censo), não é marcado', () => {
+    const p = longeDaRota('Rua Teste, 250, CEP 49099-101', {precisaoAntes: 'censo'});
+    expect(marcarLongeDoCep([p], CENSO)).toEqual([]);
+  });
+});
