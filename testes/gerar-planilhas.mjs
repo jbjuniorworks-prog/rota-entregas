@@ -90,6 +90,19 @@ const rotaH = [
   [3, 3, 'Rua Teste Genérica, 5', 'Bairro Teste Sul', '49099-000', -11.0610, -37.1010],
 ];
 
+// O Solares de 27/12, com nomes de teste: o pino da planilha longe do resto da rota e longe das portas do próprio
+// CEP. A rota fica no CEP 49045-090, que tem a porta 100 no censo; a de CEP com porta vai para ela, e a do CEP sem
+// porta no censo (a faixa 49089) fica onde está, com o aviso. Os CEPs são de verdade, as ruas não.
+const rotaI = [
+  [1, 1, 'Rua Teste Perto, 12', 'Bairro Teste Norte', '49045-090', -10.9370, -37.0620],
+  [2, 2, 'Rua Teste Perto, 40', 'Bairro Teste Norte', '49045-090', -10.9385, -37.0635],
+  [3, 3, 'Rua Teste Perto, 66', 'Bairro Teste Norte', '49045-090', -10.9355, -37.0610],
+  [4, 4, 'Rua Teste Perto, 90', 'Bairro Teste Norte', '49045-090', -10.9400, -37.0600],
+  [5, 5, 'Rua Teste Perto, 118', 'Bairro Teste Norte', '49045-090', -10.9345, -37.0645],
+  [6, 6, 'Rua Teste Longe, 100', 'Bairro Teste Sul', '49045-090', -11.0600, -37.1000],
+  [7, 7, 'Rua Teste Sem Porta, 250', 'Bairro Teste Oeste', '49089-141', -11.1000, -37.1500],
+];
+
 function planilha(at, prefixo, linhas, cidade = 'Cidade Teste') {
   const realista = (v, crua) => crua ? v : +(v - 0.0000013).toFixed(7);
   const dados = linhas.map(([seq, stop, end, bairro, cep, lat, lng, crua], i) =>
@@ -109,4 +122,5 @@ writeFileSync(new URL('rota-e.xlsx', pasta), planilha('ATTESTE0005', 'BRTESTE', 
 writeFileSync(new URL('rota-f.xlsx', pasta), planilha('ATTESTE0006', 'BRTESTF', rotaF));
 writeFileSync(new URL('rota-g.xlsx', pasta), planilha('ATTESTE0007', 'BRTESTG', rotaG));
 writeFileSync(new URL('rota-h.xlsx', pasta), planilha('ATTESTE0008', 'BRTESTH', rotaH, 'Aracaju'));
+writeFileSync(new URL('rota-i.xlsx', pasta), planilha('ATTESTE0009', 'BRTESTI', rotaI, 'Aracaju'));
 console.log('planilhas geradas em testes/planilhas/');
