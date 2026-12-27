@@ -1,4 +1,4 @@
-import {test, expect, abrir, carregar, montar, lista, linhaDe, paraABase, ROTA_B} from './apoio';
+import {test, expect, abrir, carregar, menu, montar, lista, linhaDe, paraABase, ROTA_B} from './apoio';
 import type {BrowserContext, Page} from '@playwright/test';
 
 // Luan e João, 27/12: "uma estimativa de quantos km rodaram na rota toda, do primeiro pino ao último". O cartão do fim
@@ -151,4 +151,31 @@ test('com o serviço de rotas fora, diz que não conseguiu, e o Tentar de novo c
   fora = false;
   await page.locator('[data-km]').getByRole('button', {name: 'Tentar de novo'}).click();
   await expect(page.locator('[data-km]')).toContainText('Cerca de 3,3 km');
+});
+
+// O mesmo número no painel do dia do Admin, por motorista, só no toque: o painel se refaz a cada 30 s. Motorista e ruas
+// inventados.
+test.describe('km no painel do dia', () => {
+  test.use({papel: 'admin'});
+  const hoje = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+  const antes = (min: number) => new Date(Date.now() - min * 60000).toISOString();
+  const LUAN = {id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true};
+  const rota = {id: 'r-luan', dia: hoje, arquivo: 'luan.xlsx', criado_em: antes(120), motorista_id: LUAN.id, perfis: {nome: LUAN.nome, papel: 'motorista'}};
+  const pacote = (i: number, entregue: number | null) => ({rota_id: 'r-luan', chave_lugar: `49000100|${i}`, endereco: `Rua Inventada, ${i}`,
+    entregue_em: entregue == null ? null : antes(entregue), spx_tn: null, sequencia: i, bairro: 'Bairro Teste', lat: -10.95, lng: -37.07 + i * 0.01});
+
+  test('o km sai no toque, pelos pinos entregues na ordem das entregas', async ({page, context, nuvem}) => {
+    const pedidos = await servicoDoKm(context, 12_300);
+    // entregues na ordem 3, 1, 2; a 4 ainda não
+    nuvem.tabelas = {perfis: [LUAN], rotas: [rota], pacotes: [pacote(1, 50), pacote(2, 40), pacote(3, 60), pacote(4, null)]};
+    await abrir(page);
+    await menu(page, /^Admin/);
+    const km = page.locator('[data-km-painel="r-luan"]');
+    await expect(km).toContainText('Ver o km');
+    expect(pedidos).toHaveLength(0);
+    await page.locator('[data-km-calcular="r-luan"]').click();
+    await expect(km).toContainText('Cerca de 12,3 km do 1º ao último pino');
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0].map(p => p.lng.toFixed(2))).toEqual(['-37.04', '-37.06', '-37.05']);
+  });
 });
