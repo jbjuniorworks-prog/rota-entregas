@@ -25,6 +25,7 @@
     "test:real": "playwright test --grep @real --workers 6",
     "portas": "node ferramentas/portas.mjs",
     "previa-sn": "vite-node ferramentas/previa-sn.ts",
+    "sn-mesmo-endereco": "vite-node ferramentas/sn-mesmo-endereco.ts",
     "na-rua": "node ferramentas/na-rua.mjs",
     "verificados": "node ferramentas/verificados.mjs",
     "celular": "node ferramentas/celular.mjs",
