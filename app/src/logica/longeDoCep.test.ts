@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {lerTabela} from '../servicos/ibge';
-import {distanciaAoCep, longeDoProprioCep, marcarLongeDoCep, type PortasDoCenso} from './longeDoCep';
-import type {Parada} from './tipos';
+import {distanciaAoCep, levarLongeDeTudoAoCenso, longeDoProprioCep, marcarLongeDoCep, type PortasDoCenso} from './longeDoCep';
+import type {Candidato, Parada} from './tipos';
 
 // Um censo de mentira: o CEP 49099-101 tem portas perto de (-10.90, -37.05), e a faixa 49099 também.
 const CENSO: PortasDoCenso = {
@@ -99,5 +99,54 @@ describe('o pino da planilha longe das outras entregas', () => {
   it('longe por outro motivo que não a planilha (o censo), não é marcado', () => {
     const p = longeDaRota('Rua Teste, 250, CEP 49099-101', {precisaoAntes: 'censo'});
     expect(marcarLongeDoCep([p], CENSO)).toEqual([]);
+  });
+});
+
+// Os dois sinais juntos, longe do resto da rota e longe das portas do próprio CEP: nas planilhas reais, 4 de 4 com o
+// pino errado por 15 a 25 km. Aí o app decide: vai para a porta do censo do CEP e do número.
+describe('longe da rota e longe do próprio CEP', () => {
+  const PORTA: Candidato = {lat: -10.9002, lng: -37.0501, exibido: 'Rua Do Censo, 250 — Bairro', precisao: 'bom', rua: 'Rua Do Censo', fonte: 'IBGE'};
+  const comPorta = async () => PORTA;
+  const semPorta = async () => null;
+  const nosDois = (extra: Partial<Parada> = {}) =>
+    parada('Rua Teste, 250, CEP 49099-101', LONGE, {precisao: 'longe', precisaoAntes: 'planilha', longeDoCep: 14400, ...extra});
+
+  it('vai para a porta do censo do CEP e do número', async () => {
+    const p = nosDois();
+    expect(await levarLongeDeTudoAoCenso([p], comPorta)).toEqual([p]);
+    expect({lat: p.lat, lng: p.lng, precisao: p.precisao}).toEqual({lat: PORTA.lat, lng: PORTA.lng, precisao: 'censo'});
+  });
+
+  it('o ponto da planilha fica a um toque, em Conferir', async () => {
+    const p = nosDois();
+    await levarLongeDeTudoAoCenso([p], comPorta);
+    expect(p.candidatos).toContainEqual(expect.objectContaining({lat: LONGE.lat, lng: LONGE.lng, fonte: 'planilha'}));
+  });
+
+  it('levado, sai do aviso vermelho', async () => {
+    const p = nosDois();
+    await levarLongeDeTudoAoCenso([p], comPorta);
+    expect(longeDoProprioCep([p])).toEqual([]);
+  });
+
+  it('sem porta no censo, fica onde está, com o aviso', async () => {
+    const p = nosDois();
+    expect(await levarLongeDeTudoAoCenso([p], semPorta)).toEqual([]);
+    expect({lat: p.lat, lng: p.lng, aviso: longeDoProprioCep([p]).length}).toEqual({...LONGE, aviso: 1});
+  });
+
+  it('só longe do CEP, perto da rota, fica onde está', async () => {
+    const p = nosDois({precisao: 'planilha', precisaoAntes: undefined});
+    expect(await levarLongeDeTudoAoCenso([p], comPorta)).toEqual([]);
+  });
+
+  it('só longe da rota, perto do CEP, fica onde está', async () => {
+    const p = nosDois({longeDoCep: undefined});
+    expect(await levarLongeDeTudoAoCenso([p], comPorta)).toEqual([]);
+  });
+
+  it('a entregue fica onde está', async () => {
+    const p = nosDois({entregue: true});
+    expect(await levarLongeDeTudoAoCenso([p], comPorta)).toEqual([]);
   });
 });
