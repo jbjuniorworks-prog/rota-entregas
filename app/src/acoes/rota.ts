@@ -9,6 +9,7 @@ import {hojeEmMaceio} from '../logica/painel';
 import {CORES} from '../logica/rotulos';
 import {chaveDaParada, faltaNaChave} from '../logica/texto';
 import {voltarAPortaDoNumero} from '../logica/compartilhadas';
+import {nomeDoPacote, tirarParaDesfazer, tirarParaEntregar, voltarAoPino} from '../logica/umPacote';
 import type {Parada, Ponto} from '../logica/tipos';
 import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
@@ -267,6 +268,59 @@ export async function separar(p: Parada) {
   if (foram) status(`${separada} ${foram === 1 ? '1 já foi' : foram + ' já foram'} para a porta guardada do complemento.`, 10000, juntar);
 }
 
+// O ✓ de um pacote da parada juntada (João, 27/12): entrega só ele, num toque, sem Separar antes. A outra continua
+// aberta, e vai para o ponto dela na planilha quando a Shopee a pôs em outra parada, longe (umPacote.ts).
+export function entregarUmPacote(p: Parada, i: number) {
+  const antes = structuredClone(p);
+  const r = tirarParaEntregar(e(), p, i);
+  if (!r) return;
+  const {q, levadaM} = r;
+  // O cartão fica com o que está no pino: a que foi para o ponto dela sai dele (celular de teste, 27/12: ele
+  // continuava "Neste pino: 2 entregas", com ela dentro, a 423 m dali).
+  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino.filter(id => !levadaM || id !== p.id), q.id]});
+  if (levadaM) desatualizarRota(true);
+  const daqui = marcarEntregue(q, true, false) ? ' ' + SEGUE_DAQUI : '';
+  const foi = levadaM ? ` ${maiuscula(nomeDoPacote(p))} foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : '';
+  status(`Entregue só ${nomeDoPacote(q)}.${foi}${daqui}`, 8000, () => {
+    const voltou = marcarEntregue(q, false, false, false);
+    if (!voltarAoPino(e(), p, antes, q, false)) { status(desfeita('Entrega desfeita.', voltou), 3000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: [...ui.pino.filter(id => id !== q.id && id !== p.id), p.id]});
+    if (levadaM) desatualizarRota(true);
+    loja.mudou();
+    status(desfeita('Entrega desfeita: os pacotes voltaram a ser uma parada só.', voltou), 3000);
+  });
+}
+
+// O ✓ marcado de um pacote da parada entregue: o Entreguei de uma levou as duas, e só esta volta para a lista. A
+// entregue continua entregue, com a porta que o "aqui" marcou.
+export function desfazerUmPacote(p: Parada, i: number) {
+  const antes = structuredClone(p);
+  const r = tirarParaDesfazer(e(), p, i);
+  if (!r) return;
+  const {q, levadaM} = r;
+  if (ui.pino?.includes(p.id) && !levadaM) trocar({pino: [...ui.pino, q.id]});
+  const avisar = (quando: string | null) => {
+    if (!q.rota || !q.pacotes?.length) return;
+    fila.enfileirar({tipo: 'entregue', rota: q.rota, tns: q.pacotes, quando});
+    enviarFila();
+  };
+  avisar(null);
+  desatualizarRota(!!levadaM);
+  loja.mudou();
+  const foi = levadaM ? ` Foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : ' Ela ficou no mesmo pino.';
+  status(`${maiuscula(nomeDoPacote(q))} voltou para a lista; a outra continua entregue.${foi}`, 8000, () => {
+    if (!voltarAoPino(e(), p, antes, q, false)) { status('Não dá para desfazer: ela já foi entregue.', 4000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: ui.pino.filter(id => id !== q.id)});
+    avisar(antes.entregueEm ? new Date(antes.entregueEm).toISOString() : null);
+    desatualizarRota(!!levadaM);
+    loja.mudou();
+    status('Desfeito: entregue junto, como antes.', 3000);
+  });
+  // a porta guardada do complemento dela, se houver, chega como no Separar
+  if (!levadaM) void consultarCompartilhadas().then(() => loja.mudou());
+}
+
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // A separação sozinha do banco (046) desfeita pelo motorista: a entrega volta para a porta do número, e a nuvem tira a
 // separação desta entrada para todos. Pela fila: sem sinal, vai quando a rede voltar.

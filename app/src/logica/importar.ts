@@ -61,7 +61,9 @@ export function adicionarDaPlanilha(
   const desta = new Map<string, Parada>();
   // A linha que abriu cada parada: a primeira só vira item quando a segunda chega.
   const primeira = new Map<Parada, ItemPlanilha>();
-  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada)});
+  // o ponto de cada linha fica no pacote: o pino é o da primeira, e o de um pacote tirado dele pode ser outro (umPacote.ts)
+  const pontoDe = (it: ItemPlanilha) => it.lat != null && it.lng != null && !it.aproximada ? {lat: it.lat, lng: it.lng} : {};
+  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada), ...pontoDe(it)});
   const r: ResumoPlanilha = {novas: 0, juntas: 0, repetidas: 0, semPosicao: 0, longe: 0, lembradas: 0, noBairro: 0, aproximadas: 0, numeros: 0, confirmadas: 0, sugestoes: 0, genericas: 0};
   const rotaDe = (it: ItemPlanilha) => it.at || `${it.arquivo}:${agora}`;
   for (const it of itens) {
