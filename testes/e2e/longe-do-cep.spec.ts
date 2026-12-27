@@ -72,3 +72,64 @@ test.describe('o pino longe do próprio CEP', () => {
     await expect(page.locator(AVISO)).toHaveCount(0);
   });
 });
+
+// O Solares de 27/12: o pino da planilha a 16,8 km do resto da rota e a 15 km das portas do próprio CEP. A leitura o
+// marcava longe das outras entregas antes de olhar o CEP, e ele pulava o censo e o aviso. Planilha inventada (rota-i):
+// a rota no CEP 49045-090, que tem a porta 100 no censo; uma longe de tudo com esse CEP, outra com o CEP da faixa 49089,
+// que não tem porta no censo.
+const ROTA_I = 'testes/planilhas/rota-i.xlsx';
+const PORTA_100 = {lat: -10.936032, lng: -37.063746};
+type Salva = {texto: string; lat: number; lng: number; precisao: string; precisaoAntes?: string; longeDoCep?: number; entregue: boolean};
+const salva = (page: Page, texto: string) => page.evaluate(t =>
+  JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((p: {texto: string}) => p.texto.startsWith(t)), texto) as Promise<Salva>;
+
+test.describe('longe da rota e longe do próprio CEP', () => {
+  test.use({viewport: {width: 412, height: 915}});
+
+  test('com porta no censo, o pino vai para ela', async ({page}) => {
+    await abrir(page);
+    await carregar(page, ROTA_I);
+    await expect.poll(async () => { const p = await salva(page, 'Rua Teste Longe'); return [p.precisao, +p.lat.toFixed(5), +p.lng.toFixed(5)]; })
+      .toEqual(['censo', +PORTA_100.lat.toFixed(5), +PORTA_100.lng.toFixed(5)]);
+  });
+
+  test('a leitura da planilha diz que levou para a porta do censo', async ({page}) => {
+    await abrir(page);
+    await carregar(page, ROTA_I);
+    await expect(aviso(page)).toContainText('1 estava(m) longe das portas do próprio CEP: levada(s) para a porta do censo do IBGE');
+  });
+
+  // das duas longe das outras entregas, uma foi para a porta: o resumo manda conferir só a outra
+  test('o resumo conta como longe só a que ficou longe', async ({page}) => {
+    await abrir(page);
+    await carregar(page, ROTA_I);
+    await expect(aviso(page)).toContainText(' 1 com posição longe das outras entregas: confira o pino antes de sair.');
+  });
+
+  test('sem porta no censo, fica onde está, com o aviso vermelho', async ({page}) => {
+    await abrir(page);
+    await carregar(page, ROTA_I);
+    await page.locator(AVISO).getByRole('button', {name: 'Ver'}).click();
+    await expect(page.locator(`${AVISO} [data-pino-longe]`)).toHaveCount(1);
+    await expect(page.locator(`${AVISO} [data-pino-longe]`)).toContainText('Rua Teste Sem Porta, 250');
+  });
+
+  // a rota lida antes desta versão, já no celular, e sem outra parada no ponto da planilha: ao abrir o app, vai
+  test('a rota que já estava no celular vai para a porta ao abrir o app', async ({page}) => {
+    await abrir(page);
+    await carregar(page, ROTA_I);
+    await expect.poll(async () => (await salva(page, 'Rua Teste Longe')).precisao).toBe('censo');
+    await page.evaluate(() => {
+      const e = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+      for (const p of e.paradas) {
+        if (p.texto.startsWith('Rua Teste Longe')) Object.assign(p, {lat: -11.06, lng: -37.1, precisao: 'planilha', candidatos: []});
+        else if (p.texto.startsWith('Rua Teste Sem Porta')) p.entregue = true;
+        else p.precisao = 'lembrado';
+      }
+      localStorage.setItem('rota-entregas-v2', JSON.stringify(e));
+    });
+    await page.reload();
+    await expect.poll(async () => (await salva(page, 'Rua Teste Longe')).precisao).toBe('censo');
+  });
+});
+

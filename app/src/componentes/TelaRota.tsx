@@ -294,16 +294,22 @@ function EntregasDoEndereco({ps, aberta = false}: {ps: Parada[]; aberta?: boolea
 // Os pacotes que a planilha juntou numa parada por terem o mesmo endereço escrito. Podem ser de
 // clientes em lugares diferentes (26/10, Chico Mendes 67: a mercearia e o condomínio a 1,4 km):
 // separando, cada um ganha o seu Entreguei e a sua porta.
+// Cada pacote com o seu ✓ (João, 27/12): entrega só ele, e na parada entregue desfaz só ele. Antes, entregar um
+// pedia o Separar, e o Entreguei de uma entregava todas, sem volta a não ser desfazendo tudo.
 function PacotesDaParada({p}: {p: Parada}) {
-  if (p.entregue || !p.itens || p.itens.length < 2) return null;
+  if (!p.itens || p.itens.length < 2) return null;
   const {proprio} = partesDoEndereco(p.itens.map(it => ({texto: it.texto}) as Parada));
   // de paradas diferentes da Shopee, cada pacote diz a dele: é por ela que o app da Shopee chama
   const variasDaShopee = numerosDaShopee([p]).length > 1;
+  const nome = (i: number) => p.itens![i].stop && variasDaShopee ? `P${p.itens![i].stop}` : proprio[i] || 'sem complemento';
   return <>
     <details className="do-endereco" data-pacotes={p.id} open={p.itens.length <= 3}>
       <summary>Os {p.itens.length} pacotes desta parada</summary>
-      {p.itens.map((it, i) => <div className="sub-entrega" key={i}>
+      {p.itens.map((it, i) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={i} data-pacote={it.tn || i}>
         <span className="o-que-muda">{variasDaShopee && it.stop ? `P${it.stop} · ` : ''}{it.ml ? `#${it.ml} · ` : ''}{proprio[i] || 'Sem complemento'}</span>
+        {p.entregue
+          ? <button className="quadrado ok marcado" aria-label={`Desfazer só ${nome(i)}`} data-acao="desfazer-pacote" onClick={() => { A.contar('desfazer-pacote'); A.desfazerUmPacote(p, i); }}><Icone nome="check" /></button>
+          : <button className="quadrado ok" aria-label={`Entregue só ${nome(i)}`} data-acao="entregue-pacote" onClick={() => { A.contar('entregue-pacote'); A.entregarUmPacote(p, i); }}><Icone nome="check" /></button>}
       </div>)}
     </details>
   </>;
