@@ -78,6 +78,51 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
 
+## O pino longe de tudo (27/12, rota do João: pino da planilha a 16,8 km do resto da rota; dono: "é um defeito sim, depois de tantas rotas já era pra ter identificado esse padrão")
+
+**O defeito:** a leitura da planilha marca "longe das outras entregas" (`marcarIsoladas`) antes de olhar o censo e o
+CEP, e a checagem do CEP (`marcarLongeDoCep`, `longeDoProprioCep`) só olhava a precisão "planilha". O pino mais
+suspeito pulava o aviso vermelho do CEP. A entrega de 27/12 estava a 15 km das portas do próprio CEP, sem aviso.
+
+**Medido antes:** nas 121 planilhas reais (8.058 paradas, sem as portas da nuvem), 8 paradas ficaram "longe"; das 7 com
+entrega depois, 6 tinham o pino a 11–25 km da porta. Longe da rota e a mais de 10 km das portas do próprio CEP: 4 (3
+endereços), as 4 erradas. No banco, desde 09/10, só 22 pacotes ficaram "longe" depois de tudo: a porta que outro motorista já
+verificou corrige o endereço que já teve entrega, e o que escapa é o cliente novo.
+
+**Feito:** o ponto da planilha marcado "longe" passa pela checagem do CEP como os outros. Com os dois sinais juntos, o
+pino vai para a porta do censo do CEP e do número (a vizinha mais perto, quando o número exato não está lá), e o ponto
+da planilha fica em Conferir; sem porta no censo, fica onde está, com o aviso. Vale na leitura e ao abrir o app. Nas
+121 planilhas: 3 levadas, de 17,4 km para 34 m da porta real (duas, o mesmo endereço) e de 15,3 km para 2,2 km. O
+caminho geral do censo (`levarParaOCenso`) ficou como estava: numa conta aproximada (mesma rua e mais de 80 m), não moveria nenhuma das 8.
+
+**Recusado depois de medir:** usar só a parte antes da barra do bairro ("Robalo / Rodovia Dos Náufragos"): 1 caso no
+banco, nenhum nas 121 planilhas.
+
+**Para depois:** casar as grafias diferentes do bairro ("Rubalo", "Pov. Areia Branca -zona de exp"), que deixavam a
+parada sem vizinhas para o `moverPeloBairro`; e a etiqueta "longe" em 17 portas verificadas de uma rota de 17/12
+(o pino estava certo, causa não identificada).
+
+## Um pacote só, no pino que junta pacotes (27/12, João: "tentei separar os pinos, não consegui"; dono: "viu como é trabalhoso na rua? vamos arrumar isso")
+
+A P13 (sem complemento) e a P11 (com a travessa no complemento), do mesmo número, viraram um pino: a chave que junta
+as linhas da planilha só guarda complemento de unidade (apto, bloco, casa, lote, quadra). Ele tocou em Entreguei aqui
+na casa da P11 e entregou as duas; o cartão entregue não tinha como tirar uma, e o conserto eram seis toques em dois
+lugares, o último mudando a porta do número.
+
+- **Feito:** cada pacote da lista com o seu ✓. Na parada aberta, entrega só ele; na entregue, desfaz só ele (e a nuvem
+  desfaz só o pacote dele). A que fica aberta vai para o ponto dela na planilha quando a Shopee a pôs em outra parada e
+  a mais de 150 m do pino, como "manual" (o Atualizar, o censo e o bairro não a levam de volta); o pino juntado fica em
+  Conferir. O ponto de cada linha passou a ser guardado na leitura: **rota lida antes desta versão só separa**, sem ir
+  para o ponto da planilha.
+- **Medido:** 121 planilhas, 1.561 pinos juntando linhas do mesmo endereço escrito; 85 com paradas diferentes da
+  Shopee (mediana de 12 m entre os pontos); com duas paradas numeradas a mais de 150 m, 2, e mais o do João. Por isso
+  a leitura da planilha continua juntando: os dados não sustentam separar na leitura.
+- **Fora, para depois:** a porta geral do número 80 foi aprendida com as entregas da travessa (sem chave própria); a
+  entrega sem complemento ali continua na porta da outra cliente até alguém separar a porta. Ler os contadores
+  `entregue-pacote` e `desfazer-pacote` em alguns dias.
+- **Pedido do Pedro, no mesmo dia, não feito:** o pino de muitas entregas abre com 80% da tela (pedido do Luan, 01/12) e
+  cobre o mapa de quem só quer olhar o número. Proposto: abrir baixo e a lista subir puxando. Espera o dono.
+
 ## A porta antiga do S/N para o endereço que a entregou (27/12, Luan: "Esse endereço já foi verificado, porque ainda está aparecendo para verificar?")
 
 Desde 21/12 (#143) a porta de um S/N com CEP é a do complemento, e a antiga ("CEP|sn") só estima, em laranja. O S/N

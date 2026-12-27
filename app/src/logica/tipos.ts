@@ -105,6 +105,9 @@ export interface ItemDaParada {
   // bairro dela junto, e a porta ia para uma chave que a mesma entrega, chegando sozinha, não procura. Rota gravada
   // antes de 08/12 não tem: vale o da parada.
   bairro?: string;
+  // O ponto da linha dela na planilha, quando veio com casas decimais que bastam. Rota gravada antes de 27/12 não tem.
+  lat?: number;
+  lng?: number;
 }
 
 // Na própria parada, que é gravada: o Desfazer da lista pode vir horas depois do "aqui", com o

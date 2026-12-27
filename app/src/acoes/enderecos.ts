@@ -10,7 +10,7 @@ import {lerArquivos, lerPlanilhas, separarPlanilhas} from '../servicos/arquivos'
 import {carregarAncorasDeCep} from '../servicos/base';
 import {centroDaCidade, centroDoBairro, geocodificar, usarRegiao} from '../servicos/geocodificacao';
 import {corretorDeNomes, enderecoDoIbge, nomeCorrigidoPeloCenso, portaNoBairroDoIbge, portasDaRuaNoIbge, portasDoCep, ruaNoIbge, tabela} from '../servicos/ibge';
-import {avisoLongeDoCep, marcarLongeDoCep} from '../logica/longeDoCep';
+import {avisoLongeDoCep, levarLongeDeTudoAoCenso, marcarLongeDoCep, pontoDaPlanilha} from '../logica/longeDoCep';
 import {nuvem} from '../servicos/nuvem';
 import {desatualizarRota, e, enviarFila, fila, invalidarRota, memoria, ui} from './base';
 import {abrir, irPara} from './navegacao';
@@ -207,7 +207,7 @@ async function levarAoBairroPeloMapa(soGenericas = false): Promise<{longe: numbe
 // Antes da nuvem: a porta que alguém já entregou passa por cima do censo também.
 // As refinadas andam poucos metros: a sequência e o tempo da rota continuam valendo, e a barra de
 // "as posições mudaram, refazer rota" seria barulho, ainda mais ao abrir o app no meio do dia.
-async function conferirComOCenso(): Promise<{levadas: number; refinadas: number; genericas: number; foraDoCep: number; longeDoCep: number}> {
+async function conferirComOCenso(): Promise<{levadas: number; refinadas: number; genericas: number; foraDoCep: number; longeDoCep: number; longeDeTudo: number}> {
   const {levadas, refinadas, genericas, foraDoCep} = await levarParaOCenso(e().paradas, e().cidade,
     {porta: (cep, numero, cidade) => enderecoDoIbge(cep, numero, cidade, true), rua: portasDaRuaNoIbge, cep: portasDoCep,
       existe: ruaNoIbge, noBairro: portaNoBairroDoIbge});
@@ -224,7 +224,12 @@ async function conferirComOCenso(): Promise<{levadas: number; refinadas: number;
     const t = await tabela(cidade).catch(() => null);
     if (t) longeDoCep += marcarLongeDoCep(ps, t).length;
   }
-  return {levadas: levadas.length, refinadas: refinadas.length, genericas: genericas.length, foraDoCep: foraDoCep.length, longeDoCep};
+  // longe do resto da rota e longe do próprio CEP: a porta do censo do CEP e do número, a vizinha mais perto se o
+  // número exato não estiver lá (logica/longeDoCep.ts)
+  const longeDeTudo = await levarLongeDeTudoAoCenso(e().paradas, (p, cep, numero) => enderecoDoIbge(cep, numero, cidadeDaParada(p, e().cidade)));
+  if (longeDeTudo.length) desatualizarRota(true);
+  return {levadas: levadas.length, refinadas: refinadas.length, genericas: genericas.length,
+    foraDoCep: foraDoCep.length + longeDeTudo.length, longeDoCep: longeDoCep - longeDeTudo.length, longeDeTudo: longeDeTudo.length};
 }
 
 // O ponto que a planilha repete para vários bairros: a porta do censo, se ele tem; senão a rua,
@@ -285,7 +290,8 @@ export async function conferirComOCensoAoAbrir() {
     deVolta ? `${deVolta} parada(s) de um grupo longe do resto da rota voltaram para a posição da planilha.` : '',
     paraOBairro ? `${paraOBairro} parada(s) longe das outras do mesmo bairro, levada(s) para o meio delas: confira no local.` : '',
   ].filter(Boolean).join(' ');
-  if (!e().paradas.some(p => (p.precisao === 'planilha' || p.pontoGenerico) && !p.entregue)) {
+  // a longe das outras entregas também é ponto da planilha: sem ela aqui, a rota só com essa pulava o censo ao abrir
+  if (!e().paradas.some(p => (p.precisao === 'planilha' || p.pontoGenerico || (p.precisao === 'longe' && pontoDaPlanilha(p))) && !p.entregue)) {
     if (deVolta || numerosMudaram || paraOBairro) loja.mudou();
     if (avisoDeVolta) status(avisoDeVolta, 8000);
     return;
@@ -316,6 +322,8 @@ async function importarPlanilhas(files: Blob[]) {
   resumo.censo = censo.levadas;
   resumo.foraDoCep = censo.foraDoCep;
   resumo.longeDoCep = censo.longeDoCep;
+  // a levada para a porta do censo já não está longe: o resumo não manda conferir o pino dela antes de sair
+  if (resumo.longe) resumo.longe = Math.max(0, resumo.longe - censo.longeDeTudo);
   const pelaRuaOuBairro = await genericasNoLugar();
   const peloMapa = await levarAoBairroPeloMapa();
   resumo.noBairro += peloMapa.longe;
