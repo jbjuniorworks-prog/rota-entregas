@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -77,6 +77,23 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## A porta antiga do S/N para o endereço que a entregou (27/12, Luan: "Esse endereço já foi verificado, porque ainda está aparecendo para verificar?")
+
+Desde 21/12 (#143) a porta de um S/N com CEP é a do complemento, e a antiga ("CEP|sn") só estima, em laranja. O S/N
+do Luan, entregue por ele em 09/12, abria como "porta de outro S/N do CEP", e o comentário dele de 09/12 não aparecia:
+os dois estavam na chave antiga. Medido: os 6 pacotes com a porta emprestada desde 21/12 (4 endereços) tinham, na chave
+antiga, a entrega do mesmo endereço escrito, a menos de 30 m do pino.
+
+- **Feito (só a ferramenta):** `npm run sn-mesmo-endereco` copia para a chave nova do endereço a passagem, a marca do
+  mesmo Entreguei aqui (mesmo motorista, dia e ponto) e o comentário do dia. A antiga fica. Prévia de 27/12: 36
+  passagens, 21 marcas e 9 comentários, em 27 chaves (20 com complemento, 7 do "-"); ficam 27 passagens de chave nova
+  que já tem porta, 2 com lugares diferentes, 2 recusadas, 42 marcas sem passagem par e 4 comentários.
+- **A gravação (`-- gravar`) espera o sim do dono.** O arquivo com os ids das cópias fica em
+  `%LOCALAPPDATA%\rota-entregas`, e `-- desfazer <arquivo>` as apaga.
+- **Fora:** a marca sem passagem par (Arrumar, a de quem administra) e a regravação completa de 21/12, ainda não
+  autorizada (`npm run previa-sn`). Uma chave do "-" junta duas escritas da mesma rua (uma com o nome de uma mercearia
+  antes do S/N): fica como a regra do "-" já faz com as entregas de hoje.
 
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
