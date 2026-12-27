@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -77,6 +77,13 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## O Voltar para a rota que encerrava a rota (27/12, dono na rua, com print: "quando coloco pra depois e volto pra rota continua encerrando")
+
+O "Voltar para a rota" tirava a marca de depois e deixava a parada fora da sequência, esperando um "Refazer a rota". O refazer precisa de rede. A parada não contava em lugar nenhum: o cartão mostrava "faltam 0", e com a sequência vazia dava a rota por finalizada, com o Encerrar.
+
+- Agora ela volta direto para a sequência, no trecho que falta, onde o desvio em linha reta é menor (`logica/encaixar.ts`). Com rede, o refazer automático melhora a ordem depois.
+- Por entregar, com posição e fora da sequência (uma parada nova, por exemplo) agora conta no "faltam". Com ela, o cartão diz "Sequência concluída. Falta(m) N fora da sequência", e não "Rota finalizada".
 
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
