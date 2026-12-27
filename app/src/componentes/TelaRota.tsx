@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import * as A from '../acoes';
 import {haversine, RAIO_BLOCO} from '../logica/geo';
 import {escolhidasValidas, LETRAS} from '../logica/escolha';
@@ -55,15 +55,24 @@ export function TopoRota() {
   const ultima = R ? R.areas[R.areas.length - 1] : null;
   const fim = prev && ultima ? prev.porArea[ultima.id] : null;
   const esperando = A.fila.pendentes();
-  // há quanto tempo a fila espera: "3 para enviar" desde as 8h é sinal de que nada está subindo
+  // há quanto tempo a fila espera: "3 a enviar há 2 h" é sinal de que nada está subindo. Só a partir de 1 minuto
+  // (dono, 26/12): com sinal a fila sobe em segundos, e o contador de cada entrega quebrava a linha de cima e fazia o
+  // mapa descer 16 px e subir de novo, inclusive nos 432 px do celular de teste.
   const desde = A.fila.desde();
   const minutos = desde ? Math.floor((Date.now() - desde) / 60000) : 0;
-  const haQuanto = !desde ? '' : minutos < 1 ? 'agora' : minutos < 60 ? `há ${minutos} min` : `há ${Math.floor(minutos / 60)} h`;
+  const haQuanto = minutos < 60 ? `há ${minutos} min` : `há ${Math.floor(minutos / 60)} h`;
+  // o contador aparece no minuto certo e o "há N min" anda sozinho, sem esperar outro motivo para desenhar o topo
+  const [, redesenhar] = useState(0);
+  useEffect(() => {
+    if (!desde) return;
+    const t = setTimeout(() => redesenhar(n => n + 1), 60_000 - ((Date.now() - desde) % 60_000) + 50);
+    return () => clearTimeout(t);
+  });
   return <div className="topo-rota" data-topo>
     <div className="progresso">
       {R ? <>
         <div className="resumo"><b>{feitas} de {todas} entregas</b>{fim ? <span className={'fim' + (R.desatualizada ? ' velho' : '')} data-fim> · {textoDoFim(fim.fim, feitas, todas)}</span> : null}
-          {esperando > 0 ? <span> · {esperando} para enviar{haQuanto ? ` (${haQuanto})` : ''}</span> : null}</div>
+          {esperando > 0 && minutos >= 1 ? <span> · <span data-para-enviar>{esperando} a enviar {haQuanto}</span></span> : null}</div>
         {/* Ao lado da barra, as paradas (Luan, 17/11, pelo dono: "ele quer as paradas, não os
             verificados"). No texto de cima, quebrava a linha e o mapa encolhia. Desde 18/11 elas são
             os pinos do mapa, não as paradas da Shopee, que não batiam com o que ele via (`pinosDoDia`).

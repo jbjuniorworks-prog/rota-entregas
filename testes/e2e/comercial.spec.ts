@@ -209,6 +209,8 @@ test.describe('pino comercial', () => {
   test('sem a tabela no servidor, a marca fica e espera, e a entrega sai mesmo assim', async ({page, nuvem}) => {
     const s = servidorDeMarcas(page);
     s.ausente = true;
+    // o "a enviar" só aparece com 1 minuto de espera (26/12): o relógio é do teste, para chegar lá sem esperar
+    await page.clock.install();
     await abrir(page);
     await carregar(page, ROTA_A);
     await montar(page);
@@ -217,7 +219,8 @@ test.describe('pino comercial', () => {
     await botao.click();
     await expect.poll(() => s.pedidos.filter(p => p.metodo === 'POST').length, {timeout: 20_000}).toBeGreaterThan(0);
     await expect(page.locator('.pino.alvo')).toHaveClass(/comercial/);
-    await expect(page.locator('[data-topo]')).toContainText('1 para enviar');
+    await page.clock.fastForward(61_000);
+    await expect(page.locator('[data-topo]')).toContainText('1 a enviar há 1 min');
 
     await page.locator(`${PINO} [data-acao=entregue]`).first().click();
     await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'pacotes' && p.metodo === 'PATCH').length, {timeout: 20_000}).toBe(1);
@@ -228,7 +231,7 @@ test.describe('pino comercial', () => {
     s.ausente = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => s.marcas.length, {timeout: 20_000}).toBe(1);
-    await expect(page.locator('[data-topo]')).not.toContainText('para enviar');
+    await expect(page.locator('[data-para-enviar]')).toHaveCount(0);
   });
 
   test('o que o leitor do Meli marca como comercial muda o pino, e não vira marca para os outros', async ({page}) => {

@@ -218,6 +218,25 @@ test.describe('com o celular em pé, a faixa encostada no topo', () => {
     await expect.poll(async () => await page.locator('#status.on').count() > 0 && await aVista(page, '.leaflet-control-zoom')).toBe(true);
   });
 
+  // 26/12: este teste falhava de vez em quando, e não pela mensagem. O "N para enviar (agora)" de cada entrega quebrava a
+  // linha de cima, e o mapa descia 16 px até a fila subir. Agora o contador espera 1 minuto: sem sinal, a entrega não
+  // mexe no topo, e o aviso de que nada sobe vem com 1 minuto de espera.
+  test('sem sinal, a entrega não faz o topo crescer, e o "a enviar" vem com 1 minuto', async ({page, context}) => {
+    await page.clock.install();
+    await andando(page, context);
+    await context.setOffline(true);
+    const topo = page.locator('[data-topo]');
+    const antes = (await caixa(page, '[data-topo]')).height, mapa = (await caixa(page, '.mapwrap')).y;
+    await page.locator('[data-folha="proxima"]').getByRole('button', {name: 'Entreguei aqui'}).click();
+    await expect(page.locator('#status.on')).toContainText('Entregue');
+    await expect(topo).toContainText('1 de 10 entregas');
+    await expect(topo.locator('[data-para-enviar]')).toHaveCount(0);
+    expect((await caixa(page, '[data-topo]')).height, 'o topo continua com a mesma altura').toBe(antes);
+    expect((await caixa(page, '.mapwrap')).y, 'o mapa não desce').toBe(mapa);
+    await page.clock.fastForward(61_000);
+    await expect(topo.locator('[data-para-enviar]')).toHaveText(/^\d+ a enviar há 1 min$/);
+  });
+
   // no fluxo da página, a mensagem empurraria o mapa a cada entrega, e de volta quando some
   test('a mensagem de cima não empurra o mapa', async ({page, context}) => {
     await andando(page, context);
