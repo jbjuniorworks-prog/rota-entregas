@@ -294,16 +294,22 @@ function EntregasDoEndereco({ps, aberta = false}: {ps: Parada[]; aberta?: boolea
 // Os pacotes que a planilha juntou numa parada por terem o mesmo endereço escrito. Podem ser de
 // clientes em lugares diferentes (26/10, Chico Mendes 67: a mercearia e o condomínio a 1,4 km):
 // separando, cada um ganha o seu Entreguei e a sua porta.
+// Cada pacote com o seu ✓ (João, 27/12): entrega só ele, e na parada entregue desfaz só ele. Antes, entregar um
+// pedia o Separar, e o Entreguei de uma entregava todas, sem volta a não ser desfazendo tudo.
 function PacotesDaParada({p}: {p: Parada}) {
-  if (p.entregue || !p.itens || p.itens.length < 2) return null;
+  if (!p.itens || p.itens.length < 2) return null;
   const {proprio} = partesDoEndereco(p.itens.map(it => ({texto: it.texto}) as Parada));
   // de paradas diferentes da Shopee, cada pacote diz a dele: é por ela que o app da Shopee chama
   const variasDaShopee = numerosDaShopee([p]).length > 1;
+  const nome = (i: number) => p.itens![i].stop && variasDaShopee ? `P${p.itens![i].stop}` : proprio[i] || 'sem complemento';
   return <>
     <details className="do-endereco" data-pacotes={p.id} open={p.itens.length <= 3}>
       <summary>Os {p.itens.length} pacotes desta parada</summary>
-      {p.itens.map((it, i) => <div className="sub-entrega" key={i}>
+      {p.itens.map((it, i) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={i} data-pacote={it.tn || i}>
         <span className="o-que-muda">{variasDaShopee && it.stop ? `P${it.stop} · ` : ''}{it.ml ? `#${it.ml} · ` : ''}{proprio[i] || 'Sem complemento'}</span>
+        {p.entregue
+          ? <button className="quadrado ok marcado" aria-label={`Desfazer só ${nome(i)}`} data-acao="desfazer-pacote" onClick={() => { A.contar('desfazer-pacote'); A.desfazerUmPacote(p, i); }}><Icone nome="check" /></button>
+          : <button className="quadrado ok" aria-label={`Entregue só ${nome(i)}`} data-acao="entregue-pacote" onClick={() => { A.contar('entregue-pacote'); A.entregarUmPacote(p, i); }}><Icone nome="check" /></button>}
       </div>)}
     </details>
   </>;
@@ -339,8 +345,12 @@ function JuntarAPortaDoNumero({ps}: {ps: Parada[]}) {
 // paradas da Shopee. Em Todas, o cartão de sempre (Entreguei aqui, Separar, Desfazer...) com a lista aberta e
 // a parada da Shopee em cada linha; numa parada, só as dela, com o Entreguei dela. O ✓ de cada linha dá baixa
 // só naquela, e desfaz.
+// Abre baixo, como o cartão de um pino comum, com o mapa e o pino à vista (Pedro, 27/12: "cobre o mapa quase todo,
+// eu só quero olhar o número do endereço"). A alça sobe a lista até quase a tela (Luan, 01/12, para dar baixa em
+// quarenta), tocando ou arrastando, e escolher uma parada na barra também sobe: ali ele vai dar baixa.
 function ListaDoPino({ps}: {ps: Parada[]}) {
   const [aba, setAba] = useState<string | null>(null);
+  const [alta, setAlta] = useState(false);
   const grupos = gruposDaShopee(ps);
   const daAba = aba == null ? null : grupos.find(g => g.stop === aba) ?? null;
   const abertas = ps.filter(p => !p.entregue);
@@ -366,14 +376,15 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
   </div>;
   const entregarGrupo = (g: GrupoDaShopee, texto: string) => <button className="btn contorno-ok" data-acao="entregue-parada" data-parada={g.rotulo}
     disabled={!g.faltam} onClick={() => { A.contar('entregue-parada'); A.entregarTodas(g.ps); }}>{g.faltam ? texto : `Todas da ${g.rotulo} entregues`}</button>;
-  return <div className="folha" data-folha="pino" data-lista-do-pino>
+  return <div className="folha" data-folha="pino" data-lista-do-pino data-alta={alta || undefined}>
+    <AlcaDaLista alta={alta} mudar={setAlta} />
     <div className="folha-cab">
       <div className="titulo">Neste pino: {ps.length} entregas</div>
       <button className="quadrado" aria-label="Fechar" onClick={A.voltar}><Icone nome="x" /></button>
     </div>
     {grupos.length > 1 && <div className="abas-paradas" role="tablist" data-abas>
       <button role="tab" aria-selected={aba == null} data-aba="todas" onClick={() => setAba(null)}>Todas<span>{abertas.length}</span></button>
-      {grupos.map(g => <button key={g.stop || g.rotulo} role="tab" aria-selected={aba === g.stop} data-aba={g.rotulo} onClick={() => setAba(g.stop)}>{g.rotulo}<span>{g.faltam}</span></button>)}
+      {grupos.map(g => <button key={g.stop || g.rotulo} role="tab" aria-selected={aba === g.stop} data-aba={g.rotulo} onClick={() => { setAba(g.stop); setAlta(true); }}>{g.rotulo}<span>{g.faltam}</span></button>)}
     </div>}
     {daAba
       ? <>
@@ -392,6 +403,26 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
         </>
         : <EntregasDoPonto ps={ps} listaAberta />}
   </div>;
+}
+
+// A alça do cartão de muitas entregas: tocar sobe ou baixa a lista; arrastar para cima sobe, para baixo baixa. O
+// arrasto que decidiu não vira também um toque (o click vem depois do pointerup).
+const ARRASTO_PX = 30;
+function AlcaDaLista({alta, mudar}: {alta: boolean; mudar: (alta: boolean) => void}) {
+  const inicio = useRef<number | null>(null), arrastou = useRef(false);
+  return <button className="puxador alca-da-lista" data-puxar-lista aria-expanded={alta}
+    onPointerDown={e => { inicio.current = e.clientY; arrastou.current = false; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+    onPointerUp={e => {
+      const dy = inicio.current == null ? 0 : e.clientY - inicio.current;
+      inicio.current = null;
+      if (Math.abs(dy) >= ARRASTO_PX) { arrastou.current = true; mudar(dy < 0); }
+    }}
+    onPointerCancel={() => { inicio.current = null; }}
+    onClick={() => {
+      if (arrastou.current) { arrastou.current = false; return; }
+      A.contar(alta ? 'baixar-lista-do-pino' : 'subir-lista-do-pino');
+      mudar(!alta);
+    }}><i />{alta ? 'Baixar a lista' : 'Subir a lista'}</button>;
 }
 
 // Um endereço do pino numa linha (dono, 02/12: os pinos que se cobrem viraram um só, e com endereços diferentes o
@@ -424,7 +455,7 @@ function CartaoPino({ids}: {ids: string[]}) {
   if (!ps.length) return null;
   // muitas entregas, ou três endereços ou mais no mesmo pino (os que se cobriam): a lista. Dois endereços cabem
   // como sempre, um cartão para cada, com o Entreguei aqui e o Arrumar à mão.
-  if (ps.length >= LISTA_A_PARTIR || agruparPorEndereco(ps).length >= ENDERECOS_EM_LISTA) return <ListaDoPino ps={ps} />;
+  if (ps.length >= LISTA_A_PARTIR || agruparPorEndereco(ps).length >= ENDERECOS_EM_LISTA) return <ListaDoPino key={ps[0].id} ps={ps} />;
   return <div className="folha" data-folha="pino">
     <div className="folha-cab">
       <div className="titulo">{ps.length > 1 ? `Neste pino: ${ps.length} entregas` : 'Neste pino'}</div>
