@@ -90,6 +90,14 @@ const rotaH = [
   [3, 3, 'Rua Teste Genérica, 5', 'Bairro Teste Sul', '49099-000', -11.0610, -37.1010],
 ];
 
+// A estrada de 27/12 (João), com nomes de teste: o mesmo número na P13 (sem complemento) e na P11 (com a travessa),
+// a Shopee em paradas diferentes e com pontos a uns 420 m, e o app juntando as duas num pino pelo endereço escrito.
+const rotaJ = [
+  [17, 13, 'Estrada Teste Porcos, 80', 'Bairro Teste Rural', '49099-080', -10.9838, -37.0800],
+  [15, 11, 'Estrada Teste Porcos, 80, Travessa Teste Clara', 'Bairro Teste Rural', '49099-080', -10.9800, -37.0800],
+  [16, 12, 'Rua Outra Teste, 40', 'Bairro Teste Rural', '49099-081', -10.9815, -37.0815],
+];
+
 function planilha(at, prefixo, linhas, cidade = 'Cidade Teste') {
   const realista = (v, crua) => crua ? v : +(v - 0.0000013).toFixed(7);
   const dados = linhas.map(([seq, stop, end, bairro, cep, lat, lng, crua], i) =>
@@ -109,4 +117,5 @@ writeFileSync(new URL('rota-e.xlsx', pasta), planilha('ATTESTE0005', 'BRTESTE', 
 writeFileSync(new URL('rota-f.xlsx', pasta), planilha('ATTESTE0006', 'BRTESTF', rotaF));
 writeFileSync(new URL('rota-g.xlsx', pasta), planilha('ATTESTE0007', 'BRTESTG', rotaG));
 writeFileSync(new URL('rota-h.xlsx', pasta), planilha('ATTESTE0008', 'BRTESTH', rotaH, 'Aracaju'));
+writeFileSync(new URL('rota-j.xlsx', pasta), planilha('ATTESTE0010', 'BRTESTJ', rotaJ));
 console.log('planilhas geradas em testes/planilhas/');
