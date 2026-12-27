@@ -136,9 +136,11 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .sub-entrega .badge{min-width:30px;height:28px;font-size:12px}
 .sub-entrega .o-que-muda{flex:1;min-width:0;word-break:break-word}
 .sub-entrega.feito .o-que-muda{color:var(--mut);text-decoration:line-through}
-/* O pino com muitas entregas (TelaRota, ListaDoPino; Luan, 01/12): o cartão fica com quase a tela, o mapa vira
-   uma faixa, e a barra das paradas da Shopee fica presa no alto enquanto a lista rola. */
-#app.tela-rota.folha-pino #painel:has([data-lista-do-pino]){max-height:80vh}
+/* O pino com muitas entregas (TelaRota, ListaDoPino): abre com os 52vh de um pino tocado, com o mapa à vista (Pedro,
+   27/12); puxada pela alça, a lista fica com quase a tela e o mapa vira uma faixa (Luan, 01/12). A barra das paradas
+   da Shopee fica presa no alto enquanto a lista rola. */
+#app.tela-rota.folha-pino #painel:has([data-lista-do-pino][data-alta]){max-height:80vh}
+.alca-da-lista{width:100%;touch-action:none;margin-top:-8px}
 .abas-paradas{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--card);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--bd)}
 .abas-paradas button{flex:none;min-height:40px;font:700 14px system-ui,sans-serif;border:2px solid #d1d5db;background:#fff;color:var(--tx);border-radius:999px;padding:4px 14px}
 .abas-paradas button[aria-selected=true]{background:var(--tx);border-color:var(--tx);color:#fff}
@@ -431,5 +433,5 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
   #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnNorte{top:12px}
   /* a lista de um pino (até 80% da tela) com a faixa no fluxo tomava o resto: o mapa ficava com 0 px e a página rolava
      (celular de teste, 22/12). A faixa sai da conta da lista, e sobra a tira de mapa de antes */
-  #app.tela-rota.folha-pino:has(.cima>.sob-o-topo>.faixa) #painel:has([data-lista-do-pino]){max-height:calc(80vh - var(--faixa-altura,108px))}
+  #app.tela-rota.folha-pino:has(.cima>.sob-o-topo>.faixa) #painel:has([data-lista-do-pino][data-alta]){max-height:calc(80vh - var(--faixa-altura,108px))}
 }
