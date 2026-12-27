@@ -144,6 +144,9 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 @media (max-width:899.98px){
   #app.tela-rota.folha-pino:has([data-lista-do-pino][data-alta])>.mapwrap{flex:none;height:14vh}
   #app.tela-rota.folha-pino #painel:has([data-lista-do-pino][data-alta]){flex:1;max-height:none}
+  /* a mensagem do alto flutua sobre a tira; mais alta que ela (o "Instale o app" com letra grande), cobria a alça.
+     Fica do tamanho da tira, e o que passar rola dentro dela */
+  #app.tela-rota.folha-pino:has([data-lista-do-pino][data-alta]) #status{max-height:calc(14vh - 6px);overflow-y:auto}
 }
 .alca-da-lista{width:100%;touch-action:none;margin-top:-8px}
 .abas-paradas{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--card);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--bd)}

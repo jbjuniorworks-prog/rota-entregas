@@ -192,6 +192,9 @@ test.describe('a lista alta com o aviso de instalar no alto', () => {
   async function altaComAviso(page: Page) {
     await condominio(page);
     await page.addStyleTag({content: '#app.tela-rota>.cima{padding-bottom:90px}'});
+    // e um aviso mais alto que a tira: no CI (Linux) a letra mais larga quebrava o texto em mais linhas que aqui, e o
+    // aviso passava da tira e cobria a alça do mesmo jeito (#207). Letra grande de propósito, igual em toda máquina
+    await page.addStyleTag({content: '#status{font-size:19px !important}'});
     await page.evaluate(() => {
       const ev: any = new Event('beforeinstallprompt', {cancelable: true});
       ev.prompt = () => Promise.resolve(); ev.userChoice = Promise.resolve({outcome: 'dismissed'});
