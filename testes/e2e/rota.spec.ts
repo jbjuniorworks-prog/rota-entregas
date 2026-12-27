@@ -126,11 +126,60 @@ test.describe('com GPS', () => {
     await expect(page.locator('[data-folha="lista"]')).toHaveCount(0);
     await clicarMapa(page, -10.9301, -37.1001);
     await expect(page.locator('[data-folha="lista"]')).toBeVisible();
+    // volta direto para a sequência, sem Refazer: refazer precisa de rede (dono, 27/12)
     await page.getByRole('button', {name: 'Voltar para a rota'}).click();
-    await expect(page.getByText(/1 parada\(s\) nova\(s\) ou corrigida\(s\) fora da rota/)).toBeVisible();
-    await page.locator('[data-folha="lista"]').getByRole('button', {name: 'Refazer a rota'}).first().click();
     await expect(page.getByText('Deixadas para depois')).toHaveCount(0);
     await expect.poll(async () => (await ordem(page, NOMES)).length).toBe(6);
+    await expect(page.getByText(/fora da rota/)).toHaveCount(0);
+  });
+
+  // Dono, 27/12, na rua, com print ("49 de 51 entregas", "Ver a lista · faltam 0"): "quando coloco pra depois e
+  // volto pra rota continua encerrando". O Voltar para a rota tirava a marca de depois e deixava a parada fora da
+  // sequência, esperando um Refazer; sem nenhuma por fazer na sequência, o cartão dava a rota por finalizada.
+  async function entregarAteOFim(page: Page) {
+    for (let i = 0; i < 12 && !(await page.locator('[data-folha="fim"]').count()); i++) {
+      await page.locator('.proxima [data-acao="entregue"]').first().click();
+      await page.waitForTimeout(250);
+    }
+    await expect(page.locator('[data-folha="fim"]')).toBeVisible();
+  }
+
+  test('a que volta de depois entra na sequência: o cartão é dela, e não o de rota finalizada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_B);
+    await montar(page);
+    await lista(page);
+    await linhaDe(page, P5, 'Deixar para depois').getByRole('button', {name: 'Deixar para depois'}).click();
+    await expect(page.getByText('Deixadas para depois (1)')).toBeVisible();
+    await paraABase(page);
+    await entregarAteOFim(page);
+    await expect(page.locator('[data-folha="fim"]')).toContainText('1 deixada(s) para depois');
+    await lista(page);
+    await page.getByRole('button', {name: 'Voltar para a rota'}).click();
+    await paraABase(page);
+    await expect(page.locator('.proxima .endereco')).toContainText(P5);
+    await expect(page.locator('[data-folha="fim"]')).toHaveCount(0);
+  });
+
+  test('uma por entregar fora da sequência conta no faltam, e o cartão não dá a rota por finalizada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_B);
+    await montar(page);
+    await paraABase(page);
+    // uma parada por entregar que saiu da sequência sem estar em depois (o estado que o Voltar deixava)
+    await page.evaluate(nome => {
+      const s = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+      const p = s.paradas.find((x: any) => x.texto.startsWith(nome));
+      for (const ra of s.rota.areas) ra.ordem = ra.ordem.filter((id: string) => id !== p.id);
+      localStorage.setItem('rota-entregas-v2', JSON.stringify(s));
+    }, P5);
+    await page.reload();
+    await abrir(page);
+    await entregarAteOFim(page);
+    await expect(page.locator('[data-lista]')).toContainText('faltam 1');
+    await expect(page.locator('[data-folha="fim"]')).not.toContainText('Rota finalizada');
   });
 
   test('o ponto final escolhido fica no fim da rota e é o destino do último trecho do Maps', async ({page, context}) => {

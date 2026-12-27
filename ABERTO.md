@@ -151,6 +151,13 @@ O cartão do pino com quatro entregas ou mais, ou com três endereços ou mais, 
 - Outro pino de muitas entregas abre baixo de novo.
 - Contadores: `subir-lista-do-pino` e `baixar-lista-do-pino`. Ler em alguns dias quantos sobem: se quase todos sobem, o Luan perdeu um toque por pino.
 
+## O Voltar para a rota que encerrava a rota (27/12, dono na rua, com print: "quando coloco pra depois e volto pra rota continua encerrando")
+
+O "Voltar para a rota" tirava a marca de depois e deixava a parada fora da sequência, esperando um "Refazer a rota". O refazer precisa de rede. A parada não contava em lugar nenhum: o cartão mostrava "faltam 0", e com a sequência vazia dava a rota por finalizada, com o Encerrar.
+
+- Agora ela volta direto para a sequência, no trecho que falta, onde o desvio em linha reta é menor (`logica/encaixar.ts`). Com rede, o refazer automático melhora a ordem depois.
+- Por entregar, com posição e fora da sequência (uma parada nova, por exemplo) agora conta no "faltam". Com ela, o cartão diz "Sequência concluída. Falta(m) N fora da sequência", e não "Rota finalizada".
+
 ## A revisão completa de 25/12 (dono: "faz uma revisão completa do aplicativo, procurando bugs, lags, erros")
 
 Medido no PC: build local com a nuvem falsa dos testes, `rota-d.xlsx` (80 paradas), tela de 412×915 e o Chrome com a

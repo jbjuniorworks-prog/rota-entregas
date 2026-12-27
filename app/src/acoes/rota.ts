@@ -3,6 +3,7 @@ import {diaCurto, oQueFazerNoDiaNovo} from '../logica/diaNovo';
 import {backupRecente, CHAVES, estadoVazio, resetarDia} from '../logica/guarda';
 import {aplicarGrupos, circular, gruposValidos, tirarGrupos as tirarOsGrupos} from '../logica/grupos';
 import {juntarDeNovo, juntarEntregas, juntarSeparadas, novoId, separadasDoEndereco, separarEntregas, separarParada} from '../logica/importar';
+import {ondeEncaixar} from '../logica/encaixar';
 import {montarRota as calcularRota} from '../logica/montagem';
 import {linkWaze} from '../logica/otimizacao';
 import {hojeEmMaceio} from '../logica/painel';
@@ -422,10 +423,22 @@ export function deixarParaDepois(...ps: Parada[]) {
   });
 }
 
+// Volta direto para a sequência, no trecho que falta, onde desvia menos (logica/encaixar.ts). Pedia "Refazer a rota",
+// que precisa de rede: sem ele, a parada ficava fora da sequência e o cartão dava a rota por finalizada (dono, 27/12).
+// A ordem continua valendo; as estimativas é que envelhecem.
 export function voltarParaARota(p: Parada) {
   p.adiada = false;
+  const rota = e().rota;
+  const ra = rota && !rota.areas.some(a => a.ordem.includes(p.id)) && p.lat != null
+    ? rota.areas.find(a => a.id === p.area) ?? rota.areas[rota.areas.length - 1] : undefined;
+  if (ra) {
+    const j = ondeEncaixar(ra.ordem, p, loja.parada);
+    ra.ordem.splice(j, 0, p.id);
+    if (ra.linhaDesde != null && j < ra.linhaDesde) ra.linhaDesde++;
+    desatualizarRota();
+  }
   loja.mudou();
-  status('De volta. Toque em "Refazer a rota" para ela entrar na sequência.', 4000);
+  status(ra ? 'De volta à sequência da rota.' : 'De volta. Toque em "Refazer a rota" para ela entrar na sequência.', 4000);
 }
 
 export function resetar() {
