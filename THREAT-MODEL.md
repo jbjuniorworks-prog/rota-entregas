@@ -154,8 +154,9 @@ as contas anônimas também; `supabase/021_conta_nasce_desativada.sql` segura se
 - invariants:
   - I18 O CI recusa planilha fora de `testes/planilhas`, arquivo de ambiente, chave, e-mail de pessoa real,
     código de pacote e telefone. Enforced: `ferramentas/guarda-segredos.mjs`, passo do
-    `.github/workflows/publicar.yml`. O mesmo script roda no `pre-commit` (assumed: CLAUDE.md diz isso, o
-    gancho não está versionado).
+    `.github/workflows/publicar.yml`. O mesmo script roda no `pre-commit`:
+    `ferramentas/hooks/pre-commit`, ligado por `git config core.hooksPath ferramentas/hooks`. Essa configuração
+    é de cada cópia do repositório, não vai no git; numa cópia nova sem ela, só o CI segura.
   - I19 Só um push na `main` publica; PR roda os testes sem permissão de Pages e sem segredos. Enforced:
     `.github/workflows/publicar.yml` (`if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'`).
   - I20 As actions são fixadas por SHA. Enforced: `.github/workflows/publicar.yml`.
