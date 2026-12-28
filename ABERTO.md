@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 27/12/2026.
+Atualizado em 28/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -4975,6 +4975,15 @@ local") não leva até ela. Os botões de entrega não foram mexidos: só depois
   - quando o mesmo CEP e número caem a mais de 150 m e nada arbitra, pintar de laranja com a outra
     posição como opção;
   - ao arrumar um, levar junto os de mesmo CEP e número sem o limite de 300 m.
+
+## Modelo de ameaças (28/12)
+
+- `THREAT-MODEL.md` na raiz, no formato da skill `security-audit` (cloudflare/security-audit-skill): quem ataca, o
+  que proteger, as 7 falhas que se quer achar, 6 superfícies e 22 regras com o arquivo de cada uma. Rascunho: o que não
+  está no código vem marcado `(assumed)`. "Not wanted" vazio até o dono dizer o que não quer ver.
+- Conferido em 28/12: o cadastro aberto e as contas anônimas desligados na configuração pública do login.
+- A auditoria completa não rodou. A estimativa (`advise.cjs`): cerca de 75 agentes, 1,5 h, e uma consulta ao OSV com
+  os nomes e versões dos pacotes, que pede o sim do dono.
 
 ## Revisão de segurança (12/10)
 
