@@ -95,7 +95,11 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
      própria.
    - **Com o #185:** o plano da gaiola preenche o número quando existe. O "-" que sobra é ADS de verdade. O rótulo não
      promete preencher número: só deixa de chamar de "a mais" a entrega normal.
-   - **Pergunta ao Marcus:** a rota foi montada tarde ou à parte? Baixar a planilha de novo mais tarde traz os números?
+   - **Baixar de novo resolveu** (dono, 29/12): a segunda planilha veio normal. Causa da primeira não identificada.
+     Ela não foi lida no app; o banco só tem as duas cópias sem número. Ler de novo também não ajudaria hoje: o
+     pacote repetido é pulado (`importar.ts:70`), e o número que chegou depois não entra. Proposta, não construída:
+     - na planilha toda sem número, o resumo da leitura pede para baixar de novo;
+     - a leitura de novo preenche parada e sequência dos pacotes que estavam sem.
 5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
    tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
 6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
