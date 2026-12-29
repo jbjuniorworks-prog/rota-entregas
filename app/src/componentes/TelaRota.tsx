@@ -14,7 +14,7 @@ import {DUVIDA, QUASE} from '../logica/rotulos';
 import {separadasDoEndereco} from '../logica/importar';
 import {FONTE_SEPARADA, SEPARADA_SOZINHA} from '../logica/compartilhadas';
 import {analisarLinha, complementoDaParada, decompor, mesmoEndereco} from '../logica/texto';
-import {ENDERECOS_EM_LISTA, gruposDaShopee, LISTA_A_PARTIR, type GrupoDaShopee} from '../logica/listaDoPino';
+import {ADS, ENDERECOS_EM_LISTA, gruposDaShopee, LISTA_A_PARTIR, pacotesAMais, type GrupoDaShopee} from '../logica/listaDoPino';
 import {MOTIVOS_DO_MOTORISTA, verificadasDoDia, type PortasDaRota} from '../logica/verificacao';
 import type {Parada, Ponto, RotaArea} from '../logica/tipos';
 import {loja, useLoja} from '../loja';
@@ -306,7 +306,7 @@ function PacotesDaParada({p}: {p: Parada}) {
     <details className="do-endereco" data-pacotes={p.id} open={p.itens.length <= 3}>
       <summary>Os {p.itens.length} pacotes desta parada</summary>
       {p.itens.map((it, i) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={i} data-pacote={it.tn || i}>
-        <span className="o-que-muda">{variasDaShopee && it.stop ? `P${it.stop} · ` : ''}{it.ml ? `#${it.ml} · ` : ''}{proprio[i] || 'Sem complemento'}</span>
+        <span className="o-que-muda">{it.adicional ? <b data-ads>ADS · </b> : variasDaShopee && it.stop ? `P${it.stop} · ` : ''}{it.ml ? `#${it.ml} · ` : ''}{proprio[i] || 'Sem complemento'}</span>
         {p.entregue
           ? <button className="quadrado ok marcado" aria-label={`Desfazer só ${nome(i)}`} data-acao="desfazer-pacote" onClick={() => { A.contar('desfazer-pacote'); A.desfazerUmPacote(p, i); }}><Icone nome="check" /></button>
           : <button className="quadrado ok" aria-label={`Entregue só ${nome(i)}`} data-acao="entregue-pacote" onClick={() => { A.contar('entregue-pacote'); A.entregarUmPacote(p, i); }}><Icone nome="check" /></button>}
@@ -369,11 +369,28 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
   };
   const linha = (p: Parada) => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={p.id} data-item={p.id}>
     <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</span>
-    <span className="o-que-muda">{textoDe(p)}{(p.unidades || 1) > 1 ? ` · ${p.unidades} pacotes` : ''}</span>
+    <span className="o-que-muda">{textoDe(p)}{(p.unidades || 1) > 1 ? ` · ${p.unidades} pacotes` : ''}{aMaisNela(p)}</span>
     {p.entregue
       ? <button className="quadrado ok marcado" aria-label={`Desfazer ${rotuloDe(p)}`} data-acao="desfazer-uma" onClick={() => A.marcarEntregue(p, false)}><Icone nome="check" /></button>
       : <button className="quadrado ok" aria-label={`Entregue ${rotuloDe(p)}`} data-acao="entregue-uma" onClick={() => A.marcarEntregue(p, true)}><Icone nome="check" /></button>}
   </div>;
+  // na aba da parada, a entrega que tem uma ADS dentro diz quantas
+  const aMaisNela = (p: Parada) => { const n = pacotesAMais(p)?.length; return n ? <b data-ads>{` · ${n} ADS`}</b> : null; };
+  // Na aba ADS, a ADS juntada numa entrega numerada é uma linha só dela, e o ✓ entrega só ela (o mesmo ✓ da lista dos
+  // pacotes): é o pacote que ele procura, e o resto da entrega pode ser de outra porta.
+  const linhasDoAds = (p: Parada) => {
+    const is = pacotesAMais(p);
+    if (!is) return [linha(p)];
+    const {proprio: dela} = partesDoEndereco(p.itens!.map(it => ({texto: it.texto}) as Parada));
+    const junto = numerosDaShopee([p]).map(n => `P${n}`).join('+');
+    return is.map(i => <div className={`sub-entrega${p.entregue ? ' feito' : ''}`} key={`${p.id}:${i}`} data-item={p.id} data-pacote={p.itens![i].tn || i}>
+      <span className="badge" style={{background: loja.cor(p)}}>{rotuloDe(p)}</span>
+      <span className="o-que-muda">{dela[i] || 'Sem complemento'}{junto ? ` · junto da ${junto}` : ''}</span>
+      {p.entregue
+        ? <button className="quadrado ok marcado" aria-label="Desfazer só a ADS" data-acao="desfazer-pacote" onClick={() => { A.contar('desfazer-pacote'); A.desfazerUmPacote(p, i); }}><Icone nome="check" /></button>
+        : <button className="quadrado ok" aria-label="Entregue só a ADS" data-acao="entregue-pacote" onClick={() => { A.contar('entregue-pacote'); A.entregarUmPacote(p, i); }}><Icone nome="check" /></button>}
+    </div>);
+  };
   const entregarGrupo = (g: GrupoDaShopee, texto: string) => <button className="btn contorno-ok" data-acao="entregue-parada" data-parada={g.rotulo}
     disabled={!g.faltam} onClick={() => { A.contar('entregue-parada'); A.entregarTodas(g.ps); }}>{g.faltam ? texto : `Todas da ${g.rotulo} entregues`}</button>;
   return <div className="folha" data-folha="pino" data-lista-do-pino data-alta={alta || undefined}>
@@ -389,8 +406,9 @@ function ListaDoPino({ps}: {ps: Parada[]}) {
     {daAba
       ? <>
         <div className="achado">{enderecos.length > 1 ? `${enderecos.length} endereços` : comum}</div>
-        {entregarGrupo(daAba, `Entreguei as ${daAba.faltam} da ${daAba.rotulo}`)}
-        {daAba.ps.map(linha)}
+        {/* o Entreguei da aba ADS entregaria a entrega inteira em que a ADS foi juntada: ali só o ✓ de cada uma */}
+        {(daAba.stop !== ADS || daAba.ps.every(p => !pacotesAMais(p))) && entregarGrupo(daAba, `Entreguei as ${daAba.faltam} da ${daAba.rotulo}`)}
+        {daAba.stop === ADS ? daAba.ps.flatMap(linhasDoAds) : daAba.ps.map(linha)}
       </>
       : enderecos.length > 1
         ? <>
