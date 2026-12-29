@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 28/12/2026.
+Atualizado em 29/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -42,7 +42,15 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    a separação só vale na leitura enquanto as duas passagens existem, não estão recusadas e são de motorista ativo fora
    da conferência (apagar, recusar ou desativar tira de todos; Devolver as duas traz de volta). O "Desfazer separação"
    do Admin junta também a automática. A passagem em disputa de motorista comum continua contando: é o caso da regra.
-   Medido antes: `portas_separadas` vazia na produção. A 050 espera o dono rodar. Ficou para depois:
+   Medido antes: `portas_separadas` vazia na produção. O dono rodou a 050 em 28/12, e o #211 entrou (c60e9e9). Em 29/12,
+   mais cinco sabotagens no banco descartável, cada uma derrubou o teste:
+   - a criação recusando a passagem pendente (o conserto que a auditoria sugeria): nada separa, casos 1 e 6 a 11;
+   - a leitura recusando a passagem pendente: casos 6, 9 e 10;
+   - o desfazer devolvendo vazio sem nada a juntar: casos 12 e 13;
+   - o desfazer dando erro sem nada a juntar: o teste para com erro;
+   - o motorista comum conseguindo desfazer: caso 15.
+
+   Ficou para depois:
    - **com prioridade (dono, 28/12):** avisar no app quando uma porta separada some por desativação ou recusa, para o
      motorista não ver a porta mudar sem explicação;
    - mostrar as separações automáticas no Admin (hoje o "Desfazer separação" só aparece com porta da entrada);
@@ -59,6 +67,35 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    quando a planilha não tem nenhum número de parada; a parcial fica como veio. Medido em 23/12: das 123 planilhas de
    rota da pasta (as outras 10 são romaneios), 96 parciais, 21 completas, 6 sem número nenhum. O PR também tira as
    linhas do plano da rota: antes, o mesmo pacote virava duas paradas.
+   **29/12, o rótulo ADS** (a planilha do Marcus de 28/12 veio toda "-"): levantamento feito, nada construído, decisão do
+   dono pendente.
+   - **O app leu certo:** é ADS só a célula exatamente "-" (`importar.ts:15`).
+   - **Quantas rotas:** 7 planilhas sem número nenhum no banco (13 rotas com as cópias). Têm de 17 a 58 lugares e de
+     22 a 125 pacotes; a do Marcus é a maior.
+   - **Como elas chegaram:** todas foram carregadas tarde (das 10h às 20h, contra as 7h das outras). Causa não
+     identificada.
+   - **O ADS de verdade existe:** 96 das 117 planilhas numeradas têm algum, mediana 3, no máximo 14, 351 linhas. São os
+     pacotes que não estão na gaiola (16/11). Ele fica.
+   - **Onde o ADS aparece:**
+     - o balão do pino;
+     - a barra e a lista do cartão;
+     - a aba da lista do pino;
+     - a faixa "Próxima · ADS";
+     - a etiqueta da linha que falta.
+   - **Onde não aparece:** o Conferir, o Admin e as entregas antigas não mostram ADS. O banco guarda `parada` nula, e
+     o ADS se perde ao gravar.
+   - **O que o número muda:** a ordem e a estimativa são do app, pelas ruas. O número só ordena dentro do pino, junta
+     visitas da mesma parada a pé e conta no topo.
+   - **Sem número nenhum:**
+     - o contador "lugares" do topo some, porque só aparece com parada da Shopee;
+     - o aviso da gaiola já se cala (`PLANILHA_SEM_SEQUENCIA`, 30%);
+     - juntar a vizinha de mesmo número fica desligado, porque toda ADS conta como "não seguida".
+
+     Trocar só o `adicional` por falso religaria essa junção para a rota inteira. O caso precisa de uma marca
+     própria.
+   - **Com o #185:** o plano da gaiola preenche o número quando existe. O "-" que sobra é ADS de verdade. O rótulo não
+     promete preencher número: só deixa de chamar de "a mais" a entrega normal.
+   - **Pergunta ao Marcus:** a rota foi montada tarde ou à parte? Baixar a planilha de novo mais tarde traz os números?
 5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
    tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
 6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
