@@ -106,8 +106,9 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
      - a segunda tem **54 dos 125 pacotes**, todos presentes na primeira. 49 têm número e 5 são ADS;
      - os números vão de 2 a 41 e faltam 11 deles. A Shopee numerou uma rota maior que a que a segunda lista.
        Isso combina com a primeira ter sido baixada antes da numeração, mas não prova;
-     - os 71 que saíram não estão em nenhuma outra rota do app, e nenhum foi marcado entregue no app. Os 48
-       entregues na conta do dono são todos da segunda;
+     - os 71 que saíram o Marcus entregou sem dar baixa no app (dono, 29/12). A segunda foi baixada depois disso e
+       lista só o que faltava entregar. Os 48 entregues na conta do dono são todos dela. Na leitura de novo, o
+       pacote que não veio não pode sair da rota: ele pode já ter sido entregue;
      - 36 das 54 posições mudaram entre uma e outra, 12 em mais de 50 m (até 2,5 km). Contra a entrega marcada,
        a primeira ficou mais perto em 8 e a segunda em 3. A leitura de novo preenche o número e não troca a
        posição.
