@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 27/12/2026.
+Atualizado em 28/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -38,6 +38,16 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    número" (0ee26cb). Falta ver no celular a barra "Pinos novos" e o Juntar sem rede. Os 18 casos de 26/11 a 23/12 são o
    alcance estimado no histórico, não separações a aplicar: o que já está gravado não é separado. No zoom 19 das
    planilhas reais, 4722 pinos viraram 4718, causa não identificada.
+   **28/12, a 050 (auditoria de segurança):** a passagem de quem está em conferência ou desativado não separa mais, e
+   a separação só vale na leitura enquanto as duas passagens existem, não estão recusadas e são de motorista ativo fora
+   da conferência (apagar, recusar ou desativar tira de todos; Devolver as duas traz de volta). O "Desfazer separação"
+   do Admin junta também a automática. A passagem em disputa de motorista comum continua contando: é o caso da regra.
+   Medido antes: `portas_separadas` vazia na produção. A 050 espera o dono rodar. Ficou para depois:
+   - **com prioridade (dono, 28/12):** avisar no app quando uma porta separada some por desativação ou recusa, para o
+     motorista não ver a porta mudar sem explicação;
+   - mostrar as separações automáticas no Admin (hoje o "Desfazer separação" só aparece com porta da entrada);
+   - o "Juntar" de motorista em conferência;
+   - a aprovação da conferência que aprova marcas feitas depois de a lista abrir.
 2. **Varrer o privado do celular de teste** de tempos em tempos (o Luan manda vídeo de defeito no privado, sem marcar
    o celular no grupo, e o coletor do grupo não vê). Sem responder sem o dono.
 
