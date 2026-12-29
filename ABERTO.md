@@ -98,7 +98,7 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    - **A ADS escondida na parada numerada** (Luan, 29/12, no grupo): "devia ter um circulozinho também para o ADS, para
      a gente saber qual é o adicionado". A ADS com o mesmo endereço escrito de uma entrega numerada entra nela
      (`importar.ts:72`). No cartão do pino ela conta na aba da parada (`listaDoPino.ts:24`), e na lista dos pacotes
-     da entrega não leva marca nenhuma (`TelaRota.tsx:310`). Na planilha dele: duas das três ADS, numa entrega da P5
+     da entrega não leva marca nenhuma (`TelaRota.tsx:309`). Na planilha dele: duas das três ADS, numa entrega da P5
      e numa da P3. O balão "P4+5 ADS" também foi lido pelo dono como "P4 mais 5 adicionados". Nada construído.
    - **Baixar de novo resolveu** (dono, 29/12): a segunda planilha veio normal. Causa da primeira não identificada.
      Ela não foi lida no app; o banco só tem as duas cópias sem número. Ler de novo também não ajudaria hoje: o
