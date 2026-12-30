@@ -108,8 +108,9 @@ lado (55–57%) e as travas de 2 e 3 minutos (acertam menos). Juntar esta com a 
 ordem não mudava nunca na rota-d. Uma visita junta entregas de até 300 m (a mesma chave), e cada pino era comparado
 com o ponto da visita: a segunda entrega dela parecia um pino que andou, e a rota inteira ficava parada. Nas rotas
 reais, 5 de 168 (3%) têm uma visita assim. A montagem agora guarda o ponto de cada entrega (`pts`), e o pacote
-separado depois vale o ponto de quem ele segue. `reorganizarDaqui` e `andouDemais` comparam do mesmo jeito: ficaram
-como estavam (a entrega fora da ordem não refaz a ordem numa rota assim, e qualquer pino arrumado nela refaz a rota).
+separado depois vale o ponto de quem ele segue. `reorganizarDaqui` e `andouDemais` comparavam do mesmo jeito (numa rota
+assim a entrega fora da ordem não refazia a ordem, qualquer pino arrumado refazia a rota, e a entrega espalhada que
+andava para perto do ponto da visita passava sem ser vista): as três usam `pontoDaMontagem` desde o PR seguinte.
 
 Nas planilhas reais (sem GPS, então só a montagem é exercitada), a `main` e esta saem iguais: 161 rodadas, 14.333 paradas,
 a mesma distância total, nenhum cartão ruim, nenhum erro.
