@@ -353,3 +353,38 @@ describe('a ordem refeita de onde ele está, ao vivo', () => {
     expect(r.pontos[r.pontos.length - 1]).toEqual({lat: fim.lat, lng: fim.lng});
   });
 });
+
+describe('uma visita com entregas espalhadas', () => {
+  // o mesmo endereço de c a 133 m dele: a montagem junta os dois numa visita, com o ponto de c (5 de 168 rotas reais
+  // têm uma visita assim). Cada pino conta contra o ponto dele na montagem, não contra o da visita.
+  async function espalhada() {
+    const e = estado();
+    e.paradas.push({...e.paradas[2], id: 'g', lng: LNG + 133 / 109000});
+    await montarRota(e, ruas);
+    expect(e.rota!.areas[0].tempos!.visitas.find(v => v.ids.includes('g'))!.ids, 'a premissa: g na visita de c').toContain('c');
+    return e;
+  }
+
+  it('a entrega fora da ordem refaz a ordem, sem pino nenhum mexido', async () => {
+    const e = await espalhada();
+    expect(reorganizarDaqui(e, p(e, 'f'))?.rota.areas[0].ordem[0]).toBe('f');
+  });
+
+  it('a entrega fora da ordem não refaz com a entrega espalhada mudada de lugar', async () => {
+    const e = await espalhada();
+    // g vai para o lado de c: perto do ponto da visita, mas a 133 m de onde estava na montagem
+    p(e, 'g').lng = LNG;
+    expect(reorganizarDaqui(e, p(e, 'f'))).toBeNull();
+  });
+
+  it('sem pino nenhum mexido, a rota não conta como desatualizada', async () => {
+    const e = await espalhada();
+    expect(andouDemais(e)).toBe(false);
+  });
+
+  it('a entrega espalhada mudada de lugar conta como pino que andou', async () => {
+    const e = await espalhada();
+    p(e, 'g').lng = LNG;
+    expect(andouDemais(e)).toBe(true);
+  });
+});

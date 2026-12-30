@@ -12,6 +12,19 @@ import type {Estado, Local, Parada, Perna, Ponto, Rota, RotaArea} from './tipos'
 // Pino que andou mais que isto desde a montagem já não é o ponto que o serviço mediu, e a ordem a
 // partir dele seria chute. Nesse caso fica como antes: "Refazer a rota", com rede.
 export const ANDOU_DEMAIS = 100;
+type Visita = NonNullable<RotaArea['tempos']>['visitas'][number];
+// Onde a parada estava quando a rota foi montada. Uma visita junta entregas de até 300 m (a mesma chave): o ponto da visita
+// é o da primeira, e comparar as outras com ele via pino que andou onde nenhum andou, e deixava passar a que andou para
+// perto dele. Rota montada antes de guardar o ponto de cada uma (pts) fica com o da visita.
+export function pontoDaMontagem(vi: Visita, id: string): Ponto {
+  const pt = vi.pts?.[vi.ids.indexOf(id)];
+  return pt ? {lat: pt[0], lng: pt[1]} : vi;
+}
+// a parada saiu de onde estava na montagem? quem entrou na ordem depois (o pacote separado) conta pelo ponto de quem ela
+// segue (ref)
+function andouDaMontagem(p: Parada | undefined, vi: Visita, ref: string): boolean {
+  return !p || p.lat == null || p.lng == null || haversine(p as Ponto, pontoDaMontagem(vi, ref)) > ANDOU_DEMAIS;
+}
 // A conta roda no toque do Entreguei: mais que isto e o botão parece travado. Era 300; a busca nova (09/12) usa o
 // tempo que tiver, e no celular de teste batia nos 300 em 1 de cada 10 entregas. Com 150 a ordem saiu igual nas 30
 // rotas medidas (deixa para trás 9,0% com 40 ms no PC, uns 150 no celular, contra 9,0% com 300).
@@ -46,8 +59,11 @@ export function reorganizarDaqui(e: Estado, feita: Parada, tempoMs = TEMPO_DA_CO
   const visitaDe = new Map<string, number>();
   t.visitas.forEach((v, i) => v.ids.forEach(id => visitaDe.set(id, i)));
   // Separada depois de montar: entrou na ordem logo depois da original, e segue com ela.
-  let anterior = -1;
-  const daOrdem = ra.ordem.map(id => { anterior = visitaDe.get(id) ?? anterior; return {id, v: anterior}; });
+  let anterior = -1, ref = '';
+  const daOrdem = ra.ordem.map(id => {
+    if (visitaDe.has(id)) { anterior = visitaDe.get(id)!; ref = id; }
+    return {id, v: anterior, ref};
+  });
   if (daOrdem.some(x => x.v < 0)) return null;
 
   const vf = daOrdem.find(x => x.id === feita.id)!.v;
@@ -55,11 +71,8 @@ export function reorganizarDaqui(e: Estado, feita: Parada, tempoMs = TEMPO_DA_CO
   for (const x of daOrdem) if (falta(x.id) && x.v !== vf && !pendentes.includes(x.v)) pendentes.push(x.v);
   if (!pendentes.length) return null;
 
-  const andou = (id: string, v: number) => {
-    const p = parada(id);
-    return !p || p.lat == null || p.lng == null || haversine(p as Ponto, t.visitas[v]) > ANDOU_DEMAIS;
-  };
-  if (andou(feita.id, vf) || daOrdem.some(x => falta(x.id) && andou(x.id, x.v))) return null;
+  const andou = (x: {id: string; v: number; ref: string}) => andouDaMontagem(parada(x.id), t.visitas[x.v], x.ref);
+  if (andou(daOrdem.find(x => x.id === feita.id)!) || daOrdem.some(x => falta(x.id) && andou(x))) return null;
   if (t.fim && (!e.fim || haversine(e.fim, t.fim) > ANDOU_DEMAIS)) return null;
 
   const pontosDaMatriz: Ponto[] = [...t.visitas, ...(t.fim ? [t.fim] : [])];
@@ -146,13 +159,7 @@ export function reorganizarDoGps(e: Estado, eu: Ponto, tempoMs = TEMPO_DA_CONTA)
   for (const x of daOrdem) if (falta(x.id) && !pendentes.includes(x.v)) pendentes.push(x.v);
   if (pendentes.length < 2) return null;
 
-  // cada pino contra o ponto que ele tinha na montagem; rota montada antes de guardar esse ponto, contra o da visita
-  const andou = (id: string, v: number, ref: string) => {
-    const p = parada(id), vi = t.visitas[v], k = vi.ids.indexOf(ref);
-    const era = vi.pts?.[k] ? {lat: vi.pts[k][0], lng: vi.pts[k][1]} : vi;
-    return !p || p.lat == null || p.lng == null || haversine(p as Ponto, era) > ANDOU_DEMAIS;
-  };
-  if (daOrdem.some(x => falta(x.id) && andou(x.id, x.v, x.ref))) return null;
+  if (daOrdem.some(x => falta(x.id) && andouDaMontagem(parada(x.id), t.visitas[x.v], x.ref))) return null;
   if (t.fim && (!e.fim || haversine(e.fim, t.fim) > ANDOU_DEMAIS)) return null;
 
   const pontosDaMatriz: Ponto[] = [...t.visitas, ...(t.fim ? [t.fim] : [])];
@@ -206,7 +213,7 @@ export function andouDemais(e: Estado): boolean {
     for (const id of ra.ordem) {
       const p = e.paradas.find(x => x.id === id), v = visita.get(id);
       if (!p || !v || p.entregue || p.adiada || p.lat == null || p.lng == null) continue;
-      if (haversine(p as Ponto, v) > ANDOU_DEMAIS) return true;
+      if (andouDaMontagem(p, v, id)) return true;
     }
   }
   return false;
