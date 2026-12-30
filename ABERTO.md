@@ -67,8 +67,8 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    quando a planilha não tem nenhum número de parada; a parcial fica como veio. Medido em 23/12: das 123 planilhas de
    rota da pasta (as outras 10 são romaneios), 96 parciais, 21 completas, 6 sem número nenhum. O PR também tira as
    linhas do plano da rota: antes, o mesmo pacote virava duas paradas.
-   **29/12, o rótulo ADS** (a planilha do Marcus de 28/12 veio toda "-"): levantamento feito, nada construído, decisão do
-   dono pendente.
+   **29/12, o rótulo ADS** (a planilha do Marcus de 28/12 veio toda "-"): levantamento feito em 29/12. **PR #214 aberto**
+   (30/12), com o rótulo e a releitura juntos; o resumo dele está no fim deste item.
    - **O app leu certo:** é ADS só a célula exatamente "-" (`importar.ts:15`).
    - **Quantas rotas:** 7 planilhas sem número nenhum no banco (13 rotas com as cópias). Têm de 17 a 58 lugares e de
      22 a 125 pacotes; a do Marcus é a maior.
@@ -119,6 +119,17 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
      - 36 das 54 posições mudaram entre uma e outra, 12 em mais de 50 m (até 2,5 km). Contra a entrega marcada,
        a primeira ficou mais perto em 8 e a segunda em 3. A leitura de novo preenche o número e não troca a
        posição.
+   - **O #214** (30/12, aberto, sem merge):
+     - **O rótulo.** Na planilha sem número nenhum, o "-" vira uma marca própria, `semNumero`, e não ADS. Nada de ADS
+       no balão, na faixa ou no cartão (aba "Sem parada"), e o resumo pede para baixar de novo, sem prometer número.
+     - **A releitura.** Ela completa: o pacote sem número recebe o número da planilha nova, ou vira ADS quando ela
+       numera as outras. Nenhum pacote sai, nenhum pino se move, a entregue fica, o número que já existia fica. A
+       releitura também toda "-" não muda nada.
+     - **A vizinhança de mesmo número** (`geo.ts:95`) trata a "sem número" como ADS, como antes. A posição dos pinos
+       não mudou nas 6 planilhas reais toda "-".
+     - **Verificado:** 11 testes de unidade e 3 de navegador, 13 sabotagens, a suíte inteira e as 161 rodadas reais
+       com as mesmas contagens da main. Não visto num celular.
+     - **Fica para depois:** a posição da planilha nova, o plano da gaiola (#185) e o balão "P4+5 ADS".
 5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
    tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
 6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
@@ -333,6 +344,13 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      relato mostra os erros do celular de quem mandou. Backup e restauração levam a tabela. Testado: o banco num
      Postgres descartável (7 sabotagens, 7 derrubam) e o Admin no e2e (4 de 4). Não testado: a restauração num
      segundo Supabase e o quadro com dados reais. **Ler o quadro depois de um dia de entregas.**
+     **Lido em 29/12: vazio, nenhuma linha desde 26/12.** O envio para a produção foi provado num teste controlado
+     (29/12, aprovado pelo dono). No celular de teste, conta "Teste Celular", com a fila vazia, foi provocado um erro de
+     propósito. Só a `registrar_erros` podia gravar. Ela respondeu 200 em menos de 100 s, e entrou exatamente 1 linha,
+     id 1, do tipo provocado e sem dado de cliente. O quadro vazio quer dizer que nenhum celular que envia registrou
+     erro; só o do dono está provado numa versão de 27/12 ou depois.
+     **O Admin não tem como apagar uma linha** (`admin.ts:112` só lê): a linha de teste continua lá, à espera da
+     decisão do dono.
   O botão "Abrir sem a rota (ela fica guardada)" fica fora dos três. O registro local só mostra se o estado que quebra
   a cada abertura acontece nos aparelhos inspecionados; quantas vezes acontece na equipe, só o envio mostra.
 - **O `_leaflet_pos` no CI do main do #190** (25/12). Teste frágil: `comercial.spec.ts` tocava em Sair logo depois do
