@@ -14,6 +14,35 @@ export const numeroDaParada = (valor: string | null | undefined): string | null 
 
 export const ehAdicional = (valor: string | null | undefined): boolean => String(valor ?? '').trim() === '-';
 
+// O "-" na coluna Stop é a entrega a mais (ADS) só numa planilha que numera as outras. Na que veio sem número nenhum
+// (Marcus, 28/12: 125 pacotes, todos "-"; baixada de novo, veio numerada), a Shopee ainda não tinha numerado, e chamar
+// a rota inteira de ADS dizia ao motorista que nenhuma entrega era da rota dele.
+export function arquivosSemNumero(itens: Pick<ItemPlanilha, 'arquivo' | 'parada'>[]): Set<string> {
+  const numerados = new Set(itens.filter(it => numeroDaParada(it.parada)).map(it => it.arquivo));
+  return new Set(itens.filter(it => ehAdicional(it.parada) && !numerados.has(it.arquivo)).map(it => it.arquivo));
+}
+
+// A releitura (Marcus, 28/12): a planilha baixada de novo traz o número que a primeira não tinha. A leitura continua só
+// acrescentando: o pacote sem número recebe o da planilha nova, ou vira ADS quando ela numera as outras e ele não, e
+// nada mais muda: nem o pino, nem a entrega, nem o número que ele já tinha.
+function completarNumero(paradas: Parada[], it: ItemPlanilha, comoAds: boolean): 'numero' | 'ads' | null {
+  const p = paradas.find(x => x.pacotes?.includes(it.tn!));
+  const item = p?.itens?.find(x => x.tn === it.tn);
+  const alvo = item ?? p;
+  if (!p || !alvo?.semNumero) return null;
+  const n = numeroDaParada(it.parada);
+  if (!n && !comoAds) return null;
+  delete alvo.semNumero;
+  if (n) alvo.stop = n;
+  else alvo.adicional = true;
+  if (item) {
+    p.stop = p.stop || p.itens!.find(x => x.stop)?.stop || null;
+    if (!n) p.adicional = true;
+    if (!p.itens!.some(x => x.semNumero)) delete p.semNumero;
+  }
+  return n ? 'numero' : 'ads';
+}
+
 export interface ResumoPlanilha {
   novas: number;
   juntas: number;
@@ -47,6 +76,10 @@ export interface ResumoPlanilha {
   genericasNoLugar?: number;
   // planilhas na rota depois desta leitura, quando ela trouxe mais uma: cada uma com a sua cor
   planilhas?: number;
+  // pacotes lidos de planilha sem número de parada nenhum, e os que a releitura numerou ou mostrou como ADS
+  semNumero?: number;
+  numerados?: number;
+  viraramAds?: number;
 }
 
 export function adicionarDaPlanilha(
@@ -63,11 +96,20 @@ export function adicionarDaPlanilha(
   const primeira = new Map<Parada, ItemPlanilha>();
   // o ponto de cada linha fica no pacote: o pino é o da primeira, e o de um pacote tirado dele pode ser outro (umPacote.ts)
   const pontoDe = (it: ItemPlanilha) => it.lat != null && it.lng != null && !it.aproximada ? {lat: it.lat, lng: it.lng} : {};
-  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada), ...pontoDe(it)});
+  const semNumeroNele = arquivosSemNumero(itens);
+  const semNumero = (it: ItemPlanilha) => ehAdicional(it.parada) && semNumeroNele.has(it.arquivo);
+  const comoAds = (it: ItemPlanilha) => ehAdicional(it.parada) && !semNumeroNele.has(it.arquivo);
+  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), ...pontoDe(it)});
   const r: ResumoPlanilha = {novas: 0, juntas: 0, repetidas: 0, semPosicao: 0, longe: 0, lembradas: 0, noBairro: 0, aproximadas: 0, numeros: 0, confirmadas: 0, sugestoes: 0, genericas: 0};
   const rotaDe = (it: ItemPlanilha) => it.at || `${it.arquivo}:${agora}`;
   for (const it of itens) {
-    if (it.tn && pacotesNaRota.has(it.tn)) { r.repetidas++; continue; }
+    if (it.tn && pacotesNaRota.has(it.tn)) {
+      r.repetidas++;
+      const feito = completarNumero(e.paradas, it, comoAds(it));
+      if (feito === 'numero') r.numerados = (r.numerados || 0) + 1;
+      if (feito === 'ads') r.viraramAds = (r.viraramAds || 0) + 1;
+      continue;
+    }
     const chave = chaveEndereco(it.texto);
     const ja = desta.get(chave);
     if (ja) {
@@ -75,14 +117,15 @@ export function adicionarDaPlanilha(
       if (it.tn) ja.pacotes!.push(it.tn);
       ja.itens = [...(ja.itens || [itemDe(primeira.get(ja)!)]), itemDe(it)];
       if (!ja.stop) ja.stop = numeroDaParada(it.parada);
-      if (ehAdicional(it.parada)) ja.adicional = true;
+      if (comoAds(it)) ja.adicional = true;
+      if (semNumero(it)) ja.semNumero = true;
       r.juntas++;
       continue;
     }
     if (existentes.has(chave)) { r.repetidas++; continue; }
     const temCoord = it.lat != null;
     const p: Parada = {
-      id: novoId(), area: e.areaAtual, ml: it.ml, stop: numeroDaParada(it.parada), adicional: ehAdicional(it.parada), texto: it.texto, bairro: it.bairro, rota: rotaDe(it), pacotes: it.tn ? [it.tn] : [],
+      id: novoId(), area: e.areaAtual, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), texto: it.texto, bairro: it.bairro, rota: rotaDe(it), pacotes: it.tn ? [it.tn] : [],
       unidades: null, comercial: false, lat: temCoord ? it.lat : null, lng: temCoord ? it.lng : null,
       exibido: !temCoord ? '' : it.aproximada ? 'Posição da planilha com poucas casas decimais: pode errar em até 1 km' : 'Posição da planilha',
       precisao: !temCoord ? 'pendente' : it.aproximada ? 'aproximada' : 'planilha', candidatos: [], entregue: false,
@@ -99,6 +142,8 @@ export function adicionarDaPlanilha(
     else if (!temCoord) r.semPosicao++;
   }
   if (!e.cidade) { const c = itens.find(i => i.cidade); if (c) e.cidade = c.cidade; }
+  const lidasSemNumero = itens.filter(semNumero).length;
+  if (lidasSemNumero) r.semNumero = lidasSemNumero;
   const planilhas = planilhasNaRota(e.paradas);
   if (planilhas > 1 && planilhas > planilhasAntes) r.planilhas = planilhas;
   if (r.novas || r.juntas) e.dia = hojeEmMaceio(agora);
@@ -124,7 +169,7 @@ const HERDADA: ReadonlySet<Precisao> = new Set<Precisao>(['confirmado', 'lembrad
 export function separarParada(e: Estado, p: Parada): Parada[] {
   const itens = p.itens;
   if (p.entregue || !itens || itens.length < 2) return [];
-  const doItem = (it: ItemDaParada) => ({texto: it.texto, bairro: it.bairro ?? p.bairro, ml: it.ml, stop: it.stop, adicional: it.adicional, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
+  const doItem = (it: ItemDaParada) => ({texto: it.texto, bairro: it.bairro ?? p.bairro, ml: it.ml, stop: it.stop, adicional: it.adicional, semNumero: it.semNumero, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
   const novas = itens.slice(1).map(it => {
     const {itens: _, reclamacoes: __, ...resto} = p;
     return {...resto, id: novoId(), candidatos: [...p.candidatos], ...doItem(it)} as Parada;
@@ -213,6 +258,13 @@ export function juntarDeNovo(e: Estado, p: Parada, antes: Parada, novas: Parada[
   return true;
 }
 
+// Sem prometer que a Shopee já numerou: a planilha do Marcus de 28/12 só veio numerada na segunda vez.
+export function textoDaReleitura(r: Pick<ResumoPlanilha, 'semNumero' | 'numerados' | 'viraramAds'>): string {
+  return (r.semNumero ? ' A planilha veio sem número de parada: as entregas ficam sem número, não como ADS. Se a Shopee já tiver numerado, baixe de novo e leia por cima: os números entram sem tirar nada da rota.' : '')
+    + (r.numerados ? ` ${r.numerados} pacote(s) receberam o número de parada da planilha nova.` : '')
+    + (r.viraramAds ? ` ${r.viraramAds} pacote(s) sem número na planilha nova, que numera as outras: são ADS.` : '');
+}
+
 export function resumoPlanilha(r: ResumoPlanilha): string {
   return `${r.novas} parada(s) da planilha${r.juntas ? `, ${r.juntas} pacote(s) somado(s) a um mesmo endereço` : ''}${r.repetidas ? `, ${r.repetidas} já existia(m)` : ''}.`
     + (r.lembradas ? ` ${r.lembradas} com a posição que você já tinha corrigido.` : '')
@@ -232,6 +284,7 @@ export function resumoPlanilha(r: ResumoPlanilha): string {
     + (r.foraDoCep ? ` ${r.foraDoCep} estava(m) longe das portas do próprio CEP: levada(s) para a porta do censo do IBGE, confira.` : '')
     + (r.genericas ? ` ${r.genericas} com um ponto que a planilha repete para bairros diferentes: ${(r.genericasNoLugar || 0) === r.genericas ? 'levada(s) para a porta do censo ou para o bairro, confira no local.' : `${r.genericasNoLugar || 0} levada(s) para a porta do censo ou para o bairro, confira o pino das outras.`}` : '')
     + (r.planilhas ? ` ${r.planilhas} planilhas na rota, cada uma com a sua cor.` : '')
+    + textoDaReleitura(r)
     + (r.semPosicao ? ` ${r.semPosicao} sem posição, buscando no mapa…` : '');
 }
 
