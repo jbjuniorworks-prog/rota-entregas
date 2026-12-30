@@ -93,7 +93,8 @@ export async function montarRota(e: Estado, s: ServicosDeRota, aviso: (m: string
     // Inteiros, porque isto vai para a memória do celular a cada mudança.
     const semSaida = (m: Matriz) => m.slice(off).map(l => l.slice(off).map(Math.round));
     const tempos: TemposDaArea = {
-      visitas: visitas.map(v => ({ids: v.ps.map(x => x.id), lat: v.ponto.lat, lng: v.ponto.lng})),
+      visitas: visitas.map(v => ({ids: v.ps.map(x => x.id), lat: v.ponto.lat, lng: v.ponto.lng,
+        ...(v.ps.length > 1 ? {pts: v.ps.map(x => [x.lat, x.lng] as [number, number])} : {})})),
       ...(M.porRuas ? {dur: semSaida(M.dur), dist: semSaida(M.dist)} : {}),
       ...(fim ? {fim: {lat: fim.lat, lng: fim.lng}} : {}),
     };
