@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 28/12/2026.
+Atualizado em 30/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -87,6 +87,35 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## A ordem refeita pelo GPS, ao vivo (30/12, dono na rua, com a foto do app mandando para longe com três pinos do lado: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura"; "estou falando pra aprender ao vivo")
+
+Andando, no máximo uma vez por minuto, o app refaz a ordem do que falta a partir de onde ele está
+(`reorganizarDoGps` em `logica/reorganizar.ts`, chamada de `ordemAoVivo` em `acoes/reorganizar.ts` a cada leitura do GPS).
+Só troca quando a próxima muda; a próxima da tela fica pelo menos um minuto, troque ela por onde trocar. Não troca a 80 m
+da próxima (a distância da faixa "Chegando"; aprovado com 30 m, mudado porque a próxima trocava com a faixa já
+dizendo "Chegando"), com o app escondido (o Waze na frente, a tela apagada), com o cartão de um pino aberto, com o
+"Ir até aqui", mexendo num pino, com um Desfazer na tela, na "Sequência das entregas", nem com GPS pior que 50 m. A
+conta dura 40 ms, a cada minuto. Sem rede, a conta usa a linha reta (a perna dele até a nova
+próxima é sempre em linha reta, x1,35 a 7 m/s). Conta `ordem-ao-vivo` no uso do Admin.
+
+**Medido antes, no GPS gravado** (37 dias, 149 h entre entregas, leitura a cada 30 s): a próxima da tela era a que ele
+entregou em 49,0% do tempo; com esta regra, 60,4%, com 4,5 trocas por hora sem entrega e 5,3% delas de ida e volta.
+Recusadas na mesma medição: o histórico de quem entrega (52%, palpite em só 14% dos passos), a conta só com o pino do
+lado (55–57%) e as travas de 2 e 3 minutos (acertam menos). Juntar esta com a do pino do lado dava 62,4%, com o dobro de ida e volta.
+
+**O celular de teste achou** (build isolado, GPS falso pela página, porque o Chrome do Android ignora o do DevTools): a
+ordem não mudava nunca na rota-d. Uma visita junta entregas de até 300 m (a mesma chave), e cada pino era comparado
+com o ponto da visita: a segunda entrega dela parecia um pino que andou, e a rota inteira ficava parada. Nas rotas
+reais, 5 de 168 (3%) têm uma visita assim. A montagem agora guarda o ponto de cada entrega (`pts`), e o pacote
+separado depois vale o ponto de quem ele segue. `reorganizarDaqui` e `andouDemais` comparam do mesmo jeito: ficaram
+como estavam (a entrega fora da ordem não refaz a ordem numa rota assim, e qualquer pino arrumado nela refaz a rota).
+
+Nas planilhas reais (sem GPS, então só a montagem é exercitada), a `main` e esta saem iguais: 161 rodadas, 14.333 paradas,
+a mesma distância total, nenhum cartão ruim, nenhum erro.
+
+**Falta:** ver na rua se as 4,5 trocas por hora incomodam, e ler o `ordem-ao-vivo` no Admin em alguns dias. O Desfazer, o
+mexer num pino e o "ocupado" não têm teste no navegador; os outros impedimentos têm (`ordem-ao-vivo.spec.ts`).
 
 ## O pino longe de tudo (27/12, rota do João: pino da planilha a 16,8 km do resto da rota; dono: "é um defeito sim, depois de tantas rotas já era pra ter identificado esse padrão")
 
