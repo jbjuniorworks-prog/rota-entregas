@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {haversine} from './geo';
 import {montarRota} from './montagem';
-import {ANDOU_DEMAIS, andouDemais, GPS_DE_AGORA, pontoDePartida, reorganizarDaqui} from './reorganizar';
+import {ANDOU_DEMAIS, andouDemais, CHEGANDO_M, GPS_DE_AGORA, pontoDePartida, reorganizarDaqui, reorganizarDoGps} from './reorganizar';
 import type {Estado, Parada, Ponto} from './tipos';
 
 // Seis paradas em fila para o sul, uns 111 m uma da outra, saindo do norte: a rota é a, b, c, d, e, f.
@@ -236,5 +236,120 @@ describe('de onde sai a rota refeita no caminho', () => {
   it('sem GPS e sem entrega feita, da saída de sempre', async () => {
     const e = await montado();
     expect(pontoDePartida(e, null, agora)).toBe(e.inicio);
+  });
+});
+
+// Dono, 30/12: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura". A ordem é refeita de onde ele
+// está; quem chama de quanto em quanto tempo, e quando não, é acoes/aoVivo.ts.
+describe('a ordem refeita de onde ele está, ao vivo', () => {
+  // ao lado de f, a 50 m dele para leste: a próxima da tela é a, uns 550 m ao norte
+  const pertoDeF = {lat: sul(6), lng: LNG + 50 / 109000};
+
+  it('do lado de outro pino, a próxima vira ele e o resto segue dali', async () => {
+    const e = await montado();
+    const r = reorganizarDoGps(e, pertoDeF)!;
+    expect(r.rota.areas[0].ordem).toEqual(['f', 'e', 'd', 'c', 'b', 'a']);
+    // não mexe na rota da tela: quem aplica é quem chamou
+    expect(ordem(e)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  });
+
+  it('chegando na próxima, nada muda, mesmo que desse para melhorar', async () => {
+    const e = await montado();
+    e.rota!.areas[0].ordem = ['c', 'b', 'a', 'd', 'e', 'f'];
+    // a 29 m de c, do lado de b: dali, subir até b e a primeiro sai 1 s mais curto, e a próxima trocaria na porta
+    const naPorta = {lat: sul(3) + (CHEGANDO_M - 1) / 111000, lng: LNG};
+    expect(reorganizarDoGps(e, naPorta)).toBeNull();
+  });
+
+  it('com a mesma próxima, nada muda: nem o resto da lista', async () => {
+    const e = await montado();
+    // a ordem guardada tem c antes de b; de onde ele está, a continua a primeira
+    e.rota!.areas[0].ordem = ['a', 'c', 'b', 'd', 'e', 'f'];
+    expect(reorganizarDoGps(e, {lat: sul(0), lng: LNG})).toBeNull();
+  });
+
+  it('as entregues ficam na frente, e a linha nova sai dele', async () => {
+    const e = await montado();
+    entregar(e, 'a', 'b');
+    const r = reorganizarDoGps(e, pertoDeF)!;
+    expect(r.rota.areas[0].ordem).toEqual(['a', 'b', 'f', 'e', 'd', 'c']);
+    expect(r.rota.areas[0].linhaDesde).toBe(2);
+    expect(r.pontos[0]).toEqual(pertoDeF);
+    expect(r.pontos[1].lat).toBe(sul(6));
+  });
+
+  it('a perna até a nova próxima vem de onde ele está, em linha reta', async () => {
+    const e = await montado();
+    const r = reorganizarDoGps(e, pertoDeF)!;
+    expect(r.pernas.f.dist).toBe(Math.round(haversine(pertoDeF, p(e, 'f') as Ponto) * 1.35));
+    expect(r.pernas.e.dist).toBe(Math.round(haversine(p(e, 'f') as Ponto, p(e, 'e') as Ponto)));
+  });
+
+  it('a deixada para depois não é a próxima: chegando na seguinte, nada muda', async () => {
+    const e = await montado();
+    p(e, 'a').adiada = true;
+    // a próxima da tela é b, e ele está na porta dela; contando a adiada como a próxima, ele estaria longe dela
+    expect(reorganizarDoGps(e, {lat: sul(2), lng: LNG + 10 / 109000})).toBeNull();
+  });
+
+  it('na sequência das entregas, a ordem é a da planilha e não muda', async () => {
+    const e = await montado();
+    e.ordemDoApp = true;
+    expect(reorganizarDoGps(e, pertoDeF)).toBeNull();
+  });
+
+  it('rota montada antes desta versão, sem os tempos, não muda', async () => {
+    const e = await montado();
+    delete e.rota!.areas[0].tempos;
+    expect(reorganizarDoGps(e, pertoDeF)).toBeNull();
+  });
+
+  it('um pino do que falta que andou mais que o limite deixa a ordem como está', async () => {
+    const e = await montado();
+    p(e, 'c').lng = LNG + (ANDOU_DEMAIS + 20) / 111000;
+    expect(reorganizarDoGps(e, pertoDeF)).toBeNull();
+  });
+
+  it('uma visita com entregas espalhadas, sem pino nenhum mexido, não trava a ordem', async () => {
+    // o mesmo endereço de c a 133 m dele: a montagem junta os dois numa visita, com o ponto de c (3% das rotas reais
+    // têm uma visita assim); comparar cada pino com o ponto da visita via g como um pino que andou, e nada mudava o dia todo
+    const e = estado();
+    e.paradas.push({...e.paradas[2], id: 'g', lng: LNG + 133 / 109000});
+    await montarRota(e, ruas);
+    expect(e.rota!.areas[0].tempos!.visitas.find(v => v.ids.includes('g'))!.ids, 'a premissa: g na visita de c').toContain('c');
+    const r = reorganizarDoGps(e, pertoDeF)!;
+    expect(r.rota.areas[0].ordem[0]).toBe('f');
+  });
+
+  it('numa visita espalhada, a entrega que mudou de lugar ainda trava a ordem', async () => {
+    const e = estado();
+    e.paradas.push({...e.paradas[2], id: 'g', lng: LNG + 133 / 109000});
+    await montarRota(e, ruas);
+    // g volta para o lado de c: perto do ponto da visita, mas a 133 m de onde estava quando a rota foi montada
+    p(e, 'g').lng = LNG;
+    expect(reorganizarDoGps(e, pertoDeF)).toBeNull();
+  });
+
+  it('o pacote separado depois da montagem vale o ponto da entrega de onde saiu', async () => {
+    const e = estado();
+    e.paradas.push({...e.paradas[2], id: 'g', lng: LNG + 133 / 109000});
+    await montarRota(e, ruas);
+    // "um pacote só" (logica/umPacote.ts): a cópia de g, no ponto de g, entra na ordem logo depois dele, sem visita própria
+    e.paradas.push({...p(e, 'g'), id: 'g2'});
+    const o = ordem(e); o.splice(o.indexOf('g') + 1, 0, 'g2');
+    expect(reorganizarDoGps(e, pertoDeF)?.rota.areas[0].ordem[0]).toBe('f');
+  });
+
+  it('com ponto final, a ordem é feita para terminar nele', async () => {
+    const fim = {id: 'fim', lat: sul(7), lng: LNG, exibido: 'casa'};
+    const e = await montado({fim});
+    e.rota!.areas[0].ordem = ['f', 'e', 'd', 'c', 'b', 'a'];
+    // do lado de d: sem o fim no sul, descer primeiro (d, e, f, c, b, a) sairia mais curto; com ele, sobe e desce
+    const r = reorganizarDoGps(e, {lat: sul(4), lng: LNG + 50 / 109000})!;
+    // (d, a, b, c empata com d, c, b, a em linha reta)
+    const nova = r.rota.areas[0].ordem;
+    expect(nova[0]).toBe('d');
+    expect(nova.slice(4)).toEqual(['e', 'f']);
+    expect(r.pontos[r.pontos.length - 1]).toEqual({lat: fim.lat, lng: fim.lng});
   });
 });

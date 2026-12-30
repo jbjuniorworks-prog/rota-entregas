@@ -172,7 +172,9 @@ export interface Perna {
 // Ficam guardados para a ordem poder ser refeita no celular, sem rede, quando ele entrega fora da
 // ordem. Sem `dur`/`dist`, a rota saiu em linha reta, e a conta é refeita pelos pontos.
 export interface TemposDaArea {
-  visitas: {ids: string[]; lat: number; lng: number}[];
+  // pts: o ponto de cada entrega da visita na montagem, na ordem de ids, só nas de mais de uma. Uma visita junta entregas
+  // de até 300 m (a mesma chave): comparar cada uma com o ponto da visita via pino que andou onde nenhum andou.
+  visitas: {ids: string[]; lat: number; lng: number; pts?: [number, number][]}[];
   // com `fim`, a última linha e a última coluna são o ponto final
   dur?: number[][];
   dist?: number[][];

@@ -1,4 +1,5 @@
 import {haversine} from './geo';
+import {CHEGANDO_NA_PORTA_M} from './manobras';
 import {blocos, matrizAproximada, otimizar, type Matriz} from './otimizacao';
 import type {Estado, Local, Parada, Perna, Ponto, Rota, RotaArea} from './tipos';
 
@@ -97,6 +98,98 @@ export function reorganizarDaqui(e: Estado, feita: Parada, tempoMs = TEMPO_DA_CO
     ...(t.fim ? {fim} : {}),
   };
   return {rota, pernas, area: ra.id, pontos: seq.map(v => ({lat: pontosDaMatriz[v].lat, lng: pontosDaMatriz[v].lng}))};
+}
+
+// Ao vivo (dono, 30/12, na rua, com a foto do app mandando para a P29 com três pinos do lado dele: "ele ficar preso
+// em um pino enquanto você tá do lado de outro é loucura", "estou falando pra aprender ao vivo"). A ordem só mudava na
+// entrega fora da ordem; entre uma entrega e outra, por mais que ele andasse para outro lado, a próxima ficava.
+// Medido em 37 dias de GPS gravado (149 h entre entregas, a cada 30 s): a próxima na tela era a que ele entregou
+// depois em 49% do tempo; refazendo a ordem de onde ele está a cada minuto, 61%, trocando a próxima 5,4 vezes por
+// hora (com a regra da chegada abaixo, 60,4% e 4,5 por hora). Somar "o pino do lado" e "indo para outro" dava 62% com o dobro de ida e volta na tela, e aprender no dia qual
+// regra acerta mais com ele, 60%: ficou só esta. O histórico ("o que eles entregam depois daqui") acertava 52%.
+export const ORDEM_AO_VIVO_MS = 60_000;
+// Chegando na próxima, a ordem não muda: é a hora de entregar, não de mandar para outro lado. A mesma distância da faixa
+// "Chegando": com 30 m, a próxima podia trocar com a faixa já dizendo que ele estava chegando nela. Na medição, 80 m em
+// vez de 30 custaram 0,6 ponto de acerto e tiraram quase uma troca por hora.
+export const CHEGANDO_M = CHEGANDO_NA_PORTA_M;
+// de onde ele está até a primeira parada não há tempo medido: vai pela linha reta, como na medição
+const daqui = (eu: Ponto, v: Ponto) => {
+  const dist = haversine(eu, v) * 1.35;
+  return {dur: dist / 7, dist};
+};
+
+export function reorganizarDoGps(e: Estado, eu: Ponto, tempoMs = TEMPO_DA_CONTA): Reorganizada | null {
+  const R = e.rota;
+  if (!R || R.ordemDoApp || e.ordemDoApp) return null;
+  const parada = (id: string) => e.paradas.find(p => p.id === id);
+  const aberta = (id: string) => { const p = parada(id); return !!p && !p.entregue && !p.adiada && p.lat != null && p.lng != null; };
+  // a área da próxima, como o cartão da próxima a acha
+  const k = R.areas.findIndex(ra => ra.ordem.some(aberta));
+  if (k < 0) return null;
+  const ra = R.areas[k], t = ra.tempos;
+  if (!t) return null;
+  const agora = parada(ra.ordem.find(aberta)!)!;
+  if (haversine(eu, agora as Ponto) <= CHEGANDO_M) return null;
+  const falta = (id: string) => !parada(id)?.entregue;
+
+  const visitaDe = new Map<string, number>();
+  t.visitas.forEach((v, i) => v.ids.forEach(id => visitaDe.set(id, i)));
+  // quem entrou na ordem depois da montagem (o pacote separado, a de volta do Depois) vai com a visita de quem vem antes
+  // dela, e é contra o ponto dessa que se vê se ela está ali (ref)
+  let anterior = -1, ref = '';
+  const daOrdem = ra.ordem.map(id => {
+    if (visitaDe.has(id)) { anterior = visitaDe.get(id)!; ref = id; }
+    return {id, v: anterior, ref};
+  });
+  if (daOrdem.some(x => x.v < 0)) return null;
+  const pendentes: number[] = [];
+  for (const x of daOrdem) if (falta(x.id) && !pendentes.includes(x.v)) pendentes.push(x.v);
+  if (pendentes.length < 2) return null;
+
+  // cada pino contra o ponto que ele tinha na montagem; rota montada antes de guardar esse ponto, contra o da visita
+  const andou = (id: string, v: number, ref: string) => {
+    const p = parada(id), vi = t.visitas[v], k = vi.ids.indexOf(ref);
+    const era = vi.pts?.[k] ? {lat: vi.pts[k][0], lng: vi.pts[k][1]} : vi;
+    return !p || p.lat == null || p.lng == null || haversine(p as Ponto, era) > ANDOU_DEMAIS;
+  };
+  if (daOrdem.some(x => falta(x.id) && andou(x.id, x.v, x.ref))) return null;
+  if (t.fim && (!e.fim || haversine(e.fim, t.fim) > ANDOU_DEMAIS)) return null;
+
+  const pontosDaMatriz: Ponto[] = [...t.visitas, ...(t.fim ? [t.fim] : [])];
+  const M: {dur: Matriz; dist: Matriz} = t.dur && t.dist ? {dur: t.dur, dist: t.dist} : matrizAproximada(pontosDaMatriz);
+  const FIM = t.visitas.length;
+  // 0 é ele; os outros, as visitas que faltam e o fim, com os tempos guardados entre elas
+  const idx = [...pendentes, ...(t.fim ? [FIM] : [])];
+  const D = [[0, ...idx.map(j => daqui(eu, pontosDaMatriz[j]).dur)], ...idx.map(i => [0, ...idx.map(j => M.dur[i][j])])];
+  const seq = otimizar(D.length, D, true, !!t.fim, tempoMs).slice(1).map(i => idx[i - 1]);
+  const novas = seq.filter(v => v !== FIM);
+  const primeiraAberta = (vs: number[]) => vs.find(v => daOrdem.some(x => x.v === v && aberta(x.id)));
+  // a mesma próxima: nada muda, nem o resto da lista, que ele vê pulando a cada minuto
+  if (primeiraAberta(novas) === primeiraAberta(pendentes)) return null;
+
+  const idsDa = (v: number) => daOrdem.filter(x => x.v === v).map(x => x.id);
+  const prontas = daOrdem.filter(x => !pendentes.includes(x.v)).map(x => x.id);
+  const ordem = [...prontas, ...novas.flatMap(idsDa)];
+  const pernas: Record<string, Perna> = {};
+  let fim: Perna | undefined;
+  seq.forEach((v, q) => {
+    const perna = q ? {dur: M.dur[seq[q - 1]][v], dist: M.dist[seq[q - 1]][v]} : daqui(eu, pontosDaMatriz[v]);
+    if (v === FIM) { fim = perna; return; }
+    idsDa(v).filter(falta).forEach((id, i) => { pernas[id] = i ? {dur: 0, dist: 0} : {dur: Math.round(perna.dur), dist: Math.round(perna.dist)}; });
+  });
+  const soma = (ps: Record<string, Perna>, campo: keyof Perna) =>
+    daOrdem.filter(x => falta(x.id)).reduce((s, x) => s + (ps[x.id]?.[campo] || 0), 0);
+  const area = (campo: keyof Perna) => soma(pernas, campo) - soma(e.pernas, campo);
+  const doFim = (campo: keyof Perna) => t.fim ? Math.round(fim?.[campo] || 0) - (R.fim?.[campo] || 0) : 0;
+  const nova: RotaArea = {...ra, ordem, linha: null, linhaDesde: prontas.length, dur: ra.dur + area('dur'), dist: ra.dist + area('dist')};
+  const rota: Rota = {
+    ...R,
+    areas: R.areas.map((x, i) => i === k ? nova : x),
+    dur: R.dur + area('dur') + doFim('dur'),
+    dist: R.dist + area('dist') + doFim('dist'),
+    ...(t.fim && fim ? {fim: {dur: Math.round(fim.dur), dist: Math.round(fim.dist)}} : {}),
+  };
+  return {rota, pernas, area: ra.id, pontos: [{lat: eu.lat, lng: eu.lng}, ...seq.map(v => ({lat: pontosDaMatriz[v].lat, lng: pontosDaMatriz[v].lng}))]};
 }
 
 // Um pino do que falta andou mais que ANDOU_DEMAIS desde a montagem (dono, 15/11: "quando mudamos

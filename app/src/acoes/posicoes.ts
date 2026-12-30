@@ -29,6 +29,7 @@ import {cartaoAoAndar} from '../logica/seguir';
 import {avisarPerto} from './aviso';
 import {anotarNoCaminho, marcarNoCaminho} from './caminho';
 import {vigiarCaminho} from './desvio';
+import {ordemAoVivo} from './reorganizar';
 import {revisaoComercial} from './comerciais';
 import {motivoSemGps} from '../logica/semGps';
 
@@ -1191,6 +1192,7 @@ export function seguirMinhaPosicao(): () => void {
     };
     avisarPerto(ui.euAqui, avisadas);
     anotarNoCaminho(ui.euAqui);
+    ordemAoVivo();
     vigiarCaminho();
     // Com o cartão de um pino aberto o seguir pausa; longe de onde abriu, ele já foi embora: fecha
     // e o mapa volta para ele. Não com o seguir desligado por ele, nem com o toque no mapa armado.
