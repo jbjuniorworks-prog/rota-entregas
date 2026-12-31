@@ -100,7 +100,7 @@ conta Google, e o Chrome 159 veio da Play. Nele o GPS falso entra pelo próprio 
 com a "Precisão de Local" do Google desligada), o que o moto não deixa. A rota-d inteira foi dirigida no build isolado:
 80 de 80 entregues em 31 min, o cartão sempre na parada certa, nenhum erro de JavaScript, memória entre 13 e 17 MB.
 
-## O mapa travando ao dirigir com a rota cheia (31/12, medido no tablet e no moto)
+## O mapa travando ao dirigir com a rota cheia (31/12, #219, medido no tablet e no moto)
 
 Dirigindo com os 80 pinos da rota-d (GPS falso, 12 m/s), o mapa ia a 12 quadros por segundo no moto, e 7 a 26 no
 tablet; parado, 60. Escondendo só os pinos, 56: não era a bolinha, a linha da rota, a sombra nem o balão. Com
