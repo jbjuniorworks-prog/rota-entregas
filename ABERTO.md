@@ -106,8 +106,10 @@ Dirigindo com os 80 pinos da rota-d (GPS falso, 12 m/s), o mapa ia a 12 quadros 
 tablet; parado, 60. Escondendo só os pinos, 56: não era a bolinha, a linha da rota, a sombra nem o balão. Com
 `.leaflet-marker-pane{will-change:transform}` (estilo.css), o build isolado foi de 12 para 59 dirigindo, com os
 quadros acima de 50 ms de 671 para 0 em 30 s, e o arrasto de 47 para 60. O porquê dentro do navegador não está
-provado. O teste e2e só garante que a regra está lá (o computador do CI não trava). A pinça simulada não mudou o zoom
-nos dois builds: **a pinça com a mudança falta ver num dedo de verdade.**
+provado. O teste e2e só garante que a regra está lá (o computador do CI não trava). A pinça do DevTools não mudava o
+zoom; no tablet ela foi feita escrevendo dois dedos direto no sensor de toque (`/dev/input/event1`, com a depuração
+como superusuário ligada só para isso e desligada depois), que o Android trata como dedo: zoom 17 → 19 → 17, seis
+vezes em cada build, 58 quadros por segundo antes e depois, os pinos no lugar. A mudança não piorou a pinça.
 
 ## A ordem refeita pelo GPS, ao vivo (30/12, dono na rua, com a foto do app mandando para longe com três pinos do lado: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura"; "estou falando pra aprender ao vivo")
 
