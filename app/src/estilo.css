@@ -315,6 +315,11 @@ details summary{font-weight:600;cursor:pointer;padding:8px 0}
 code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 
 /* os pinos */
+/* Dirigindo com uma rota de 80 pinos (31/12), o mapa ia a 12 quadros por segundo no celular de teste: o mapa anda
+   atrás da bolinha a cada quadro, e o navegador refazia ali a arrumação dos pinos em camadas. Com a camada dos pinos
+   avisada de que se move, ele arruma uma vez só: 55 quadros, e 49 no tablet. Sem sombra ou sem o giro do pino
+   ganhava menos (33, 41); sem balão, nada. */
+.leaflet-marker-pane{will-change:transform}
 /* inclinado no leque: gira em volta da âncora do pino, onde o traço termina */
 .inclinado{transform-origin:15px 30px}
 .pino{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:grid;place-items:center}

@@ -95,9 +95,19 @@ coletor do grupo parou de ler o WhatsApp até o #217: `ferramentas/aparelho.mjs`
 `ANDROID_SERIAL` e, sem ele, pelo único com WhatsApp. Para usar o tablet de propósito:
 `ANDROID_SERIAL=<número do adb devices> npm run celular`.
 
-O tablet recebeu o LineageOS 22.2 (Android 15) em 31/12, porque o Chrome 87 da Samsung não roda o app. A tela de
-entrada abre no navegador dele (WebView 159). Falta: Chrome e conta Google (pedem a conta do dono), e um teste do app
-com rota nele, no build isolado.
+O tablet recebeu o LineageOS 22.2 (Android 15) em 31/12, porque o Chrome 87 da Samsung não roda o app. O dono pôs a
+conta Google, e o Chrome 159 veio da Play. Nele o GPS falso entra pelo próprio Android (provedor de teste do sistema,
+com a "Precisão de Local" do Google desligada), o que o moto não deixa. A rota-d inteira foi dirigida no build isolado:
+80 de 80 entregues em 31 min, o cartão sempre na parada certa, nenhum erro de JavaScript, memória entre 13 e 17 MB.
+
+## O mapa travando ao dirigir com a rota cheia (31/12, #219, medido no tablet e no moto)
+
+Dirigindo com os 80 pinos da rota-d (GPS falso, 12 m/s), o mapa ia a 12 quadros por segundo no moto, e 7 a 26 no
+tablet; parado, 60. Escondendo só os pinos, 56: não era a bolinha, a linha da rota, a sombra nem o balão. Com
+`.leaflet-marker-pane{will-change:transform}` (estilo.css), o build isolado foi de 12 para 59 dirigindo, com os
+quadros acima de 50 ms de 671 para 0 em 30 s, e o arrasto de 47 para 60. O porquê dentro do navegador não está
+provado. O teste e2e só garante que a regra está lá (o computador do CI não trava). A pinça simulada não mudou o zoom
+nos dois builds: **a pinça com a mudança falta ver num dedo de verdade.**
 
 ## A ordem refeita pelo GPS, ao vivo (30/12, dono na rua, com a foto do app mandando para longe com três pinos do lado: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura"; "estou falando pra aprender ao vivo")
 
