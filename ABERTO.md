@@ -3,7 +3,7 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 30/12/2026.
+Atualizado em 31/12/2026.
 
 ## O que vem agora (25/12)
 
@@ -87,6 +87,17 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     comum (#182), a rota de ontem no painel (#183).
 
 **Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+
+## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
+
+Um Galaxy Tab A 8.0 (SM-T290) ficou ligado no PC junto do moto g54. Com dois aparelhos o `adb` sem `-s` recusa, e o
+coletor do grupo parou de ler o WhatsApp até o #217: `ferramentas/aparelho.mjs` escolhe o celular de teste pelo
+`ANDROID_SERIAL` e, sem ele, pelo único com WhatsApp. Para usar o tablet de propósito:
+`ANDROID_SERIAL=<número do adb devices> npm run celular`.
+
+O tablet recebeu o LineageOS 22.2 (Android 15) em 31/12, porque o Chrome 87 da Samsung não roda o app. A tela de
+entrada abre no navegador dele (WebView 159). Falta: Chrome e conta Google (pedem a conta do dono), e um teste do app
+com rota nele, no build isolado.
 
 ## A ordem refeita pelo GPS, ao vivo (30/12, dono na rua, com a foto do app mandando para longe com três pinos do lado: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura"; "estou falando pra aprender ao vivo")
 
