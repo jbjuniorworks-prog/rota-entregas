@@ -20,6 +20,7 @@ import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {celularDeTeste} from './aparelho.mjs';
 
 // O WhatsApp cerca a menção com marcas de direção de texto; sem tirar, "@⁨Você⁩" não casa com "@Você".
 const INVISIVEIS = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
@@ -75,7 +76,7 @@ const marcasDaConfig = () => ['Você', ...(existsSync(ARQ.config) ? JSON.parse(r
 const hora = t => new Date(t).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
 
 function lerCelular() {
-  return execFileSync('adb', ['shell', 'dumpsys', 'notification', '--noredact'], {encoding: 'utf8', maxBuffer: 64 << 20, timeout: 30000});
+  return execFileSync('adb', ['-s', celularDeTeste(), 'shell', 'dumpsys', 'notification', '--noredact'], {encoding: 'utf8', maxBuffer: 64 << 20, timeout: 30000});
 }
 
 function umaLeitura() {
