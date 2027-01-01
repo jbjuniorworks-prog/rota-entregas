@@ -100,6 +100,25 @@ conta Google, e o Chrome 159 veio da Play. Nele o GPS falso entra pelo próprio 
 com a "Precisão de Local" do Google desligada), o que o moto não deixa. A rota-d inteira foi dirigida no build isolado:
 80 de 80 entregues em 31 min, o cartão sempre na parada certa, nenhum erro de JavaScript, memória entre 13 e 17 MB.
 
+## A rota sem sinal (31/12, dono: "testa a rota sem sinal no tablet")
+
+No tablet, build isolado, rota-d, GPS pelo provedor de teste do Android. O banco falso chega pelo cabo, então "sem
+sinal" foi o Wi-Fi desligado **e** a ponte do cabo tirada. Com sinal, 3 entregas; sem sinal, 8; reabrir o app sem
+sinal; mais 2; voltar o sinal. O cartão esteve sempre na parada certa, nenhum erro de JavaScript. Depois de 1 minuto o
+topo mostrou "N a enviar há N min" (chegou a 22). Reaberto sem sinal, a rota, as 11 entregas e a fila continuaram lá.
+Com o sinal de volta, a fila subiu em uns 10 s (25 escritas novas no banco falso), o contador sumiu e os pedaços de
+mapa que faltavam vieram em 20 s.
+
+Achado, **proposto e não feito:** reaberto sem sinal, o mapa fica todo cinza (12 de 12 pedaços). Os pinos, o cartão e os
+botões funcionam. Os pedaços vêm do tile.openstreetmap.org, que o `sw.js` não guarda. Com o app aberto sem sinal o
+mapa não apaga (#179), mas fechar e abrir sem sinal perde tudo. Guardar os pedaços já vistos seria permitido pela regra
+do OpenStreetMap; baixar a cidade adiantado, não.
+
+Efeito do teste, e não da rua: na primeira abertura de todas, o arquivo principal do app (`index-*.js`) carrega antes de
+o service worker assumir e não fica guardado. Reaberto sem sinal logo depois, a tela ficou branca. Com uma reabertura
+com sinal antes (qualquer motorista já abriu o app outras vezes), ele fica guardado e reabre normal. Na simulação as
+entregas vinham a cada 15 a 20 s, então o "fim pelas" que mudou ao reabrir não foi investigado.
+
 ## O mapa travando ao dirigir com a rota cheia (31/12, #219, medido no tablet e no moto)
 
 Dirigindo com os 80 pinos da rota-d (GPS falso, 12 m/s), o mapa ia a 12 quadros por segundo no moto, e 7 a 26 no
