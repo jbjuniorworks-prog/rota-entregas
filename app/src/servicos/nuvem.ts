@@ -79,7 +79,7 @@ const AUSENTE = new Set(['PGRST205', 'PGRST202', '42P01', '42883']);
 
 function erro(e: {code?: string; message?: string}): ErroNuvem {
   const deRede = !e.code || e.code === 'PGRST301' || /fetch|network|timeout/i.test(e.message || '');
-  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code));
+  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code), e.code || '');
 }
 
 export function clienteNuvem(): ClienteNuvem | null {

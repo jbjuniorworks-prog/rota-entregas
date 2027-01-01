@@ -151,6 +151,15 @@ export function marcarErrosEnviados(g: Guarda, foram: ErroGuardado[]) {
   g.gravar(CHAVES.errosEnviados, depois);
 }
 
+// O que a fila jogou fora (revisão de 01/01), como um erro do registro: o mesmo tipo, com o mesmo código e a mesma
+// mensagem, soma vezes no dia, e o quadro do Admin (047) mostra se já aconteceu. Sem pilha, para a assinatura não
+// depender de onde o envio estava. O código do Postgres tem 5 dígitos (42501), que a limpeza e o banco tomam por
+// dado de cliente (CEP, telefone): vai com um `_` depois da classe, 42_501.
+export function descarteComoErro(d: {tipo: string; codigo: string; mensagem: string}): {name: string; message: string} {
+  const codigo = (d.codigo || 'sem-codigo').replace(/^(\d{2})(\d{3})$/, '$1_$2');
+  return {name: 'FilaDescartou', message: `${d.tipo} ${codigo}: ${d.mensagem}`};
+}
+
 // Os últimos erros no relato do Mais: quem lê o relato vê o que quebrou perto dele. Só a assinatura e a contagem,
 // que o contexto do relato tem limite de tamanho no banco (035). O registro já fica do visto por último.
 export const ERROS_NO_RELATO = 5;
