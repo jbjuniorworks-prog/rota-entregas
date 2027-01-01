@@ -42,7 +42,8 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    a separação só vale na leitura enquanto as duas passagens existem, não estão recusadas e são de motorista ativo fora
    da conferência (apagar, recusar ou desativar tira de todos; Devolver as duas traz de volta). O "Desfazer separação"
    do Admin junta também a automática. A passagem em disputa de motorista comum continua contando: é o caso da regra.
-   Medido antes: `portas_separadas` vazia na produção. A 050 espera o dono rodar. Ficou para depois:
+   Medido antes: `portas_separadas` vazia na produção. A 050 está aplicada (conferido em 01/01, só leitura: a
+   função `separa_pelas_passagens` responde). Ficou para depois:
    - **com prioridade (dono, 28/12):** avisar no app quando uma porta separada some por desativação ou recusa, para o
      motorista não ver a porta mudar sem explicação;
    - mostrar as separações automáticas no Admin (hoje o "Desfazer separação" só aparece com porta da entrada);
@@ -86,7 +87,19 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     #141), o S/N pelo complemento (#143), o mapa sem sinal (#179), o pino pelo nome (#180), a conferência sem o Entregar
     comum (#182), a rota de ontem no painel (#183).
 
-**Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+**Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta") e em 01/01. Leitura de 01/01, só leitura do
+banco de produção, de 23/12 a 31/12:
+- Dias com rota: dono 6, Luan 6, João 4, Pedro 4, Marquinhos 1. Depois de 29/12 só o dono (30/12) e o Luan (30 e 31/12).
+- **A ordem refeita ao vivo (#215): 0 vezes, e ainda não diz nada.** Ela foi ao ar em 30/12 às 14h13; nesse dia o dono e
+  o Luan já tinham terminado. O único dia de rua com a versão nova foi o do Luan em 31/12, curto (35 toques, o último às
+  08h48), e o contador vai na fila sem forçar o envio. Ler de novo depois de uns dias de rota cheia.
+- **Portas separadas sozinhas (#184): a tabela continua vazia** desde 24/12. Precisa de duas entregas novas da mesma
+  entrada em dias diferentes, longe da porta geral.
+- **"Só esta entrega, hoje": 0** (tabela vazia). **"Não foi na porta": 1** (João). **"Entregar sem marcar a porta": 0.**
+- Entreguei aqui: dono 78, Pedro 44, Luan 42, João 38. Entreguei do cartão do pino: João 181, Luan 158, Pedro 140,
+  dono 110. Waze: Luan 22, João 3. "Ir até aqui": João 33, dono 4. Porta errada: 7 no total.
+- Erros do celular: 0 linhas desde 23/12. Entradas da porta (#131): 2 novas.
+Os scripts e as saídas ficaram no rascunho da sessão, fora do git.
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
 
@@ -120,10 +133,16 @@ cartão no lugar, nenhum erro de JavaScript. O teste `mapa-sem-sinal.spec.ts` fa
 Ele falha se o `sw.js` não guarda, e falha também se guarda e não serve. Efeito que fica: só aparece o que o motorista já
 viu com sinal. Um lugar novo, aberto pela primeira vez sem sinal, continua cinza.
 
-Efeito do teste, e não da rua: na primeira abertura de todas, o arquivo principal do app (`index-*.js`) carrega antes de
-o service worker assumir e não fica guardado. Reaberto sem sinal logo depois, a tela ficou branca. Com uma reabertura
-com sinal antes (qualquer motorista já abriu o app outras vezes), ele fica guardado e reabre normal. Na simulação as
-entregas vinham a cada 15 a 20 s, então o "fim pelas" que mudou ao reabrir não foi investigado.
+A primeira abertura: o arquivo principal do app (`index-*.js`) carrega antes de o service worker assumir a página e
+não ficava guardado. Reaberto sem sinal logo depois, a tela ficou branca. Com uma reabertura com sinal antes, ele fica
+guardado e reabre normal. Acontece na rua com motorista novo, celular trocado ou app limpo, aberto uma vez só antes de
+perder o sinal. **Feito em 01/01 (app-guardado-na-primeira):** quando o service worker fica pronto, o app manda a ele
+a lista do que já carregou, e ele guarda o que faltar. Só arquivo deste endereço com versão no nome. A busca desses
+arquivos no guardado ignora o `Vary`: o servidor de teste manda `Vary: Origin`, e sem isso o guardado pela lista não
+servia ao pedido do `<script crossorigin>`. No tablet, build isolado: entrar, planilha e rota na primeira abertura;
+Wi-Fi e cabo cortados, reaberto: o app com mapa, 12 pinos e o cartão da próxima, nenhum erro de JavaScript.
+`primeira-abertura.spec.ts` falha sem a lista guardada e falha sem o `ignoreVary`. Na simulação as entregas vinham a
+cada 15 a 20 s, então o "fim pelas" que mudou ao reabrir não foi investigado.
 
 ## O mapa travando ao dirigir com a rota cheia (31/12, #219, medido no tablet e no moto)
 
