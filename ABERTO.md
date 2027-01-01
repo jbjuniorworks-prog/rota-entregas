@@ -109,10 +109,16 @@ topo mostrou "N a enviar há N min" (chegou a 22). Reaberto sem sinal, a rota, a
 Com o sinal de volta, a fila subiu em uns 10 s (25 escritas novas no banco falso), o contador sumiu e os pedaços de
 mapa que faltavam vieram em 20 s.
 
-Achado, **proposto e não feito:** reaberto sem sinal, o mapa fica todo cinza (12 de 12 pedaços). Os pinos, o cartão e os
-botões funcionam. Os pedaços vêm do tile.openstreetmap.org, que o `sw.js` não guarda. Com o app aberto sem sinal o
-mapa não apaga (#179), mas fechar e abrir sem sinal perde tudo. Guardar os pedaços já vistos seria permitido pela regra
-do OpenStreetMap; baixar a cidade adiantado, não.
+Achado: reaberto sem sinal, o mapa ficava todo cinza (12 de 12 pedaços), com os pinos, o cartão e os botões
+funcionando. Os pedaços vêm do tile.openstreetmap.org, que o `sw.js` não guardava. **Feito no mesmo dia (mapa-guardado):**
+o `sw.js` guarda os pedaços que o mapa já mostrou, até 2000 (os mais antigos saem). Pede à rede primeiro, como antes,
+e usa o guardado quando a rede falha ou demora mais de 3 s (o 4G sem dados continua "online" e não responde). Só
+guarda a resposta com CORS, por isso o mapa passou a pedir com `crossOrigin`: a resposta opaca ocupa megabytes na cota
+do navegador. Baixar a cidade adiantado continua fora, porque a regra do OpenStreetMap proíbe. No tablet, build
+isolado: montada e reaberta com sinal, Wi-Fi e cabo cortados, reaberta: 6 de 6 pedaços na tela desenhados, pinos e
+cartão no lugar, nenhum erro de JavaScript. O teste `mapa-sem-sinal.spec.ts` faz o mesmo com o service worker ligado.
+Ele falha se o `sw.js` não guarda, e falha também se guarda e não serve. Efeito que fica: só aparece o que o motorista já
+viu com sinal. Um lugar novo, aberto pela primeira vez sem sinal, continua cinza.
 
 Efeito do teste, e não da rua: na primeira abertura de todas, o arquivo principal do app (`index-*.js`) carrega antes de
 o service worker assumir e não fica guardado. Reaberto sem sinal logo depois, a tela ficou branca. Com uma reabertura
