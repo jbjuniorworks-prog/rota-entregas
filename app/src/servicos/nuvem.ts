@@ -40,10 +40,29 @@ async function carregarPerfil() {
   perfil = (data as Perfil) || null;
 }
 
+// O código do pedido de dados que não saiu por estar sem sessão (chaveDoMotorista). Não é do servidor: conta como
+// falta de rede (erro(), abaixo), e o que ia espera na fila.
+export const SEM_SESSAO = 'SEM-SESSAO';
+
+// Revisão de 01/01. Com o token vencido e a renovação falhando (sem rede, ou a sessão encerrada no servidor), a
+// biblioteca fica sem sessão e manda o pedido com a chave pública (supabase-js, _getAccessToken). O banco recusa
+// (42501), e a fila jogava fora a entrega, a correção e a passagem que iam. Nenhum pedido de dados do app é feito
+// sem entrar, então o que levaria a chave pública não sai: volta na hora como SEM_SESSAO. É um 401, e não um erro
+// de rede, porque a biblioteca repete o GET que falha na rede, e cada repetição tentaria renovar de novo por 25 s.
+async function chaveDoMotorista(entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const endereco = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  const autorizacao = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined)).get('Authorization');
+  if (endereco.startsWith(SUPA_URL + '/rest/v1/') && autorizacao === `Bearer ${SUPA_CHAVE}`) {
+    return new Response(JSON.stringify({code: SEM_SESSAO, message: 'sem sessão: o pedido espera o motorista entrar'}),
+      {status: 401, headers: {'content-type': 'application/json'}});
+  }
+  return fetch(entrada, init);
+}
+
 export async function iniciarNuvem(): Promise<void> {
   try {
     const {createClient} = await import('@supabase/supabase-js');
-    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, storageKey: CHAVES.sessao}});
+    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, storageKey: CHAVES.sessao}, global: {fetch: chaveDoMotorista}});
     sessao = (await supa.auth.getSession()).data.session;
     supa.auth.onAuthStateChange((_evento, s) => { sessao = s; if (!s) perfil = null; });
     await carregarPerfil();
@@ -78,8 +97,8 @@ export async function sair() {
 const AUSENTE = new Set(['PGRST205', 'PGRST202', '42P01', '42883']);
 
 function erro(e: {code?: string; message?: string}): ErroNuvem {
-  const deRede = !e.code || e.code === 'PGRST301' || /fetch|network|timeout/i.test(e.message || '');
-  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code));
+  const deRede = !e.code || e.code === 'PGRST301' || e.code === SEM_SESSAO || /fetch|network|timeout/i.test(e.message || '');
+  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code), e.code || '');
 }
 
 export function clienteNuvem(): ClienteNuvem | null {

@@ -3,12 +3,14 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 31/12/2026.
+Atualizado em 01/01/2027.
 
 ## O que vem agora (25/12)
 
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
+
+**Da revisão por eixos de 01/01** (seção "A revisão por eixos"): eixo 1, o que toca dado, fechado. Um defeito consertado no branch `fila-sem-sessao` (commit local, sem push): a fila jogava fora o trabalho quando a sessão ficava sem token. Próximo: os testes de banco no CI, depois o eixo 2 (o que o motorista vê na rua).
 
 **Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
 mergeados em 25/12 com o CI verde. O aviso automático de erro foi levantado e aprovado em três PRs (item logo
@@ -100,6 +102,36 @@ banco de produção, de 23/12 a 31/12:
   dono 110. Waze: Luan 22, João 3. "Ir até aqui": João 33, dono 4. Porta errada: 7 no total.
 - Erros do celular: 0 linhas desde 23/12. Entradas da porta (#131): 2 novas.
 Os scripts e as saídas ficaram no rascunho da sessão, fora do git.
+
+## A revisão por eixos (01/01): eixo 1, o que toca dado
+
+A revisão completa dividida por risco, um eixo por vez: o dado, depois o que o motorista vê na rua, depois segurança e
+custo, e a organização por último. Cada eixo fecha com o que foi visto e o que ficou de fora.
+
+**Visto:** a fila offline e o cliente da nuvem (`logica/fila.ts`, `servicos/nuvem.ts`), a 046 e a contagem de marcas
+da `posicoes_com`. Os testes de banco da 046 à 050 rodados no Postgres descartável (`ferramentas/testar-banco.sh`): os
+cinco passam. Reenviar correção não dobra (a posição usa a última de cada motorista), e a 046 não separa duas vezes.
+
+**Defeito consertado (branch `fila-sem-sessao`):** com o token vencido e a renovação falhando (sem rede, ou a sessão
+encerrada no servidor), a biblioteca do Supabase mandava o pedido com a chave pública. O banco recusava (42501), e a
+fila jogava fora a entrega, a correção e a passagem que iam; na sessão encerrada, a fila inteira, porque o laço seguia
+com o mesmo cliente. Agora o pedido de dados que levaria a chave pública não sai (`chaveDoMotorista`) e a fila
+espera. Na sessão encerrada, a tela de entrar diz quantos envios estão guardados. Teste: `fila-sem-sessao.spec.ts`,
+os dois casos, falhando antes do conserto. Não se sabe se já aconteceu na equipe.
+
+**O descarte agora fica registrado:** o item que a fila joga fora vai antes ao registro de erros do aparelho (047),
+como `FilaDescartou`, com o tipo e o código (o 42501 vai como 42_501, porque 5 dígitos seguidos o banco recusa). **Ler o
+quadro de erros do Admin alguns dias depois de publicado**, para saber se o caso aparece.
+
+**Ficou de fora do eixo 1:**
+- a leitura do código das 048, 049 e 050: só os testes e as sabotagens rodaram;
+- duas abas do app no mesmo celular: o `enviando` da fila é de cada aba, e as duas podem mandar o mesmo item; não olhado;
+- a rota sem número AT: perdida a resposta de criar, o id é sorteado de novo, os pacotes vão para a segunda e sobra uma
+  rota vazia;
+- o corte das 3.000 da fila continua calado: não passa pelo registro;
+- o pino comercial leva o token guardado quando o envio começa. Vencido no meio, a recusa pode vir com um código que
+  a fila não conta como falta de rede (só o PGRST301 conta). Não conferido qual código o Supabase devolve;
+- os testes de banco fora do CI: é o próximo branch.
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
 

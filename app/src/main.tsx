@@ -18,7 +18,7 @@ import {TelaVerificadas} from './componentes/TelaVerificadas';
 import {CartaoAntiga, TopoAntiga} from './componentes/TelaAntiga';
 import {FaixaDaCurva, FolhaRota, SobreOMapa, TopoRota} from './componentes/TelaRota';
 import {guarda, loja, SEM_ESPACO, status, useLoja} from './loja';
-import {criarRegistroDeErros, ouvirErros} from './logica/erros';
+import {criarRegistroDeErros, descarteComoErro, ouvirErros} from './logica/erros';
 import {haversine} from './logica/geo';
 import {metrosLegiveis} from './logica/manobras';
 import {rotuloDe} from './logica/rotulo';
@@ -203,6 +203,8 @@ addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); A.b
 // Os erros de JavaScript ficam guardados no celular (logica/erros.ts). Antes do primeiro desenho, para pegar o dele.
 const registroDeErros = criarRegistroDeErros(guarda, () => ({tela: loja.ui.tela, versao: __VERSAO__.id}));
 ouvirErros(window, registroDeErros.registrar);
+// e o que a fila joga fora, com o tipo e o código (revisão de 01/01)
+A.fila.aoDescartar(d => { registroDeErros.registrar(descarteComoErro(d), 'erro'); });
 createRoot(document.getElementById('raiz')!, {
   // O erro que um escudo pega não chega mais ao navegador sozinho, e o teste de tela, que falha com qualquer erro
   // de JavaScript, deixaria de ver o defeito (escudo.spec.ts). Entra no registro como erro de desenho e segue como
