@@ -216,4 +216,11 @@ createRoot(document.getElementById('raiz')!, {
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('load', guardarLeitor);
+  // O que carregou antes de o service worker assumir não ficou guardado (sw.js, 'message'): sem isso, aberto uma vez
+  // com sinal e reaberto sem sinal, o app ficava em tela branca.
+  const mandarOsCarregados = () => navigator.serviceWorker.ready.then(reg => reg.active?.postMessage({
+    guardar: performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin)),
+  })).catch(() => {});
+  void mandarOsCarregados();
+  navigator.serviceWorker.addEventListener('controllerchange', () => void mandarOsCarregados());
 }
