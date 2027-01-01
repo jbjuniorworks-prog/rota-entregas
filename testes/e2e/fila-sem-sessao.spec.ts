@@ -113,6 +113,8 @@ test('sessão encerrada de verdade: o app pede para entrar, nada se perde, e a f
   await page.waitForTimeout(3000);
   expect(n.estado.publica, 'nenhum pedido de dados com a chave pública').toEqual([]);
   expect(await fila(page)).toEqual(expect.arrayContaining(['rota', 'correcao']));
+  // o que esperava continua no aparelho, e a tela diz que sai quando ele entrar
+  await expect(page.getByText(/Há \d+ envio\(s\) guardados neste celular\. Eles saem quando a conta deles entrar\./)).toBeVisible();
 
   n.estado.renovar = 'ok';
   await page.getByLabel('E-mail').fill('teste@exemplo.com');
