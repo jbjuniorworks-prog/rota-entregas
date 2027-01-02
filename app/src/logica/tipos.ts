@@ -29,6 +29,8 @@ export interface Parada {
   adicional?: boolean;
   // veio de uma planilha sem número de parada nenhum (importar.ts, arquivosSemNumero): o "-" dela não é ADS
   semNumero?: boolean;
+  // sem número, mas o plano da gaiola traz o pacote (com dois números): não entra no aviso de fora da gaiola
+  naGaiola?: boolean;
   texto: string;
   bairro?: string;
   rota?: string;
@@ -104,6 +106,7 @@ export interface ItemDaParada {
   stop: string | null;
   adicional: boolean;
   semNumero?: boolean;
+  naGaiola?: boolean;
   // O bairro da linha dela. A parada juntada fica com o da primeira, e a planilha escreve o mesmo bairro de mais de um
   // jeito ("Areia Branca" e "Areia Branca -zona expanção.", 08/12): com o da outra, o complemento separado levava o
   // bairro dela junto, e a porta ia para uma chave que a mesma entrega, chegando sozinha, não procura. Rota gravada
