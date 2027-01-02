@@ -88,7 +88,9 @@ function Status() {
   const {ui} = useLoja();
   return <div id="status" className={ui.semEspaco || ui.aviso || ui.posicionando || ui.marcandoLugar || ui.localRecebido || ui.versaoNova || ui.pinosNovos || ui.podeInstalar ? 'on' : ''}>
     {ui.semEspaco && <div className="aviso vermelho" data-sem-espaco>{SEM_ESPACO}</div>}
-    {ui.podeInstalar && <div className="instalar" data-instalar>
+    {/* o convite espera a mensagem de uma ação sair: na faixa limitada à tira de mapa (lista puxada), ele ficava à
+        vista e empurrava a mensagem, com o Desfazer, para a parte que só aparece rolando */}
+    {ui.podeInstalar && !ui.aviso && <div className="instalar" data-instalar>
       <span>Instale o app: fica com ícone na tela inicial, abre em tela cheia, e o Compartilhar do WhatsApp manda os prints direto para cá.</span>
       <span className="botoes"><button className="btn peq pri" onClick={A.instalarApp}>Instalar</button><button className="btn peq" onClick={A.instalarDepois}>Agora não</button></span>
     </div>}
