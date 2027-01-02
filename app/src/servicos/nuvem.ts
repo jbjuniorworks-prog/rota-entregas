@@ -62,7 +62,9 @@ async function chaveDoMotorista(entrada: RequestInfo | URL, init?: RequestInit):
 export async function iniciarNuvem(): Promise<void> {
   try {
     const {createClient} = await import('@supabase/supabase-js');
-    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, storageKey: CHAVES.sessao}, global: {fetch: chaveDoMotorista}});
+    // detectSessionInUrl: o padrão da biblioteca aceita a sessão que chega no fragmento da URL, e um link com o token
+    // de outra conta trocava a conta do aparelho sem senha (auditoria de 28/12). Aqui só se entra por senha.
+    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: CHAVES.sessao}, global: {fetch: chaveDoMotorista}});
     sessao = (await supa.auth.getSession()).data.session;
     supa.auth.onAuthStateChange((_evento, s) => { sessao = s; if (!s) perfil = null; });
     await carregarPerfil();
