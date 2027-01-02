@@ -131,7 +131,15 @@ quadro de erros do Admin alguns dias depois de publicado**, para saber se o caso
 - o corte das 3.000 da fila continua calado: não passa pelo registro;
 - o pino comercial leva o token guardado quando o envio começa. Vencido no meio, a recusa pode vir com um código que
   a fila não conta como falta de rede (só o PGRST301 conta). Não conferido qual código o Supabase devolve;
-- os testes de banco fora do CI: é o próximo branch.
+- os testes de banco fora do CI: feito no #225 (01/01), o workflow "Testar o banco".
+
+**Eixo 2, o que o motorista vê na rua (01/01, primeira passada):** os fluxos percorridos no navegador em 412×915
+com a rota-d e a nuvem simulada, fotografados passo a passo (roteiro no rascunho da sessão, fora do git): importar,
+lista, Conferir, voltar do Waze, entregar sem rede e desfazer. Um defeito: o Desfazer de um pino movido a mais de
+300 m deixava o aviso "uma posição mudou muito" (PR #226). Ficou de fora:
+- o "Só esta entrega, hoje", com o mesmo defeito no Desfazer dele (uso 0 até 01/01);
+- a lista aberta mostra a primeira parada só em y≈730 de 915 (gosto, lista de melhorias);
+- o Juntar não foi percorrido (tem 5 testes no mesmo tamanho de tela), e nada foi visto num aparelho de verdade.
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
 

@@ -1,3 +1,4 @@
+import {envelhecer} from './avisoDaRota';
 import {SEPARADAS_SOZINHAS} from './compartilhadas';
 import {planilhasNaRota} from './coresDasPlanilhas';
 import {marcarIsoladas, marcarNumerosIncoerentes, marcarPontoGenerico, moverPeloBairro} from './geo';
@@ -154,8 +155,7 @@ export function adicionarDaPlanilha(
   // Parada nova não tira ninguém do lugar na sequência: ela entra na conta de "fora da rota",
   // e o segundo lote do dia deixa de custar a rota que o motorista já está fazendo.
   if (e.rota && (r.novas || r.juntas || r.noBairro)) {
-    e.rota.desatualizada = true;
-    if (r.noBairro) e.rota.mudouMuito = true;
+    envelhecer(e.rota, !!r.noBairro);
   }
   return {resumo: r, rotaDe};
 }
@@ -349,7 +349,7 @@ export function adicionarLinhas(e: Estado, linhas: string[], doLeitor: string[] 
     if (coord) coladas.push(p);
     novas++;
   }
-  if (novas || arrumadas) { marcarIsoladas(e.paradas); if (e.rota) e.rota.desatualizada = true; }
+  if (novas || arrumadas) { marcarIsoladas(e.paradas); if (e.rota) envelhecer(e.rota, false); }
   if (novas) e.dia = hojeEmMaceio(agora);
   return {novas, repetidas, arrumadas, coladas};
 }
