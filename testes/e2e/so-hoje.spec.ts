@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {abrir, aviso, carregar, expect, montar, test, ROTA_A, type NuvemFalsa} from './apoio';
+import {abrir, aviso, carregar, expect, montar, paraABase, test, ROTA_A, type NuvemFalsa} from './apoio';
 
 // Dono, 09/12: "uma cliente me mandou a localização do trabalho dela". Levar o pino até lá gravava o trabalho
 // como a porta do endereço (corrigirPosicao → memoria.lembrar), e o próximo pacote da casa ia para o trabalho.
@@ -179,4 +179,26 @@ test('o Desfazer do aviso volta o pino para a porta verificada', async ({page}) 
   await page.locator('#status').getByRole('button', {name: 'Desfazer'}).click();
   await expect.poll(() => dela(page, alvo.id)).toMatchObject({lat: alvo.lat, lng: alvo.lng, precisao: 'confirmado'});
   expect((await dela(page, alvo.id)).soHoje).toBeUndefined();
+});
+
+// Revisão de 01/01: o mesmo defeito do #226, no caminho do "Só hoje". Levar o pino a 500 m liga o aviso "Uma posição
+// mudou muito", e o Desfazer devolvia o pino à porta e ligava o aviso de novo.
+test('o Desfazer do "Só hoje" tira o aviso de posição que o movimento ligou', async ({page}) => {
+  const MUITO = 'Uma posição mudou muito depois de montar a rota';
+  const alvo = await comPortaVerificada(page);
+  const proxima = page.locator('[data-folha="proxima"]');
+  await expect(proxima).toContainText(alvo.texto);
+  await expect(proxima).not.toContainText(MUITO);
+  await receberLocal(page, alvo, 500);
+  await page.locator(`${PERGUNTA} [data-so-hoje-sim]`).click();
+  await expect(aviso(page)).toContainText('Só hoje');
+  await paraABase(page);
+  await expect(proxima).toContainText(MUITO);
+
+  await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+  await expect(aviso(page)).toContainText('Pino de volta na porta do endereço.');
+  await expect.poll(() => dela(page, alvo.id)).toMatchObject({lat: alvo.lat, lng: alvo.lng, precisao: 'confirmado'});
+  await expect(proxima).toContainText(alvo.texto);
+  await expect(proxima).not.toContainText(MUITO);
+  await expect(proxima).not.toContainText('As posições mudaram depois de montar a rota');
 });
