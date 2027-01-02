@@ -44,8 +44,16 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    a separação só vale na leitura enquanto as duas passagens existem, não estão recusadas e são de motorista ativo fora
    da conferência (apagar, recusar ou desativar tira de todos; Devolver as duas traz de volta). O "Desfazer separação"
    do Admin junta também a automática. A passagem em disputa de motorista comum continua contando: é o caso da regra.
-   Medido antes: `portas_separadas` vazia na produção. A 050 está aplicada (conferido em 01/01, só leitura: a
-   função `separa_pelas_passagens` responde). Ficou para depois:
+   Medido antes: `portas_separadas` vazia na produção. O dono rodou a 050 em 28/12, e o #211 entrou (c60e9e9). A 050
+   está aplicada (conferido em 01/01, só leitura: a função `separa_pelas_passagens` responde). Em 29/12, mais cinco
+   sabotagens no banco descartável, cada uma derrubou o teste:
+   - a criação recusando a passagem pendente (o conserto que a auditoria sugeria): nada separa, casos 1 e 6 a 11;
+   - a leitura recusando a passagem pendente: casos 6, 9 e 10;
+   - o desfazer devolvendo vazio sem nada a juntar: casos 12 e 13;
+   - o desfazer dando erro sem nada a juntar: o teste para com erro;
+   - o motorista comum conseguindo desfazer: caso 15.
+
+   Ficou para depois:
    - **com prioridade (dono, 28/12):** avisar no app quando uma porta separada some por desativação ou recusa, para o
      motorista não ver a porta mudar sem explicação;
    - mostrar as separações automáticas no Admin (hoje o "Desfazer separação" só aparece com porta da entrada);
@@ -62,6 +70,69 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    quando a planilha não tem nenhum número de parada; a parcial fica como veio. Medido em 23/12: das 123 planilhas de
    rota da pasta (as outras 10 são romaneios), 96 parciais, 21 completas, 6 sem número nenhum. O PR também tira as
    linhas do plano da rota: antes, o mesmo pacote virava duas paradas.
+   **29/12, o rótulo ADS** (a planilha do Marcus de 28/12 veio toda "-"): levantamento feito em 29/12. **PR #214 aberto**
+   (30/12), com o rótulo e a releitura juntos; o resumo dele está no fim deste item.
+   - **O app leu certo:** é ADS só a célula exatamente "-" (`importar.ts:15`).
+   - **Quantas rotas:** 7 planilhas sem número nenhum no banco (13 rotas com as cópias). Têm de 17 a 58 lugares e de
+     22 a 125 pacotes; a do Marcus é a maior.
+   - **Como elas chegaram:** todas foram carregadas tarde (das 10h às 20h, contra as 7h das outras). Causa não
+     identificada.
+   - **O ADS de verdade existe:** 96 das 117 planilhas numeradas têm algum, mediana 3, no máximo 14, 351 linhas. São os
+     pacotes que não estão na gaiola (16/11). Ele fica.
+   - **Onde o ADS aparece:**
+     - o balão do pino;
+     - a barra e a lista do cartão;
+     - a aba da lista do pino;
+     - a faixa "Próxima · ADS";
+     - a etiqueta da linha que falta.
+   - **Onde não aparece:** o Conferir, o Admin e as entregas antigas não mostram ADS. O banco guarda `parada` nula, e
+     o ADS se perde ao gravar.
+   - **O que o número muda:** a ordem e a estimativa são do app, pelas ruas. O número só ordena dentro do pino, junta
+     visitas da mesma parada a pé e conta no topo.
+   - **Sem número nenhum:**
+     - o contador "lugares" do topo some, porque só aparece com parada da Shopee;
+     - o aviso da gaiola já se cala (`PLANILHA_SEM_SEQUENCIA`, 30%);
+     - juntar a vizinha de mesmo número fica desligado, porque toda ADS conta como "não seguida".
+
+     Trocar só o `adicional` por falso religaria essa junção para a rota inteira. O caso precisa de uma marca
+     própria.
+   - **Com o #185:** o plano da gaiola preenche o número quando existe. O "-" que sobra é ADS de verdade. O rótulo não
+     promete preencher número: só deixa de chamar de "a mais" a entrega normal.
+   - **A ADS escondida na parada numerada** (Luan, 29/12, no grupo): "devia ter um circulozinho também para o ADS, para
+     a gente saber qual é o adicionado". A ADS com o mesmo endereço escrito de uma entrega numerada entra nela
+     (`importar.ts:72`). No cartão do pino ela conta na aba da parada (`listaDoPino.ts:24`), e na lista dos pacotes
+     da entrega não leva marca nenhuma (`TelaRota.tsx:309`). Na planilha dele: duas das três ADS, numa entrega da P5
+     e numa da P3. Medido nas 121 planilhas: 82 das 340 ADS (24%) entram numa entrega numerada. **Feito no #213**
+     (29/12): a aba ADS com uma linha e um ✓ para cada ADS juntada, "· 1 ADS" na aba da parada e "ADS ·" na lista
+     dos pacotes. Falta: o balão "P4+5 ADS" foi lido pelo dono como "P4 mais 5 adicionados".
+   - **Baixar de novo resolveu** (dono, 29/12): a segunda planilha veio normal. Causa da primeira não identificada.
+     Ela não foi lida no app; o banco só tem as duas cópias sem número. Ler de novo também não ajudaria hoje: o
+     pacote repetido é pulado (`importar.ts:70`), e o número que chegou depois não entra. Proposta, não construída:
+     - na planilha toda sem número, o resumo da leitura pede para baixar de novo;
+     - a leitura de novo preenche parada e sequência dos pacotes que estavam sem.
+
+     As duas planilhas comparadas (29/12, contagens; arquivos fora do git):
+     - mesmo AT e mesmas colunas. O arquivo não traz hora de exportação: a data interna é fixa, de 2006;
+     - a segunda tem **54 dos 125 pacotes**, todos presentes na primeira. 49 têm número e 5 são ADS;
+     - os números vão de 2 a 41 e faltam 11 deles. A Shopee numerou uma rota maior que a que a segunda lista.
+       Isso combina com a primeira ter sido baixada antes da numeração, mas não prova;
+     - os 71 que saíram o Marcus entregou sem dar baixa no app (dono, 29/12). A segunda foi baixada depois disso e
+       lista só o que faltava entregar. Os 48 entregues na conta do dono são todos dela. Na leitura de novo, o
+       pacote que não veio não pode sair da rota: ele pode já ter sido entregue;
+     - 36 das 54 posições mudaram entre uma e outra, 12 em mais de 50 m (até 2,5 km). Contra a entrega marcada,
+       a primeira ficou mais perto em 8 e a segunda em 3. A leitura de novo preenche o número e não troca a
+       posição.
+   - **O #214** (30/12, aberto, sem merge):
+     - **O rótulo.** Na planilha sem número nenhum, o "-" vira uma marca própria, `semNumero`, e não ADS. Nada de ADS
+       no balão, na faixa ou no cartão (aba "Sem parada"), e o resumo pede para baixar de novo, sem prometer número.
+     - **A releitura.** Ela completa: o pacote sem número recebe o número da planilha nova, ou vira ADS quando ela
+       numera as outras. Nenhum pacote sai, nenhum pino se move, a entregue fica, o número que já existia fica. A
+       releitura também toda "-" não muda nada.
+     - **A vizinhança de mesmo número** (`geo.ts:95`) trata a "sem número" como ADS, como antes. A posição dos pinos
+       não mudou nas 6 planilhas reais toda "-".
+     - **Verificado:** 11 testes de unidade e 3 de navegador, 13 sabotagens, a suíte inteira e as 161 rodadas reais
+       com as mesmas contagens da main. Não visto num celular.
+     - **Fica para depois:** a posição da planilha nova, o plano da gaiola (#185) e o balão "P4+5 ADS".
 5. **Da revisão dos caminhos** (22/12, seção abaixo): o pino ir sozinho para a porta verificada; remover uma parada
    tirar só ela da ordem; a parada marcada no mapa entrar sozinha na rota.
 6. **A regravação das chaves S/N no banco** (21/12): **não autorizada.** `npm run previa-sn` mostra o que faria.
@@ -453,6 +524,13 @@ CPU 4x mais lenta. O banco de produção só foi lido. O moto g54 não estava li
      relato mostra os erros do celular de quem mandou. Backup e restauração levam a tabela. Testado: o banco num
      Postgres descartável (7 sabotagens, 7 derrubam) e o Admin no e2e (4 de 4). Não testado: a restauração num
      segundo Supabase e o quadro com dados reais. **Ler o quadro depois de um dia de entregas.**
+     **Lido em 29/12: vazio, nenhuma linha desde 26/12.** O envio para a produção foi provado num teste controlado
+     (29/12, aprovado pelo dono). No celular de teste, conta "Teste Celular", com a fila vazia, foi provocado um erro de
+     propósito. Só a `registrar_erros` podia gravar. Ela respondeu 200 em menos de 100 s, e entrou exatamente 1 linha,
+     id 1, do tipo provocado e sem dado de cliente. O quadro vazio quer dizer que nenhum celular que envia registrou
+     erro; só o do dono está provado numa versão de 27/12 ou depois.
+     **O Admin não tem como apagar uma linha** (`admin.ts:112` só lê): a linha de teste continua lá, à espera da
+     decisão do dono.
   O botão "Abrir sem a rota (ela fica guardada)" fica fora dos três. O registro local só mostra se o estado que quebra
   a cada abertura acontece nos aparelhos inspecionados; quantas vezes acontece na equipe, só o envio mostra.
 - **O `_leaflet_pos` no CI do main do #190** (25/12). Teste frágil: `comercial.spec.ts` tocava em Sair logo depois do
