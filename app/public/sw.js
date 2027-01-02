@@ -23,6 +23,15 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method === 'POST' && url.pathname.endsWith('/compartilhar')) {
+    // Só o Compartilhar do Android: medido no tablet em 02/01, ele chega com o Origin do próprio app. O formulário que
+    // outro site manda chega com o Origin dele, ou "null" quando esconde de onde vem, e punha o texto na rota ou levava
+    // um pino sem o motorista saber (auditoria de 28/12). Sem Origin passa: formulário POST de navegador atual sempre
+    // manda um, e um navegador que não mande no Compartilhar não perde a função.
+    const origem = e.request.headers.get('origin');
+    if (origem && origem !== location.origin) {
+      e.respondWith(Response.redirect(self.registration.scope, 303));
+      return;
+    }
     e.respondWith(receber(e.request));
     return;
   }
