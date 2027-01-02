@@ -137,9 +137,20 @@ quadro de erros do Admin alguns dias depois de publicado**, para saber se o caso
 com a rota-d e a nuvem simulada, fotografados passo a passo (roteiro no rascunho da sessão, fora do git): importar,
 lista, Conferir, voltar do Waze, entregar sem rede e desfazer. Um defeito: o Desfazer de um pino movido a mais de
 300 m deixava o aviso "uma posição mudou muito" (PR #226). Ficou de fora:
-- o "Só esta entrega, hoje", com o mesmo defeito no Desfazer dele (uso 0 até 01/01);
+- o "Só esta entrega, hoje", com o mesmo defeito no Desfazer dele (uso 0 até 01/01): consertado no branch
+  `desfazer-so-hoje-volta-o-aviso`. Falta o pino de hoje levado duas vezes: o Desfazer do segundo devolve o pino à
+  porta, mas o aviso volta a como estava depois do primeiro ("mudou muito" ligado). Não consertado: o caso é raro, e
+  nele sobra um aviso, não falta;
 - a lista aberta mostra a primeira parada só em y≈730 de 915 (gosto, lista de melhorias);
-- o Juntar não foi percorrido (tem 5 testes no mesmo tamanho de tela), e nada foi visto num aparelho de verdade.
+- o Juntar não foi percorrido (tem 5 testes no mesmo tamanho de tela).
+
+**O #226 no moto g54 e no tablet (01/01, noite):** build isolado, GPS simulado. Os três casos passaram nos dois
+aparelhos (14/14), também com toque físico (`adb shell input tap`) no moto. No build de antes do conserto falham os
+três passos que conferem o aviso. Um defeito pequeno apareceu: **no navegador, com a faixa "Instale o app" aberta,
+a mensagem do Desfazer alonga a faixa de aviso até 202 px, e ela cobre o centro de "Voltar ao mapa" na lista
+(176–220 px) por uns 3 s.** O toque nesse tempo cai na faixa. No app instalado (sem a faixa de instalar), o aviso vai
+até 124 px e não cobre. Não consertado. Para roteiros de aparelho: depois de uma ação com mensagem no topo, confira
+o `elementFromPoint` no ponto do toque ou espere a mensagem sair.
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
 

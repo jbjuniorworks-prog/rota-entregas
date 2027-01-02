@@ -874,8 +874,10 @@ export function cancelarSoHoje() {
 // Nada vai para a memória nem para a nuvem como porta.
 function levarSoHoje(p: Parada, lat: number, lng: number, exibido: string) {
   if (!p.soHoje) p.soHoje = {lat: p.lat, lng: p.lng, exibido: p.exibido, precisao: p.precisao, ...(p.fonte ? {fonte: p.fonte} : {})};
+  const foto = fotoDoAviso(e().rota);
   Object.assign(p, {lat, lng, precisao: 'manual', exibido: `Só hoje: ${exibido}`, fonte: 'motorista'});
   desatualizarRota(true);
+  const aviso = avisoDoMovimento(foto, e().rota);
   loja.mudou();
   const desfazer = () => {
     const a = p.soHoje;
@@ -883,7 +885,8 @@ function levarSoHoje(p: Parada, lat: number, lng: number, exibido: string) {
     delete p.soHoje;
     Object.assign(p, a);
     if (!a.fonte) delete p.fonte;
-    desatualizarRota(true);
+    // o aviso de rota velha volta a como estava antes deste movimento, como no Desfazer da porta (#226)
+    voltarAvisoDaRota(aviso);
     loja.mudou();
     status('Pino de volta na porta do endereço.', 3000);
   };
