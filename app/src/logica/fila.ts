@@ -75,9 +75,13 @@ export interface LugarConhecido {
 
 // `ausente`: o servidor não tem a tabela ou a função (migração ainda não rodada). Não é recusa: o
 // envio espera a migração em vez de ser jogado fora.
+// `codigo`: o do servidor (42501, PGRST204), para o registro do que a fila jogou fora.
 export class ErroNuvem extends Error {
-  constructor(mensagem: string, readonly deRede: boolean, readonly ausente = false) { super(mensagem); }
+  constructor(mensagem: string, readonly deRede: boolean, readonly ausente = false, readonly codigo = '') { super(mensagem); }
 }
+
+// O que a fila jogou fora e por quê. `codigo` é o do servidor, ou `sem-rota` para a entrega cuja rota não chegou.
+export interface Descarte {tipo: Operacao['tipo']; codigo: string; mensagem: string}
 
 export interface ClienteNuvem {
   // A conta da sessão em que o cliente nasceu, e se ela ainda é a da sessão e a dona do aparelho.
@@ -160,6 +164,13 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
   const lerComerciais = () => g.ler<Record<string, DesejoComercial>>(CHAVES.comerciais, {});
   let enviando = false;
   let erro = '';
+  // Revisão de 01/01: o descarte era calado, e não dava para saber se já tinha acontecido na equipe sem procurar nos
+  // dados. Cada um passa por aqui antes de sair da fila (main.tsx: vai ao registro de erros do aparelho, 047).
+  let aoDescartar: (d: Descarte) => void = () => {};
+  const descartar = (op: Operacao, codigo: string, mensagem: string): 'descartar' => {
+    try { aoDescartar({tipo: op.tipo, codigo, mensagem}); } catch { /* registrar nunca segura o envio */ }
+    return 'descartar';
+  };
 
   async function enviarUma(c: ClienteNuvem, op: Operacao): Promise<'ok' | 'rede' | 'descartar'> {
     try {
@@ -172,7 +183,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         for (let i = 0; i < op.pacotes.length; i += 200) await c.inserirPacotes(id, op.pacotes.slice(i, i + 200));
       } else if (op.tipo === 'entregue') {
         const id = g.ler<Record<string, string>>(CHAVES.rotasNuvem, {})[op.rota];
-        if (!id) return 'descartar';
+        if (!id) return descartar(op, 'sem-rota', 'a rota desta entrega não chegou à nuvem');
         await c.marcarEntregue(id, op.tns, op.quando);
       } else if (op.tipo === 'correcao') {
         await c.inserirCorrecao(op.chave, op.lat, op.lng, !!op.daEntrega, !!op.longe);
@@ -184,7 +195,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         await c.inserirLugar(op);
       } else if (op.tipo === 'registro') {
         const id = g.ler<Record<string, string>>(CHAVES.rotasNuvem, {})[op.rota];
-        if (!id) return 'descartar';
+        if (!id) return descartar(op, 'sem-rota', 'a rota deste registro não chegou à nuvem');
         await c.registrar(id, op.semRuas, op.itens);
       } else if (op.tipo === 'uso') {
         await c.contarUso(op.dia, op.linhas);
@@ -211,7 +222,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         // o soHoje também: é medição nossa, e antes de a 041 rodar a função não existe. A entrada, antes da 044.
         const calado = op.tipo === 'observacao' || op.tipo === 'lugar' || op.tipo === 'registro' || op.tipo === 'uso' || op.tipo === 'soHoje' || op.tipo === 'entrada';
         if (!calado) erro = 'o servidor recusou um envio (' + e.message + ')';
-        return 'descartar';
+        return descartar(op, e.codigo, e.message);
       }
       return 'rede';
     }
@@ -288,6 +299,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
       return ts.length ? Math.min(...ts) : 0;
     },
     erro: () => erro,
+    aoDescartar(f: (d: Descarte) => void) { aoDescartar = f; },
     enfileirar(...ops: Operacao[]) {
       if (!ler().length) g.gravar(CHAVES.filaDesde, Date.now());
       g.gravar(CHAVES.fila, [...ler(), ...ops].slice(-FILA_MAX));

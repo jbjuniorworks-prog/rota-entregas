@@ -19,6 +19,8 @@ export function TelaEntrar() {
   useLoja();
   const [email, setEmail] = useState(''), [senha, setSenha] = useState(''), [verSenha, setVerSenha] = useState(false);
   const pf = nuvem.perfil;
+  // a sessão que acabou sozinha deixa o trabalho do dia na fila (revisão de 01/01): ele precisa saber que não perdeu
+  const esperam = A.fila.pendentes() + A.fila.aguardando();
   if (nuvem.sessao && pf && !pf.ativo) {
     return <div className="entrar">
       <h2>Conta desativada</h2>
@@ -29,6 +31,7 @@ export function TelaEntrar() {
   return <form className="entrar" onSubmit={ev => { ev.preventDefault(); A.entrar(email.trim(), senha); }}>
     <h2>Rota de Entregas</h2>
     <div className="info">Entre com a conta que o responsável criou para você.</div>
+    {esperam > 0 && <div className="info">Há {esperam} envio(s) guardados neste celular. Eles saem quando a conta deles entrar.</div>}
     <label htmlFor="loginEmail">E-mail</label>
     <input type="email" id="loginEmail" autoComplete="username" inputMode="email" value={email} onChange={ev => setEmail(ev.target.value)} />
     <label htmlFor="loginSenha">Senha</label>

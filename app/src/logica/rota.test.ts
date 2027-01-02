@@ -94,6 +94,13 @@ describe('a vizinha de mesmo número em outra rua', () => {
     expect(juntarVizinhasDeMesmoNumero([firme(), palpite({adicional: true})])).toEqual([]);
     expect(juntarVizinhasDeMesmoNumero([{...firme(), ml: '17'}, palpite({ml: '18'})])).toHaveLength(1);
   });
+  // 29/12: a da planilha sem número de parada deixou de ser ADS no rótulo, mas na vizinhança continua igual a ela. Trocar
+  // isso muda a posição dos pinos dessas planilhas, e tem de ser decisão à parte, medida nas planilhas reais.
+  it('a da planilha sem número fica como a ADS: não puxa a vizinha, e o pino não sai do lugar', () => {
+    const b = palpite({semNumero: true});
+    expect(juntarVizinhasDeMesmoNumero([firme(), b])).toEqual([]);
+    expect(b).toMatchObject({lat: -10.9450, lng: -37.0700, precisao: 'rua'});
+  });
 });
 
 describe('marcarIsoladas', () => {

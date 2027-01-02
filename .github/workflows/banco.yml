@@ -1,0 +1,73 @@
+name: Testar o banco
+
+# Os testes de SQL de testes/banco (046 a 050: as regras, as sabotagens e as duas transações ao mesmo tempo da 046)
+# só rodavam quando alguém lembrava (revisão de 01/01). Cada um monta um Postgres do Supabase descartável dentro do
+# job, com o banco-inteiro.sql, e o apaga no fim, dê certo ou não (ferramentas/testar-banco.sh). Nada fala com o banco
+# de produção: o job não tem segredo nenhum.
+#
+# À parte do "Testar e publicar", que já leva 18 a 20 min: os dois rodam ao mesmo tempo, e este não segura a
+# publicação. Na main, sempre; no PR, só quando ele mexe no banco, no app ou nos testes de banco.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'app/**'
+      - 'testes/banco/**'
+      - 'ferramentas/testar-banco.sh'
+      - '.github/workflows/banco.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: banco-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# As ações vão presas ao commit, como no publicar.yml.
+jobs:
+  banco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # a montagem de cada banco vai para um log aqui, e o log sobe como artefato quando algo falha
+      TMPDIR: ${{ github.workspace }}/logs-do-banco
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: mkdir -p "$TMPDIR"
+      # Um teste por migração: o .sh quando existe (ele roda o .sql junto e faz o que precisa de duas conexões), senão
+      # o .sql. Roda todos antes de falhar, para uma falha não esconder a seguinte.
+      - name: Os testes de banco, cada um num Postgres descartável
+        run: |
+          # sem isto o `| tee` respondia pelo teste, e a falha passava
+          set -o pipefail
+          falhas=()
+          for sql in testes/banco/*.sql; do
+            teste="${sql%.sql}.sh"
+            [ -f "$teste" ] || teste="$sql"
+            echo "::group::$teste"
+            inicio=$SECONDS
+            if bash ferramentas/testar-banco.sh "$teste" 2>&1 | tee "$TMPDIR/$(basename "$teste").saida"; then
+              echo "passou em $((SECONDS - inicio)) s"
+            else
+              falhas+=("$teste")
+            fi
+            echo "::endgroup::"
+          done
+          if [ ${#falhas[@]} -gt 0 ]; then
+            printf 'falhou: %s\n' "${falhas[@]}"
+            exit 1
+          fi
+        shell: bash {0}
+      - name: Nenhum contêiner de teste sobrou
+        if: always()
+        run: |
+          sobrou="$(docker ps -a --filter name=rota-teste-banco --format '{{.Names}}')"
+          if [ -n "$sobrou" ]; then echo "sobrou: $sobrou"; echo "$sobrou" | xargs docker rm -f; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-do-banco
+          path: logs-do-banco

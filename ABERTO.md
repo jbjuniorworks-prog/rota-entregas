@@ -3,12 +3,14 @@
 Para não ter que reconstruir de memória a cada conversa. Curto de propósito: o **porquê** de cada
 decisão está na mensagem do commit que a fez, não aqui.
 
-Atualizado em 29/12/2026.
+Atualizado em 01/01/2027.
 
 ## O que vem agora (25/12)
 
 Uma linha por frente, com o estado e a próxima ação. O detalhe está na seção da data indicada. A lista de outubro,
 logo abaixo, fica como registro.
+
+**Da revisão por eixos de 01/01** (seção "A revisão por eixos"): eixo 1, o que toca dado, fechado. Um defeito consertado no branch `fila-sem-sessao` (commit local, sem push): a fila jogava fora o trabalho quando a sessão ficava sem token. Próximo: os testes de banco no CI, depois o eixo 2 (o que o motorista vê na rua).
 
 **Da revisão completa de 25/12** (seção logo abaixo): o lag do GPS (#188) e o backup com as 19 tabelas (#189)
 mergeados em 25/12 com o CI verde. O aviso automático de erro foi levantado e aprovado em três PRs (item logo
@@ -42,8 +44,9 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
    a separação só vale na leitura enquanto as duas passagens existem, não estão recusadas e são de motorista ativo fora
    da conferência (apagar, recusar ou desativar tira de todos; Devolver as duas traz de volta). O "Desfazer separação"
    do Admin junta também a automática. A passagem em disputa de motorista comum continua contando: é o caso da regra.
-   Medido antes: `portas_separadas` vazia na produção. O dono rodou a 050 em 28/12, e o #211 entrou (c60e9e9). Em 29/12,
-   mais cinco sabotagens no banco descartável, cada uma derrubou o teste:
+   Medido antes: `portas_separadas` vazia na produção. O dono rodou a 050 em 28/12, e o #211 entrou (c60e9e9). A 050
+   está aplicada (conferido em 01/01, só leitura: a função `separa_pelas_passagens` responde). Em 29/12, mais cinco
+   sabotagens no banco descartável, cada uma derrubou o teste:
    - a criação recusando a passagem pendente (o conserto que a auditoria sugeria): nada separa, casos 1 e 6 a 11;
    - a leitura recusando a passagem pendente: casos 6, 9 e 10;
    - o desfazer devolvendo vazio sem nada a juntar: casos 12 e 13;
@@ -157,7 +160,184 @@ fila, no #197 (26/12); o PR 3, a 047 e o quadro no Admin, é o #198 (a 047 já r
     #141), o S/N pelo complemento (#143), o mapa sem sinal (#179), o pino pelo nome (#180), a conferência sem o Entregar
     comum (#182), a rota de ontem no painel (#183).
 
-**Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta"). Próxima leitura no começo de janeiro.
+**Números de uso:** lidos em 23/12 (seção "Os botões de saída da porta") e em 01/01. Leitura de 01/01, só leitura do
+banco de produção, de 23/12 a 31/12:
+- Dias com rota: dono 6, Luan 6, João 4, Pedro 4, Marquinhos 1. Depois de 29/12 só o dono (30/12) e o Luan (30 e 31/12).
+- **A ordem refeita ao vivo (#215): 0 vezes, e ainda não diz nada.** Ela foi ao ar em 30/12 às 14h13; nesse dia o dono e
+  o Luan já tinham terminado. O único dia de rua com a versão nova foi o do Luan em 31/12, curto (35 toques, o último às
+  08h48), e o contador vai na fila sem forçar o envio. Ler de novo depois de uns dias de rota cheia.
+- **Portas separadas sozinhas (#184): a tabela continua vazia** desde 24/12. Precisa de duas entregas novas da mesma
+  entrada em dias diferentes, longe da porta geral.
+- **"Só esta entrega, hoje": 0** (tabela vazia). **"Não foi na porta": 1** (João). **"Entregar sem marcar a porta": 0.**
+- Entreguei aqui: dono 78, Pedro 44, Luan 42, João 38. Entreguei do cartão do pino: João 181, Luan 158, Pedro 140,
+  dono 110. Waze: Luan 22, João 3. "Ir até aqui": João 33, dono 4. Porta errada: 7 no total.
+- Erros do celular: 0 linhas desde 23/12. Entradas da porta (#131): 2 novas.
+Os scripts e as saídas ficaram no rascunho da sessão, fora do git.
+
+## A revisão por eixos (01/01): eixo 1, o que toca dado
+
+A revisão completa dividida por risco, um eixo por vez: o dado, depois o que o motorista vê na rua, depois segurança e
+custo, e a organização por último. Cada eixo fecha com o que foi visto e o que ficou de fora.
+
+**Visto:** a fila offline e o cliente da nuvem (`logica/fila.ts`, `servicos/nuvem.ts`), a 046 e a contagem de marcas
+da `posicoes_com`. Os testes de banco da 046 à 050 rodados no Postgres descartável (`ferramentas/testar-banco.sh`): os
+cinco passam. Reenviar correção não dobra (a posição usa a última de cada motorista), e a 046 não separa duas vezes.
+
+**Defeito consertado (branch `fila-sem-sessao`):** com o token vencido e a renovação falhando (sem rede, ou a sessão
+encerrada no servidor), a biblioteca do Supabase mandava o pedido com a chave pública. O banco recusava (42501), e a
+fila jogava fora a entrega, a correção e a passagem que iam; na sessão encerrada, a fila inteira, porque o laço seguia
+com o mesmo cliente. Agora o pedido de dados que levaria a chave pública não sai (`chaveDoMotorista`) e a fila
+espera. Na sessão encerrada, a tela de entrar diz quantos envios estão guardados. Teste: `fila-sem-sessao.spec.ts`,
+os dois casos, falhando antes do conserto. Não se sabe se já aconteceu na equipe.
+
+**O descarte agora fica registrado:** o item que a fila joga fora vai antes ao registro de erros do aparelho (047),
+como `FilaDescartou`, com o tipo e o código (o 42501 vai como 42_501, porque 5 dígitos seguidos o banco recusa). **Ler o
+quadro de erros do Admin alguns dias depois de publicado**, para saber se o caso aparece.
+
+**Ficou de fora do eixo 1:**
+- a leitura do código das 048, 049 e 050: só os testes e as sabotagens rodaram;
+- duas abas do app no mesmo celular: o `enviando` da fila é de cada aba, e as duas podem mandar o mesmo item; não olhado;
+- a rota sem número AT: perdida a resposta de criar, o id é sorteado de novo, os pacotes vão para a segunda e sobra uma
+  rota vazia;
+- o corte das 3.000 da fila continua calado: não passa pelo registro;
+- o pino comercial leva o token guardado quando o envio começa. Vencido no meio, a recusa pode vir com um código que
+  a fila não conta como falta de rede (só o PGRST301 conta). Não conferido qual código o Supabase devolve;
+- os testes de banco fora do CI: feito no #225 (01/01), o workflow "Testar o banco".
+
+**Eixo 2, o que o motorista vê na rua (01/01, primeira passada):** os fluxos percorridos no navegador em 412×915
+com a rota-d e a nuvem simulada, fotografados passo a passo (roteiro no rascunho da sessão, fora do git): importar,
+lista, Conferir, voltar do Waze, entregar sem rede e desfazer. Um defeito: o Desfazer de um pino movido a mais de
+300 m deixava o aviso "uma posição mudou muito" (PR #226). Ficou de fora:
+- o "Só esta entrega, hoje", com o mesmo defeito no Desfazer dele (uso 0 até 01/01): consertado no branch
+  `desfazer-so-hoje-volta-o-aviso`. Falta o pino de hoje levado duas vezes: o Desfazer do segundo devolve o pino à
+  porta, mas o aviso volta a como estava depois do primeiro ("mudou muito" ligado). Não consertado: o caso é raro, e
+  nele sobra um aviso, não falta;
+- a lista aberta mostra a primeira parada só em y≈730 de 915 (gosto, lista de melhorias);
+- o Juntar não foi percorrido (tem 5 testes no mesmo tamanho de tela).
+
+**O #226 no moto g54 e no tablet (01/01, noite):** build isolado, GPS simulado. Os três casos passaram nos dois
+aparelhos (14/14), também com toque físico (`adb shell input tap`) no moto. No build de antes do conserto falham os
+três passos que conferem o aviso. Um defeito pequeno apareceu: **no navegador, com a faixa "Instale o app" aberta,
+a mensagem do Desfazer alonga a faixa de aviso até 202 px, e ela cobre o centro de "Voltar ao mapa" na lista
+(176–220 px) por uns 3 s.** O toque nesse tempo cai na faixa. No app instalado (sem a faixa de instalar), o aviso vai
+até 124 px e não cobre. Consertado no branch `faixa-sobre-voltar-ao-mapa` (02/01): com a lista puxada a faixa fica na
+tira de mapa e rola por dentro, como na lista do pino desde 27/12, e o convite de instalar espera a mensagem de uma
+ação sair. Conferido no moto g54: o botão livre o tempo todo. Com a letra grande, a mensagem longa ("Entreguei aqui"
+longe do pino) fica cortada na tira, e o Desfazer dela pode pedir rolagem na faixa. Para roteiros de aparelho: depois de uma ação com mensagem no topo, confira
+o `elementFromPoint` no ponto do toque ou espere a mensagem sair.
+
+**Eixo 3, segurança e custo (02/01):** parte da auditoria de 28/12 (relatório fora do git), conferida contra a main
+de 02/01. A 050 já tinha resolvido a separação automática de porta. Os outros achados seguem com o dono, um PR por
+tema, e os detalhes só entram aqui quando o conserto entrar. Primeiro conserto, branch `grupo-como-texto-de-terceiros`:
+as mensagens do grupo chegam ao Claude como texto de terceiros, entre aspas de JSON e numa linha cada, e o coletor
+descarta a notificação cujo texto imita o formato do `dumpsys` (a chave tem de estar no `cmd notification list` uma
+vez só, e os itens têm de bater com a contagem do cabeçalho). No moto, em 02/01, o leitor novo e o antigo leram as
+mesmas 9 mensagens, e nenhum registro saiu. Mesclado no #229 (02/01), com dois testes a mais pedidos na revisão (a chave
+repetida com a forjada primeiro, e o registro com menos itens que o cabeçalho). O coletor foi reiniciado sobre a main
+no mesmo dia. Num dump real, o `ver` abriu com a moldura, as 10 mensagens vieram entre aspas, e a contagem foi igual à do
+leitor antigo, sem nenhum registro descartado. **Regra que a moldura não substitui:** nada que venha no texto de uma
+mensagem se executa (comando, link, script). O que ela pedir vai para o dono.
+
+Segundo conserto, #230 (02/01, no ar como myeiezyw): a sessão não vem mais da URL. O padrão do supabase-js aceitava
+`#access_token=` no endereço, e um link com o token de outra conta trocava a conta do aparelho sem senha; agora
+`detectSessionInUrl: false` (`app/src/servicos/nuvem.ts`) e só se entra por senha. Teste: `sessao-pela-url.spec.ts`,
+que falha sem o conserto. No moto, com build isolado e banco falso: entrar por senha, recarregar, reabrir, o link com
+fragmento não troca a conta, o compartilhar volta ao app com a mesma conta, sair e entrar de novo.
+
+Terceiro conserto, #231 (02/01, no ar como myersmhw): o compartilhamento só entra se vier do próprio app. O service
+worker aceitava POST em `/compartilhar` de qualquer site, e um formulário de fora punha texto na rota. Medido no tablet:
+o compartilhar do Android chega com o `Origin` do app (texto, link e imagem da galeria), um site de fora chega com o
+endereço dele ou `null`, e o service worker não vê `Sec-Fetch-Site`. Agora `Origin` presente e diferente volta ao app
+sem guardar nada; sem `Origin` passa. Teste: `compartilhar-de-fora.spec.ts` (o site falso é `http`: em `https` o
+navegador já manda `null`). No tablet, com a versão publicada: texto, link e imagem chegaram ao `receber`, e o
+formulário de uma página de fora voltou ao app antes dele.
+
+Custo: o backup de 02/01 tem 91,7 mil linhas e 7,5 MB, e cresce uns 2,5 MB por mês. O plano e o tráfego
+do Supabase não foram conferidos (ficam no painel).
+
+## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
+
+Um Galaxy Tab A 8.0 (SM-T290) ficou ligado no PC junto do moto g54. Com dois aparelhos o `adb` sem `-s` recusa, e o
+coletor do grupo parou de ler o WhatsApp até o #217: `ferramentas/aparelho.mjs` escolhe o celular de teste pelo
+`ANDROID_SERIAL` e, sem ele, pelo único com WhatsApp. Para usar o tablet de propósito:
+`ANDROID_SERIAL=<número do adb devices> npm run celular`.
+
+O tablet recebeu o LineageOS 22.2 (Android 15) em 31/12, porque o Chrome 87 da Samsung não roda o app. O dono pôs a
+conta Google, e o Chrome 159 veio da Play. Nele o GPS falso entra pelo próprio Android (provedor de teste do sistema,
+com a "Precisão de Local" do Google desligada), o que o moto não deixa. A rota-d inteira foi dirigida no build isolado:
+80 de 80 entregues em 31 min, o cartão sempre na parada certa, nenhum erro de JavaScript, memória entre 13 e 17 MB.
+
+## A rota sem sinal (31/12, dono: "testa a rota sem sinal no tablet")
+
+No tablet, build isolado, rota-d, GPS pelo provedor de teste do Android. O banco falso chega pelo cabo, então "sem
+sinal" foi o Wi-Fi desligado **e** a ponte do cabo tirada. Com sinal, 3 entregas; sem sinal, 8; reabrir o app sem
+sinal; mais 2; voltar o sinal. O cartão esteve sempre na parada certa, nenhum erro de JavaScript. Depois de 1 minuto o
+topo mostrou "N a enviar há N min" (chegou a 22). Reaberto sem sinal, a rota, as 11 entregas e a fila continuaram lá.
+Com o sinal de volta, a fila subiu em uns 10 s (25 escritas novas no banco falso), o contador sumiu e os pedaços de
+mapa que faltavam vieram em 20 s.
+
+Achado: reaberto sem sinal, o mapa ficava todo cinza (12 de 12 pedaços), com os pinos, o cartão e os botões
+funcionando. Os pedaços vêm do tile.openstreetmap.org, que o `sw.js` não guardava. **Feito no mesmo dia (mapa-guardado):**
+o `sw.js` guarda os pedaços que o mapa já mostrou, até 2000 (os mais antigos saem). Pede à rede primeiro, como antes,
+e usa o guardado quando a rede falha ou demora mais de 3 s (o 4G sem dados continua "online" e não responde). Só
+guarda a resposta com CORS, por isso o mapa passou a pedir com `crossOrigin`: a resposta opaca ocupa megabytes na cota
+do navegador. Baixar a cidade adiantado continua fora, porque a regra do OpenStreetMap proíbe. No tablet, build
+isolado: montada e reaberta com sinal, Wi-Fi e cabo cortados, reaberta: 6 de 6 pedaços na tela desenhados, pinos e
+cartão no lugar, nenhum erro de JavaScript. O teste `mapa-sem-sinal.spec.ts` faz o mesmo com o service worker ligado.
+Ele falha se o `sw.js` não guarda, e falha também se guarda e não serve. Efeito que fica: só aparece o que o motorista já
+viu com sinal. Um lugar novo, aberto pela primeira vez sem sinal, continua cinza.
+
+A primeira abertura: o arquivo principal do app (`index-*.js`) carrega antes de o service worker assumir a página e
+não ficava guardado. Reaberto sem sinal logo depois, a tela ficou branca. Com uma reabertura com sinal antes, ele fica
+guardado e reabre normal. Acontece na rua com motorista novo, celular trocado ou app limpo, aberto uma vez só antes de
+perder o sinal. **Feito em 01/01 (app-guardado-na-primeira):** quando o service worker fica pronto, o app manda a ele
+a lista do que já carregou, e ele guarda o que faltar. Só arquivo deste endereço com versão no nome. A busca desses
+arquivos no guardado ignora o `Vary`: o servidor de teste manda `Vary: Origin`, e sem isso o guardado pela lista não
+servia ao pedido do `<script crossorigin>`. No tablet, build isolado: entrar, planilha e rota na primeira abertura;
+Wi-Fi e cabo cortados, reaberto: o app com mapa, 12 pinos e o cartão da próxima, nenhum erro de JavaScript.
+`primeira-abertura.spec.ts` falha sem a lista guardada e falha sem o `ignoreVary`. Na simulação as entregas vinham a
+cada 15 a 20 s, então o "fim pelas" que mudou ao reabrir não foi investigado.
+
+## O mapa travando ao dirigir com a rota cheia (31/12, #219, medido no tablet e no moto)
+
+Dirigindo com os 80 pinos da rota-d (GPS falso, 12 m/s), o mapa ia a 12 quadros por segundo no moto, e 7 a 26 no
+tablet; parado, 60. Escondendo só os pinos, 56: não era a bolinha, a linha da rota, a sombra nem o balão. Com
+`.leaflet-marker-pane{will-change:transform}` (estilo.css), o build isolado foi de 12 para 59 dirigindo, com os
+quadros acima de 50 ms de 671 para 0 em 30 s, e o arrasto de 47 para 60. O porquê dentro do navegador não está
+provado. O teste e2e só garante que a regra está lá (o computador do CI não trava). A pinça do DevTools não mudava o
+zoom; no tablet ela foi feita escrevendo dois dedos direto no sensor de toque (`/dev/input/event1`, com a depuração
+como superusuário ligada só para isso e desligada depois), que o Android trata como dedo: zoom 17 → 19 → 17, seis
+vezes em cada build, 58 quadros por segundo antes e depois, os pinos no lugar. A mudança não piorou a pinça.
+
+## A ordem refeita pelo GPS, ao vivo (30/12, dono na rua, com a foto do app mandando para longe com três pinos do lado: "ele ficar preso em um pino enquanto você tá do lado de outro é loucura"; "estou falando pra aprender ao vivo")
+
+Andando, no máximo uma vez por minuto, o app refaz a ordem do que falta a partir de onde ele está
+(`reorganizarDoGps` em `logica/reorganizar.ts`, chamada de `ordemAoVivo` em `acoes/reorganizar.ts` a cada leitura do GPS).
+Só troca quando a próxima muda; a próxima da tela fica pelo menos um minuto, troque ela por onde trocar. Não troca a 80 m
+da próxima (a distância da faixa "Chegando"; aprovado com 30 m, mudado porque a próxima trocava com a faixa já
+dizendo "Chegando"), com o app escondido (o Waze na frente, a tela apagada), com o cartão de um pino aberto, com o
+"Ir até aqui", mexendo num pino, com um Desfazer na tela, na "Sequência das entregas", nem com GPS pior que 50 m. A
+conta dura 40 ms, a cada minuto. Sem rede, a conta usa a linha reta (a perna dele até a nova
+próxima é sempre em linha reta, x1,35 a 7 m/s). Conta `ordem-ao-vivo` no uso do Admin.
+
+**Medido antes, no GPS gravado** (37 dias, 149 h entre entregas, leitura a cada 30 s): a próxima da tela era a que ele
+entregou em 49,0% do tempo; com esta regra, 60,4%, com 4,5 trocas por hora sem entrega e 5,3% delas de ida e volta.
+Recusadas na mesma medição: o histórico de quem entrega (52%, palpite em só 14% dos passos), a conta só com o pino do
+lado (55–57%) e as travas de 2 e 3 minutos (acertam menos). Juntar esta com a do pino do lado dava 62,4%, com o dobro de ida e volta.
+
+**O celular de teste achou** (build isolado, GPS falso pela página, porque o Chrome do Android ignora o do DevTools): a
+ordem não mudava nunca na rota-d. Uma visita junta entregas de até 300 m (a mesma chave), e cada pino era comparado
+com o ponto da visita: a segunda entrega dela parecia um pino que andou, e a rota inteira ficava parada. Nas rotas
+reais, 5 de 168 (3%) têm uma visita assim. A montagem agora guarda o ponto de cada entrega (`pts`), e o pacote
+separado depois vale o ponto de quem ele segue. `reorganizarDaqui` e `andouDemais` comparavam do mesmo jeito (numa rota
+assim a entrega fora da ordem não refazia a ordem, qualquer pino arrumado refazia a rota, e a entrega espalhada que
+andava para perto do ponto da visita passava sem ser vista): as três usam `pontoDaMontagem` desde o PR seguinte.
+
+Nas planilhas reais (sem GPS, então só a montagem é exercitada), a `main` e esta saem iguais: 161 rodadas, 14.333 paradas,
+a mesma distância total, nenhum cartão ruim, nenhum erro.
+
+**Falta:** ver na rua se as 4,5 trocas por hora incomodam, e ler o `ordem-ao-vivo` no Admin em alguns dias. O Desfazer, o
+mexer num pino e o "ocupado" não têm teste no navegador; os outros impedimentos têm (`ordem-ao-vivo.spec.ts`).
 
 ## O pino longe de tudo (27/12, rota do João: pino da planilha a 16,8 km do resto da rota; dono: "é um defeito sim, depois de tantas rotas já era pra ter identificado esse padrão")
 

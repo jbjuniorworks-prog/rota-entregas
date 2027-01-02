@@ -12,6 +12,7 @@
 // O build local fala com o banco de produção, como o app publicado (README): entregar ali é entregar de verdade.
 // Os caminhos caem quando o cabo sai ou o celular reinicia; rodar de novo os liga.
 import {execFileSync} from 'node:child_process';
+import {celularDeTeste} from './aparelho.mjs';
 
 const PUBLICADO = 'https://jbjuniorworks-prog.github.io/rota-entregas/';
 const LOCAL = 'http://localhost:4173/';
@@ -19,25 +20,12 @@ const CDP = 'http://127.0.0.1:9222';
 
 const adb = (...args) => execFileSync('adb', args, {encoding: 'utf8'}).trim();
 
-function aparelho() {
-  let lista;
-  try { lista = adb('devices'); } catch {
-    throw new Error('adb não encontrado. Instale o platform-tools (scoop install adb) e rode de novo.');
-  }
-  const prontos = lista.split(/\r?\n/).slice(1).map(l => l.split(/\s+/)).filter(([, estado]) => estado === 'device');
-  if (!prontos.length) {
-    const outros = lista.split(/\r?\n/).slice(1).filter(Boolean).join('; ');
-    throw new Error(`Nenhum celular pronto.${outros ? ` Visto: ${outros} (desbloqueie e aceite a depuração USB).` : ' Confira o cabo e a depuração USB.'}`);
-  }
-  return prontos[0][0];
-}
-
 async function chromeResponde() {
   try { return (await fetch(`${CDP}/json/version`, {signal: AbortSignal.timeout(3000)})).ok; } catch { return false; }
 }
 
 async function ligar(url) {
-  const id = aparelho();
+  const id = celularDeTeste();
   const modelo = adb('-s', id, 'shell', 'getprop', 'ro.product.model');
   adb('-s', id, 'forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
   for (const porta of ['4173', '5173']) adb('-s', id, 'reverse', `tcp:${porta}`, `tcp:${porta}`);
@@ -60,7 +48,7 @@ async function abasDoApp() {
 }
 
 async function foto(arquivo) {
-  aparelho();
+  celularDeTeste();
   if (!(await chromeResponde())) throw new Error('O Chrome do celular não responde na 9222: rode "npm run celular" antes.');
   const {chromium} = await import('playwright');
   const b = await chromium.connectOverCDP(CDP);

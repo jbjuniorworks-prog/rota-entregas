@@ -18,7 +18,7 @@ import {TelaVerificadas} from './componentes/TelaVerificadas';
 import {CartaoAntiga, TopoAntiga} from './componentes/TelaAntiga';
 import {FaixaDaCurva, FolhaRota, SobreOMapa, TopoRota} from './componentes/TelaRota';
 import {guarda, loja, SEM_ESPACO, status, useLoja} from './loja';
-import {criarRegistroDeErros, ouvirErros} from './logica/erros';
+import {criarRegistroDeErros, descarteComoErro, ouvirErros} from './logica/erros';
 import {haversine} from './logica/geo';
 import {metrosLegiveis} from './logica/manobras';
 import {rotuloDe} from './logica/rotulo';
@@ -88,7 +88,9 @@ function Status() {
   const {ui} = useLoja();
   return <div id="status" className={ui.semEspaco || ui.aviso || ui.posicionando || ui.marcandoLugar || ui.localRecebido || ui.versaoNova || ui.pinosNovos || ui.podeInstalar ? 'on' : ''}>
     {ui.semEspaco && <div className="aviso vermelho" data-sem-espaco>{SEM_ESPACO}</div>}
-    {ui.podeInstalar && <div className="instalar" data-instalar>
+    {/* o convite espera a mensagem de uma ação sair: na faixa limitada à tira de mapa (lista puxada), ele ficava à
+        vista e empurrava a mensagem, com o Desfazer, para a parte que só aparece rolando */}
+    {ui.podeInstalar && !ui.aviso && <div className="instalar" data-instalar>
       <span>Instale o app: fica com ícone na tela inicial, abre em tela cheia, e o Compartilhar do WhatsApp manda os prints direto para cá.</span>
       <span className="botoes"><button className="btn peq pri" onClick={A.instalarApp}>Instalar</button><button className="btn peq" onClick={A.instalarDepois}>Agora não</button></span>
     </div>}
@@ -203,6 +205,8 @@ addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); A.b
 // Os erros de JavaScript ficam guardados no celular (logica/erros.ts). Antes do primeiro desenho, para pegar o dele.
 const registroDeErros = criarRegistroDeErros(guarda, () => ({tela: loja.ui.tela, versao: __VERSAO__.id}));
 ouvirErros(window, registroDeErros.registrar);
+// e o que a fila joga fora, com o tipo e o código (revisão de 01/01)
+A.fila.aoDescartar(d => { registroDeErros.registrar(descarteComoErro(d), 'erro'); });
 createRoot(document.getElementById('raiz')!, {
   // O erro que um escudo pega não chega mais ao navegador sozinho, e o teste de tela, que falha com qualquer erro
   // de JavaScript, deixaria de ver o defeito (escudo.spec.ts). Entra no registro como erro de desenho e segue como
@@ -216,4 +220,11 @@ createRoot(document.getElementById('raiz')!, {
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('load', guardarLeitor);
+  // O que carregou antes de o service worker assumir não ficou guardado (sw.js, 'message'): sem isso, aberto uma vez
+  // com sinal e reaberto sem sinal, o app ficava em tela branca.
+  const mandarOsCarregados = () => navigator.serviceWorker.ready.then(reg => reg.active?.postMessage({
+    guardar: performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin)),
+  })).catch(() => {});
+  void mandarOsCarregados();
+  navigator.serviceWorker.addEventListener('controllerchange', () => void mandarOsCarregados());
 }

@@ -329,7 +329,8 @@ export default function Mapa() {
     const m = L.map(div.current!, {zoomSnap: 0, zoomDelta: 1}).setView([-15.8, -47.9], 4);
     // O mapa vai além do 19 do OpenStreetMap, com o desenho do 19 ampliado: lá os pinos a menos de uns 7 m ainda se
     // cobriam, e só se separavam segurando a pinça além do máximo (dono, 05/12: "só libera se segurar a tela no max").
-    const ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
+    // crossOrigin: com CORS o sw.js guarda o pedaço com o tamanho dele (o servidor manda Access-Control-Allow-Origin: *)
+    const ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1, crossOrigin: true}).addTo(m);
     // Sem sinal, o pedaço que falhou ficava em branco para sempre: o Leaflet não pede de novo, e nem zoom nem
     // arrasto o refaziam (celular de teste, 21/12). Faltando algum, pede de novo, cada vez mais espaçado (no 4G
     // sem dados o celular continua "online" e não avisa nada), e na hora quando ele avisa que a rede voltou.

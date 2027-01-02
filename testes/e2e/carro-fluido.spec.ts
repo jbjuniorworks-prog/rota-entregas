@@ -54,3 +54,15 @@ test('andando, o mapa desliza sem saltar quando a leitura nova chega no meio do 
   // a 10 m/s, no zoom 17, o mapa anda menos de 1 px por quadro: 5 px num quadro é salto
   expect(Math.max(...passos), 'nenhum salto num quadro').toBeLessThan(5);
 });
+
+// 31/12, rota de 80 pinos dirigida com GPS falso: 12 quadros por segundo no celular de teste, 55 com a camada dos
+// pinos avisada de que se move (estilo.css). O computador do teste não trava, então aqui fica a garantia de que o
+// aviso continua lá; o número só se mede no celular.
+test('a camada dos pinos sai avisada de que se move, para o mapa andar liso com a rota cheia', async ({page}) => {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await gps(page, P.lat, P.lng, null, null);
+  await montar(page);
+  await expect(page.locator('.leaflet-marker-pane .pino').first()).toBeVisible();
+  expect(await page.locator('.leaflet-marker-pane').evaluate(el => getComputedStyle(el).willChange)).toBe('transform');
+});

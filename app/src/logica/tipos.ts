@@ -1,3 +1,4 @@
+import type {AvisoAntes} from './avisoDaRota';
 import type {FotoDaMemoria} from './memoria';
 
 export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'emprestada' | 'ruim' | 'nao' | 'pendente';
@@ -26,6 +27,8 @@ export interface Parada {
   ml: string | null;
   stop?: string | null;
   adicional?: boolean;
+  // veio de uma planilha sem número de parada nenhum (importar.ts, arquivosSemNumero): o "-" dela não é ADS
+  semNumero?: boolean;
   texto: string;
   bairro?: string;
   rota?: string;
@@ -100,6 +103,7 @@ export interface ItemDaParada {
   ml: string | null;
   stop: string | null;
   adicional: boolean;
+  semNumero?: boolean;
   // O bairro da linha dela. A parada juntada fica com o da primeira, e a planilha escreve o mesmo bairro de mais de um
   // jeito ("Areia Branca" e "Areia Branca -zona expanção.", 08/12): com o da outra, o complemento separado levava o
   // bairro dela junto, e a porta ia para uma chave que a mesma entrega, chegando sozinha, não procura. Rota gravada
@@ -125,6 +129,8 @@ export interface PortaAntes {
   memoria: FotoDaMemoria | null;
   // quando a porta foi marcada: o Desfazer do cartão vale só no mesmo dia. Falta nas de antes de 25/11.
   quando?: number;
+  // o aviso de rota velha antes do movimento, para o Desfazer devolver (logica/avisoDaRota.ts)
+  aviso?: AvisoAntes;
   // o toque mudou o pino e não guardou porta (o pino emprestado, memoria.ts): voltar fica neste celular (21/12)
   soNestaRota?: boolean;
 }
@@ -169,7 +175,9 @@ export interface Perna {
 // Ficam guardados para a ordem poder ser refeita no celular, sem rede, quando ele entrega fora da
 // ordem. Sem `dur`/`dist`, a rota saiu em linha reta, e a conta é refeita pelos pontos.
 export interface TemposDaArea {
-  visitas: {ids: string[]; lat: number; lng: number}[];
+  // pts: o ponto de cada entrega da visita na montagem, na ordem de ids, só nas de mais de uma. Uma visita junta entregas
+  // de até 300 m (a mesma chave): comparar cada uma com o ponto da visita via pino que andou onde nenhum andou.
+  visitas: {ids: string[]; lat: number; lng: number; pts?: [number, number][]}[];
   // com `fim`, a última linha e a última coluna são o ponto final
   dur?: number[][];
   dist?: number[][];
@@ -204,6 +212,9 @@ export interface Rota {
   // posições mudaram depois que ela foi montada: a ordem continua valendo, as estimativas não
   desatualizada?: boolean;
   mudouMuito?: boolean;
+  // quantas vezes as duas marcas acima mudaram: o Desfazer de um movimento só as devolve se nada mexeu depois dele
+  // (logica/avisoDaRota.ts)
+  mexidas?: number;
   // do primeiro pino entregue ao último (logica/kmDaRota.ts): pelas ruas, e pelo caminho gravado quando ele não tem
   // buraco. `chave`: as entregas que ele descreve (chaveDoKm)
   km?: {chave: string; ruas: number; gps: number | null; lugares: number};
