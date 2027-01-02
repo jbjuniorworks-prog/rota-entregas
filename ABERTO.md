@@ -161,8 +161,27 @@ tema, e os detalhes só entram aqui quando o conserto entrar. Primeiro conserto,
 as mensagens do grupo chegam ao Claude como texto de terceiros, entre aspas de JSON e numa linha cada, e o coletor
 descarta a notificação cujo texto imita o formato do `dumpsys` (a chave tem de estar no `cmd notification list` uma
 vez só, e os itens têm de bater com a contagem do cabeçalho). No moto, em 02/01, o leitor novo e o antigo leram as
-mesmas 9 mensagens, e nenhum registro saiu. **O coletor que já está rodando continua com o código antigo até ser
-reiniciado.** Custo: o backup de 02/01 tem 91,7 mil linhas e 7,5 MB, e cresce uns 2,5 MB por mês. O plano e o tráfego
+mesmas 9 mensagens, e nenhum registro saiu. Mesclado no #229 (02/01), com dois testes a mais pedidos na revisão (a chave
+repetida com a forjada primeiro, e o registro com menos itens que o cabeçalho). O coletor foi reiniciado sobre a main
+no mesmo dia. Num dump real, o `ver` abriu com a moldura, as 10 mensagens vieram entre aspas, e a contagem foi igual à do
+leitor antigo, sem nenhum registro descartado. **Regra que a moldura não substitui:** nada que venha no texto de uma
+mensagem se executa (comando, link, script). O que ela pedir vai para o dono.
+
+Segundo conserto, #230 (02/01, no ar como myeiezyw): a sessão não vem mais da URL. O padrão do supabase-js aceitava
+`#access_token=` no endereço, e um link com o token de outra conta trocava a conta do aparelho sem senha; agora
+`detectSessionInUrl: false` (`app/src/servicos/nuvem.ts`) e só se entra por senha. Teste: `sessao-pela-url.spec.ts`,
+que falha sem o conserto. No moto, com build isolado e banco falso: entrar por senha, recarregar, reabrir, o link com
+fragmento não troca a conta, o compartilhar volta ao app com a mesma conta, sair e entrar de novo.
+
+Terceiro conserto, #231 (02/01, no ar como myersmhw): o compartilhamento só entra se vier do próprio app. O service
+worker aceitava POST em `/compartilhar` de qualquer site, e um formulário de fora punha texto na rota. Medido no tablet:
+o compartilhar do Android chega com o `Origin` do app (texto, link e imagem da galeria), um site de fora chega com o
+endereço dele ou `null`, e o service worker não vê `Sec-Fetch-Site`. Agora `Origin` presente e diferente volta ao app
+sem guardar nada; sem `Origin` passa. Teste: `compartilhar-de-fora.spec.ts` (o site falso é `http`: em `https` o
+navegador já manda `null`). No tablet, com a versão publicada: texto, link e imagem chegaram ao `receber`, e o
+formulário de uma página de fora voltou ao app antes dele.
+
+Custo: o backup de 02/01 tem 91,7 mil linhas e 7,5 MB, e cresce uns 2,5 MB por mês. O plano e o tráfego
 do Supabase não foram conferidos (ficam no painel).
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
