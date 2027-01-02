@@ -13,7 +13,7 @@ export const LISTA_A_PARTIR = 4;
 export const ENDERECOS_EM_LISTA = 3;
 
 export interface GrupoDaShopee {
-  // o número da parada da Shopee; vazio: a entrega a mais, sem número (ADS) ou sem parada
+  // o número da parada da Shopee; ADS: as entregas com pacote a mais; vazio: sem parada
   stop: string;
   rotulo: string;
   ps: Parada[];
@@ -23,17 +23,39 @@ export interface GrupoDaShopee {
 // A parada da Shopee de cada entrega: a dela, ou a primeira dos pacotes juntados nela.
 const stopDe = (p: Parada) => p.stop || numerosDaShopee([p])[0] || '';
 
+export const ADS = 'ADS';
+
+// Os pacotes a mais (ADS) de uma entrega, pelo índice em itens. A ADS com o mesmo endereço escrito de uma entrega
+// numerada entra nela na leitura (importar.ts), e nada no cartão dizia qual era (Luan, 29/12: "devia ter um
+// circulozinho também para o ADS, para a gente saber qual é o adicionado"; ela pode vir com outro endereço).
+// Vazio: nenhum. null: a entrega inteira é ADS.
+export function pacotesAMais(p: Parada): number[] | null {
+  if (!p.adicional) return [];
+  const itens = p.itens;
+  if (!itens || itens.length < 2) return null;
+  const is = itens.flatMap((x, i) => x.adicional ? [i] : []);
+  return is.length && is.length < itens.length ? is : null;
+}
+
 export function gruposDaShopee(ps: Parada[]): GrupoDaShopee[] {
   const porStop = new Map<string, Parada[]>();
   for (const p of ps) {
     const s = stopDe(p);
+    // a ADS sozinha fica só na aba dela
+    if (!s && p.adicional) continue;
     porStop.set(s, [...(porStop.get(s) || []), p]);
   }
   // em ordem de parada; as sem número no fim
-  return [...porStop].sort(([a], [b]) => (a ? +a : Infinity) - (b ? +b : Infinity)).map(([stop, lista]) => ({
+  const grupos = [...porStop].sort(([a], [b]) => (a ? +a : Infinity) - (b ? +b : Infinity)).map(([stop, lista]) => ({
     stop,
-    rotulo: stop ? `P${stop}` : lista.some(p => p.adicional) ? 'ADS' : 'Sem parada',
+    rotulo: stop ? `P${stop}` : 'Sem parada',
     ps: lista,
     faltam: lista.filter(p => !p.entregue).length,
   }));
+  // e a aba ADS por último, também com a juntada numa parada numerada, que continua na aba dela. Conta os pacotes a
+  // mais que faltam: é o que ele procura nela.
+  const aMais = ps.filter(p => p.adicional);
+  if (aMais.length) grupos.push({stop: ADS, rotulo: ADS, ps: aMais,
+    faltam: aMais.filter(p => !p.entregue).reduce((n, p) => n + (pacotesAMais(p)?.length ?? 1), 0)});
+  return grupos;
 }

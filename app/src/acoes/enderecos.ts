@@ -1,6 +1,6 @@
 ﻿import {operacoesDaPlanilha} from '../logica/fila';
 import {cidadeDaParada, haversine, levarGenericaAoBairro, levarGenericaParaARua, levarParaOCenso, marcarIsoladas, marcarPontoGenerico, mediana, marcarNumerosIncoerentes, moverGenericasPeloBairro, moverParaOBairro, moverPeloBairro, voltarDoBairro} from '../logica/geo';
-import {adicionarDaPlanilha, adicionarLinhas, entregaDoEndereco, novoId, resumoPlanilha} from '../logica/importar';
+import {adicionarDaPlanilha, adicionarLinhas, entregaDoEndereco, novoId, resumoPlanilha, textoDaReleitura} from '../logica/importar';
 import {CORES, DA_PLANILHA} from '../logica/rotulos';
 import {medidor, montarEvento, origemDe, tipoDoArquivo, type OrigemLista} from '../logica/telemetria';
 import {decompor, ehLocalizacao, enderecosSemLink, extrairEnderecos, lerEdicao, ruaGenerica} from '../logica/texto';
@@ -471,7 +471,7 @@ async function lerCompartilhado() {
     // levava para o Início, com a rota inteira carregada; pelo botão da planilha o app ficava e contava as repetidas.
     if (!linhas.length && daPlanilha && !(daPlanilha.novas + daPlanilha.juntas) && daPlanilha.repetidas) {
       irPara('rota');
-      status(`Essa planilha já está carregada: as ${daPlanilha.repetidas} entrega(s) dela já estão na rota.`, 8000);
+      status(`Essa planilha já está carregada: as ${daPlanilha.repetidas} entrega(s) dela já estão na rota.${textoDaReleitura(daPlanilha)}`, 8000);
       return;
     }
     if (!linhas.length && !(daPlanilha && daPlanilha.novas + daPlanilha.juntas)) {

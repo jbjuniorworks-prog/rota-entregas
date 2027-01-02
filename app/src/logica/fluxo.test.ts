@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import XLSX from 'xlsx';
-import {criarRegistroDeErros} from './erros';
+import {criarRegistroDeErros, descarteComoErro} from './erros';
 import {BUSCAS_MAX, ERROS_ESPERAM_A_MIGRACAO, ErroNuvem, FILA_MAX, criarFila, operacoesDaPlanilha, type ClienteNuvem} from './fila';
 import {CHAVES, backupRecente, carregarEstado, estadoVazio, guardaEm, guardadaDe, guardaNaMemoria, resetarDia, salvarEstado, trocarDeConta} from './guarda';
 import {adicionarDaPlanilha, adicionarLinhas, resumoPlanilha} from './importar';
@@ -805,6 +805,38 @@ describe('fila da nuvem', () => {
     expect(chamadas.some(x => x.startsWith('rota') || x.startsWith('entregue'))).toBe(false);
     expect(g.ler<{tipo: string}[]>(CHAVES.fila, []).map(o => o.tipo)).not.toContain('entregue');
     expect(f.erro()).toBe('');
+  });
+  // Revisão de 01/01: o descarte era calado, e não dava para saber se já tinha acontecido. Agora vai ao registro de
+  // erros do aparelho (047), com o tipo e o código, antes de sair da fila.
+  it('a recusa de vez vai ao registro de erros com o tipo e o código, antes de sair da fila', async () => {
+    const g = guardaNaMemoria(), f = criarFila(g), {c} = servidor();
+    const registro = criarRegistroDeErros(g, () => ({tela: 'rota', versao: 't'}));
+    f.aoDescartar(d => { registro.registrar(descarteComoErro(d), 'erro'); });
+    c.inserirCorrecao = async () => { throw new ErroNuvem('permission denied for table correcoes', false, false, '42501'); };
+    f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1});
+    await f.enviar(c);
+    expect(g.ler(CHAVES.fila, [])).toEqual([]);
+    // o código vai com o _: 5 dígitos seguidos o banco recusa como dado de cliente (047)
+    expect(registro.guardados()).toMatchObject([{nome: 'FilaDescartou', mensagem: 'correcao 42_501: permission denied for table correcoes', origem: 'erro', vezes: 1}]);
+  });
+  it('a entrega sem a rota na nuvem também vai ao registro, como sem-rota', async () => {
+    const g = guardaNaMemoria(), f = criarFila(g), {c} = servidor();
+    const registro = criarRegistroDeErros(g, () => ({tela: 'rota', versao: 't'}));
+    f.aoDescartar(d => { registro.registrar(descarteComoErro(d), 'erro'); });
+    f.enfileirar({tipo: 'entregue', rota: 'nunca-criada', tns: ['BRTESTA0002'], quando: '2027-01-01T12:00:00Z'});
+    await f.enviar(c);
+    expect(g.ler(CHAVES.fila, [])).toEqual([]);
+    expect(registro.guardados()).toMatchObject([{nome: 'FilaDescartou', mensagem: 'entregue sem-rota: a rota desta entrega não chegou à nuvem'}]);
+  });
+  it('falta de rede não vai ao registro: o item fica', async () => {
+    const g = guardaNaMemoria(), f = criarFila(g), {c} = servidor();
+    const descartes: unknown[] = [];
+    f.aoDescartar(d => { descartes.push(d); });
+    c.inserirCorrecao = async () => { throw new ErroNuvem('sem sessão: o pedido espera o motorista entrar', true, false, 'SEM-SESSAO'); };
+    f.enfileirar({tipo: 'correcao', chave: 'x|1', lat: 1, lng: 1});
+    await f.enviar(c);
+    expect(g.ler<{tipo: string}[]>(CHAVES.fila, []).map(o => o.tipo)).toEqual(['correcao']);
+    expect(descartes).toEqual([]);
   });
   it('hoje: com a memória do aparelho cheia, o que entra na fila, nas seguradas e no estado se perde calado', () => {
     const dados: Record<string, string> = {};

@@ -197,6 +197,9 @@ pôs o dado no GitHub público.
   `test-results/`, para olhar a tela em vez de opinar sobre ela. A planilha não entra no git.
   Fica fora do `npm test` para o CI não depender de rede de fora.
 - `npm run test:nuvem`: contra o banco de verdade (cria e apaga usuários de teste).
+- `ferramentas/testar-banco.sh testes/banco/<teste>`: um teste de SQL num Postgres do Supabase descartável, no
+  Docker, montado com o `banco-inteiro.sql` e apagado no fim. O workflow `Testar o banco` roda todos eles na `main`
+  e em cada PR que mexe em `supabase/`, no app ou nos testes de banco, à parte do que publica. Não fala com a produção.
 - `npm run planilhas` refaz as planilhas inventadas de `testes/planilhas`.
 - Cada push na `main` roda os testes no GitHub Actions e, se passarem, publica no GitHub Pages.
   Commit só de documentação leva `[skip ci]` na mensagem: sem isso, o push monta e publica de

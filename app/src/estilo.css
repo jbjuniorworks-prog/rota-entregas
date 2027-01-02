@@ -147,6 +147,10 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
   /* a mensagem do alto flutua sobre a tira; mais alta que ela (o "Instale o app" com letra grande), cobria a alça.
      Fica do tamanho da tira, e o que passar rola dentro dela */
   #app.tela-rota.folha-pino:has([data-lista-do-pino][data-alta]) #status{max-height:calc(14vh - 6px);overflow-y:auto}
+  /* a lista da rota puxada deixa a mesma tira de 14vh, e o "Voltar ao mapa" fica logo embaixo dela: o convite de
+     instalar mais a mensagem de uma ação (moto g54, 01/01), ou uma mensagem longa com a letra do sistema aumentada,
+     passavam da tira e cobriam o centro dele enquanto a mensagem durava */
+  #app.tela-rota.folha-lista #status{max-height:calc(14vh - 6px);overflow-y:auto}
 }
 .alca-da-lista{width:100%;touch-action:none;margin-top:-8px}
 .abas-paradas{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--card);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--bd)}
@@ -315,6 +319,11 @@ details summary{font-weight:600;cursor:pointer;padding:8px 0}
 code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 
 /* os pinos */
+/* Dirigindo com uma rota de 80 pinos (31/12), o mapa ia a 12 quadros por segundo no celular de teste: o mapa anda
+   atrás da bolinha a cada quadro, e o navegador refazia ali a arrumação dos pinos em camadas. Com a camada dos pinos
+   avisada de que se move, ele arruma uma vez só: 55 quadros, e 49 no tablet. Sem sombra ou sem o giro do pino
+   ganhava menos (33, 41); sem balão, nada. */
+.leaflet-marker-pane{will-change:transform}
 /* inclinado no leque: gira em volta da âncora do pino, onde o traço termina */
 .inclinado{transform-origin:15px 30px}
 .pino{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:grid;place-items:center}
