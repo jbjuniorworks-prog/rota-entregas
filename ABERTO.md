@@ -149,7 +149,10 @@ aparelhos (14/14), também com toque físico (`adb shell input tap`) no moto. No
 três passos que conferem o aviso. Um defeito pequeno apareceu: **no navegador, com a faixa "Instale o app" aberta,
 a mensagem do Desfazer alonga a faixa de aviso até 202 px, e ela cobre o centro de "Voltar ao mapa" na lista
 (176–220 px) por uns 3 s.** O toque nesse tempo cai na faixa. No app instalado (sem a faixa de instalar), o aviso vai
-até 124 px e não cobre. Não consertado. Para roteiros de aparelho: depois de uma ação com mensagem no topo, confira
+até 124 px e não cobre. Consertado no branch `faixa-sobre-voltar-ao-mapa` (02/01): com a lista puxada a faixa fica na
+tira de mapa e rola por dentro, como na lista do pino desde 27/12, e o convite de instalar espera a mensagem de uma
+ação sair. Conferido no moto g54: o botão livre o tempo todo. Com a letra grande, a mensagem longa ("Entreguei aqui"
+longe do pino) fica cortada na tira, e o Desfazer dela pode pedir rolagem na faixa. Para roteiros de aparelho: depois de uma ação com mensagem no topo, confira
 o `elementFromPoint` no ponto do toque ou espere a mensagem sair.
 
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
