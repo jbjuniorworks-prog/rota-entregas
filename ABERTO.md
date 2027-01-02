@@ -5166,6 +5166,18 @@ local") não leva até ela. Os botões de entrega não foram mexidos: só depois
     posição como opção;
   - ao arrumar um, levar junto os de mesmo CEP e número sem o limite de 300 m.
 
+## Modelo de ameaças (28/12)
+
+- `THREAT-MODEL.md` na raiz, no formato da skill `security-audit` (cloudflare/security-audit-skill): quem ataca, o
+  que proteger, as 7 falhas que se quer achar, 6 superfícies e 22 regras com o arquivo de cada uma. Rascunho: o que não
+  está no código vem marcado `(assumed)`. "Not wanted" vazio até o dono dizer o que não quer ver.
+- Conferido em 28/12: o cadastro aberto e as contas anônimas desligados na configuração pública do login.
+- Auditoria completa rodada em 28/12, com o sim do dono: 65 agentes de leitura (Opus 5.5, esforço médio), sem rodar
+  código do app; os nomes e versões dos pacotes foram ao OSV. Nenhum achado crítico ou alto. O relatório fica fora do
+  git, no PC do dono (`~/security-audit-skill/rota-entregas/run-1`), porque descreve defeitos ainda abertos e o
+  repositório é público. Os consertos entram um assunto por PR, com o escopo aprovado antes.
+- Conferido em 28/12: o token padrão dos workflows do GitHub é só de leitura.
+
 ## Revisão de segurança (12/10)
 
 - Conferido e já certo: RLS em todas as tabelas, toda função `security definer` com `search_path`
