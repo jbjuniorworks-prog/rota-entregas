@@ -5,6 +5,7 @@ import {marcarIsoladas, marcarNumerosIncoerentes, marcarPontoGenerico, moverPelo
 import {avisoLongeDoCep} from './longeDoCep';
 import {hojeEmMaceio} from './painel';
 import type {ItemPlanilha} from './planilha';
+import type {NumerosDoPlano} from './planoDaGaiola';
 import {analisarLinha, chaveDaParada, chaveEndereco, chaveLugar, coordenadaNoTexto, ruaENumero, semLink, soLink} from './texto';
 import type {Estado, ItemDaParada, Parada, Precisao} from './tipos';
 
@@ -81,6 +82,8 @@ export interface ResumoPlanilha {
   semNumero?: number;
   numerados?: number;
   viraramAds?: number;
+  // o plano da gaiola escolhido junto: quantos números vieram dele (planoDaGaiola.ts)
+  doPlano?: NumerosDoPlano;
 }
 
 export function adicionarDaPlanilha(
@@ -98,9 +101,9 @@ export function adicionarDaPlanilha(
   // o ponto de cada linha fica no pacote: o pino é o da primeira, e o de um pacote tirado dele pode ser outro (umPacote.ts)
   const pontoDe = (it: ItemPlanilha) => it.lat != null && it.lng != null && !it.aproximada ? {lat: it.lat, lng: it.lng} : {};
   const semNumeroNele = arquivosSemNumero(itens);
-  const semNumero = (it: ItemPlanilha) => ehAdicional(it.parada) && semNumeroNele.has(it.arquivo);
-  const comoAds = (it: ItemPlanilha) => ehAdicional(it.parada) && !semNumeroNele.has(it.arquivo);
-  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), ...pontoDe(it)});
+  const semNumero = (it: ItemPlanilha) => ehAdicional(it.parada) && (!!it.semNumero || semNumeroNele.has(it.arquivo));
+  const comoAds = (it: ItemPlanilha) => ehAdicional(it.parada) && !semNumero(it);
+  const itemDe = (it: ItemPlanilha): ItemDaParada => ({tn: it.tn, texto: it.texto, bairro: it.bairro, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), ...(it.naGaiola ? {naGaiola: true} : {}), ...pontoDe(it)});
   const r: ResumoPlanilha = {novas: 0, juntas: 0, repetidas: 0, semPosicao: 0, longe: 0, lembradas: 0, noBairro: 0, aproximadas: 0, numeros: 0, confirmadas: 0, sugestoes: 0, genericas: 0};
   const rotaDe = (it: ItemPlanilha) => it.at || `${it.arquivo}:${agora}`;
   for (const it of itens) {
@@ -126,7 +129,7 @@ export function adicionarDaPlanilha(
     if (existentes.has(chave)) { r.repetidas++; continue; }
     const temCoord = it.lat != null;
     const p: Parada = {
-      id: novoId(), area: e.areaAtual, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), texto: it.texto, bairro: it.bairro, rota: rotaDe(it), pacotes: it.tn ? [it.tn] : [],
+      id: novoId(), area: e.areaAtual, ml: it.ml, stop: numeroDaParada(it.parada), adicional: comoAds(it), ...(semNumero(it) ? {semNumero: true} : {}), ...(it.naGaiola ? {naGaiola: true} : {}), texto: it.texto, bairro: it.bairro, rota: rotaDe(it), pacotes: it.tn ? [it.tn] : [],
       unidades: null, comercial: false, lat: temCoord ? it.lat : null, lng: temCoord ? it.lng : null,
       exibido: !temCoord ? '' : it.aproximada ? 'Posição da planilha com poucas casas decimais: pode errar em até 1 km' : 'Posição da planilha',
       precisao: !temCoord ? 'pendente' : it.aproximada ? 'aproximada' : 'planilha', candidatos: [], entregue: false,
@@ -169,7 +172,7 @@ const HERDADA: ReadonlySet<Precisao> = new Set<Precisao>(['confirmado', 'lembrad
 export function separarParada(e: Estado, p: Parada): Parada[] {
   const itens = p.itens;
   if (p.entregue || !itens || itens.length < 2) return [];
-  const doItem = (it: ItemDaParada) => ({texto: it.texto, bairro: it.bairro ?? p.bairro, ml: it.ml, stop: it.stop, adicional: it.adicional, semNumero: it.semNumero, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
+  const doItem = (it: ItemDaParada) => ({texto: it.texto, bairro: it.bairro ?? p.bairro, ml: it.ml, stop: it.stop, adicional: it.adicional, semNumero: it.semNumero, naGaiola: it.naGaiola, pacotes: it.tn ? [it.tn] : [], unidades: null, separada: true});
   const novas = itens.slice(1).map(it => {
     const {itens: _, reclamacoes: __, ...resto} = p;
     return {...resto, id: novoId(), candidatos: [...p.candidatos], ...doItem(it)} as Parada;
@@ -259,8 +262,15 @@ export function juntarDeNovo(e: Estado, p: Parada, antes: Parada, novas: Parada[
 }
 
 // Sem prometer que a Shopee já numerou: a planilha do Marcus de 28/12 só veio numerada na segunda vez.
-export function textoDaReleitura(r: Pick<ResumoPlanilha, 'semNumero' | 'numerados' | 'viraramAds'>): string {
-  return (r.semNumero ? ' A planilha veio sem número de parada: as entregas ficam sem número, não como ADS. Se a Shopee já tiver numerado, baixe de novo e leia por cima: os números entram sem tirar nada da rota.' : '')
+export function textoDaReleitura(r: Pick<ResumoPlanilha, 'semNumero' | 'numerados' | 'viraramAds' | 'doPlano'>): string {
+  const p = r.doPlano;
+  // com números vindos do plano, a ordem já veio dele: o pedido de baixar de novo fica para quando ele não casou nenhum
+  const doPlano = !p ? '' : p.deFora ? ' O plano da gaiola ficou de fora: a planilha já tem os números de parada.'
+    : !p.numeradas ? ' O plano da gaiola não tem nenhum pacote desta planilha: deve ser de outra gaiola.'
+      : ` ${p.numeradas} com o número de parada do plano da gaiola.`
+        + (p.foraDoPlano ? ` ${p.foraDoPlano} não estão no plano: ficam sem número.` : '')
+        + (p.ambiguas ? ` ${p.ambiguas} com dois números diferentes no plano: ficam sem número.` : '');
+  return doPlano + (r.semNumero && !p?.numeradas ? ' A planilha veio sem número de parada: as entregas ficam sem número, não como ADS. Se a Shopee já tiver numerado, baixe de novo e leia por cima: os números entram sem tirar nada da rota.' : '')
     + (r.numerados ? ` ${r.numerados} pacote(s) receberam o número de parada da planilha nova.` : '')
     + (r.viraramAds ? ` ${r.viraramAds} pacote(s) sem número na planilha nova, que numera as outras: são ADS.` : '');
 }

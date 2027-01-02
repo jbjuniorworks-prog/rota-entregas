@@ -24,12 +24,13 @@ function tirar(e: Estado, p: Parada, i: number): {q: Parada; item: ItemDaParada;
   const {itens: _i, reclamacoes: _r, portaAntes: _a, portaVerificada: _v, ...resto} = p;
   const q: Parada = {
     ...resto, id: novoId(), candidatos: [...p.candidatos], texto: item.texto, bairro: item.bairro ?? p.bairro, ml: item.ml,
-    stop: item.stop, adicional: item.adicional, semNumero: item.semNumero, pacotes: item.tn ? [item.tn] : [], unidades: null, separada: true,
+    stop: item.stop, adicional: item.adicional, semNumero: item.semNumero, naGaiola: item.naGaiola, pacotes: item.tn ? [item.tn] : [], unidades: null, separada: true,
   };
   const primeira = ficam[0];
   Object.assign(p, {
     texto: primeira.texto, bairro: primeira.bairro ?? p.bairro, ml: primeira.ml,
     stop: ficam.find(x => x.stop)?.stop ?? null, adicional: ficam.some(x => x.adicional), semNumero: ficam.some(x => x.semNumero) || undefined,
+    naGaiola: ficam.every(x => x.naGaiola) || undefined,
     pacotes: (p.pacotes || []).filter(t => t !== item.tn), unidades: ficam.length > 1 ? ficam.length : null,
   });
   if (ficam.length > 1) p.itens = ficam;

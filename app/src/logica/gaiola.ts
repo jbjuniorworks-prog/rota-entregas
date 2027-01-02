@@ -22,13 +22,14 @@ interface Linha {
   texto: string;
   ml: string | null;
   stop: string | null;
+  naGaiola?: boolean;
 }
 
 // Cada pacote da parada, com o número que a planilha deu a ele. A parada de um pacote só não
 // guarda a lista: o número é o dela.
 const pacotesDa = (p: Parada): Linha[] => p.itens?.length
   ? p.itens
-  : (p.pacotes?.length ? p.pacotes : [null]).map(tn => ({tn, texto: p.texto, ml: p.ml, stop: p.stop ?? null}));
+  : (p.pacotes?.length ? p.pacotes : [null]).map(tn => ({tn, texto: p.texto, ml: p.ml, stop: p.stop ?? null, naGaiola: p.naGaiola}));
 
 export function foraDaGaiola(paradas: Parada[]): ForaDaGaiola[] {
   // por planilha: a segunda do dia, sem sequência, não faz os pacotes da primeira parecerem de fora
@@ -40,7 +41,8 @@ export function foraDaGaiola(paradas: Parada[]): ForaDaGaiola[] {
   }
   const saida: ForaDaGaiola[] = [];
   for (const linhas of porRota.values()) {
-    const sem = linhas.filter(({l}) => !l.ml && !l.stop);
+    // o que o plano da gaiola traz com dois números está na gaiola, só não tem número (planoDaGaiola.ts)
+    const sem = linhas.filter(({l}) => !l.ml && !l.stop && !l.naGaiola);
     if (sem.length / linhas.length > PLANILHA_SEM_SEQUENCIA) continue;
     for (const {p, l} of sem) if (!p.entregue) saida.push({tn: l.tn!, parada: p.id, texto: l.texto, bairro: p.bairro || ''});
   }
