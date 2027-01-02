@@ -269,7 +269,7 @@ test.describe('corrigir pela localização do motorista', () => {
   test('porta confirmada pergunta antes de arrumar; recusando, nada muda', async ({page}) => {
     let aceitar = false;
     const perguntas: string[] = [];
-    page.on('dialog', d => { perguntas.push(d.message()); aceitar ? d.accept() : d.dismiss(); });
+    page.on('dialog', d => { perguntas.push(d.message()); if (aceitar) d.accept(); else d.dismiss(); });
     await abrir(page);
     await carregar(page, ROTA_A);
     const antes = await page.evaluate(t => {
@@ -357,6 +357,64 @@ test.describe('corrigir pela localização do motorista', () => {
     await aba(page, '3. Rota');
     await expect(page.getByRole('button', {name: 'Melhor caminho'})).toBeVisible();
     await expect(page.locator('[data-folha="proxima"]')).toHaveCount(0);
+  });
+
+  // Celular de teste, 22/12: o endereço colado depois de montar, que não foi achado, não entra na rota. Removê-lo
+  // desmontava a rota inteira, e montar de novo precisa de rede.
+  test('remover uma parada que não está na rota deixa a rota montada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const proxima = await page.locator('.proxima .endereco').innerText();
+    await colar(page);
+    await page.getByLabel(/Endereços da área/).fill('Rua Teste Que Nao Existe 7, CEP 49000-999');
+    await page.getByRole('button', {name: /^Adicionar em/}).click();
+    await expect.poll(() => page.evaluate(() => {
+      const e = JSON.parse(localStorage.getItem('rota-entregas-v2')!);
+      const q = e.paradas.find((x: any) => x.texto.startsWith('Rua Teste Que Nao Existe'));
+      return q && q.lat == null && !e.rota.areas.some((a: any) => a.ordem.includes(q.id)) ? q.id : null;
+    }), {timeout: 40_000}).not.toBeNull();
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').filter({hasText: 'Rua Teste Que Nao Existe'});
+    await cartao.locator('.topo').click();
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await expect(page.locator('[data-item]').filter({hasText: 'Rua Teste Que Nao Existe'})).toHaveCount(0);
+    await aba(page, '3. Rota');
+    await expect(page.locator('[data-folha="proxima"] .endereco'), 'a rota continua montada').toHaveText(proxima);
+  });
+
+  // Celular de teste, 22/12: remover não dizia nada nem tinha volta. Um toque errado num cartão aberto apagava a
+  // entrega e, se ela estava na rota, a rota inteira, que só se monta de novo com rede.
+  test('o Desfazer do remover devolve a parada', async ({page}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').first();
+    const id = await cartao.getAttribute('data-item');
+    await cartao.locator('.topo').click();
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await expect(page.locator(`[data-item="${id}"]`)).toHaveCount(0);
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await expect(page.locator(`[data-item="${id}"]`)).toHaveCount(1);
+  });
+
+  test('o Desfazer do remover devolve a rota montada, sem rede', async ({page, context}) => {
+    page.on('dialog', d => d.accept());
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const proxima = await page.locator('.proxima .endereco').innerText();
+    await aba(page, '2. Conferir');
+    const cartao = page.locator('[data-item]').first();
+    await cartao.locator('.topo').click();
+    await context.setOffline(true);
+    await cartao.getByRole('button', {name: /Remover/}).click();
+    await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+    await aba(page, '3. Rota');
+    await expect(page.locator('[data-folha="proxima"] .endereco'), 'a rota volta como estava').toHaveText(proxima);
   });
 });
 
@@ -650,7 +708,7 @@ test('"Sem N" guarda a porta para os outros como o S/N, e sem número o aviso di
   await clicarMapa(page, -10.9412, -37.0456);
   await expect(aviso(page)).toContainText('guardado para as próximas rotas');
   const correcoes = () => nuvem.pedidos.filter(p => p.caminho === 'correcoes' && p.metodo === 'POST').flatMap(p => p.corpo as Record<string, unknown>[]);
-  await expect.poll(() => correcoes().map(c => c.chave_lugar)).toContain('49000413|sn');
+  await expect.poll(() => correcoes().map(c => c.chave_lugar)).toContain('49000413|sn|invasao rua b proximo casa 26');
 
   await linhaDe(page, 'Travessa Teste Outra', 'Marcar no mapa').getByRole('button', {name: 'Marcar no mapa'}).click();
   await clicarMapa(page, -10.9420, -37.0460);
@@ -721,6 +779,52 @@ test('link do Maps sem posição no Editar não mexe no endereço, no pino nem n
   await linhaDe(page, RUA_D, 'Editar').getByRole('button', {name: 'Editar'}).click();
   await expect(aviso(page)).toContainText('Seu endereço não foi alterado');
   expect({parada: await paradaQueComeca(page, RUA_D), memoria: await page.evaluate(() => localStorage.getItem('rota-entregas-posicoes'))}).toEqual(antes);
+});
+
+// Celular de teste, 22/12: no Editar, um endereço novo que a busca não acha apagava a posição que a parada já tinha (a
+// porta que ele marcou), e ela saía da rota como "Não encontrado". Agora o pino fica onde estava, a parada fica à
+// espera de outra busca, e o Desfazer do aviso volta o endereço de antes.
+const NAO_EXISTE = 'Rua Inventada Que Não Existe, 5';
+const FIM_DA_BUSCA = /Pronto\.|Não achei|Falhou/;
+
+async function editarParaNaoAchar(page, rede: 'responde vazio' | 'fora') {
+  await abrir(page);
+  await carregar(page, ROTA_A);
+  await corrigirRuaD(page);
+  await expect(aviso(page)).toContainText('guardado para as próximas rotas');
+  const antes = await paradaQueComeca(page, RUA_D);
+  expect(antes.precisao).toBe('manual');
+  await page.route('**://nominatim.openstreetmap.org/**', r => rede === 'fora' ? r.abort()
+    : r.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: '[]'}));
+  page.on('dialog', d => d.type() === 'prompt' ? d.accept(NAO_EXISTE) : d.dismiss());
+  await linhaDe(page, RUA_D, 'Editar').getByRole('button', {name: 'Editar'}).click();
+  await expect(aviso(page)).toContainText(FIM_DA_BUSCA);
+  return antes;
+}
+
+test('no Editar, o endereço novo que a busca não acha deixa o pino onde estava, à espera de outra busca', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  expect(await paradaQueComeca(page, NAO_EXISTE)).toMatchObject({lat: antes.lat, lng: antes.lng, precisao: 'pendente'});
+});
+
+test('no Editar, o endereço novo que a busca não achou volta pelo Desfazer do aviso', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+  await expect.poll(() => paradaQueComeca(page, RUA_D)).toEqual(antes);
+});
+
+test('a parada que o Editar deixou à espera, buscada de novo sem achar, continua com o pino', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'responde vazio');
+  await aba(page, '2. Conferir');
+  await page.getByRole('button', {name: 'Buscar 1 sem posição'}).click();
+  await expect(aviso(page)).toContainText('Pronto!');
+  expect(await paradaQueComeca(page, NAO_EXISTE)).toMatchObject({lat: antes.lat, lng: antes.lng});
+});
+
+test('sem rede, o Editar deixa o pino onde estava, e o Desfazer do aviso volta o endereço de antes', async ({page}) => {
+  const antes = await editarParaNaoAchar(page, 'fora');
+  await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+  await expect.poll(() => paradaQueComeca(page, RUA_D)).toEqual(antes);
 });
 
 // E o OK sem mudar nada buscava de novo: a busca passava por cima da porta verificada da nuvem.
@@ -859,6 +963,46 @@ test.describe('porta verificada depois da rota montada', () => {
     const rota = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).rota);
     expect(rota.areas.map((a: any) => a.ordem), 'a ordem só muda quando ele refaz').toEqual(ordem);
     expect(rota.desatualizada).toBe(true);
+  });
+
+  // Celular de teste, 21/12: a barra ficou mais de 5 min em cima do mapa, sem ×, dizendo "o pino vai para lá" com o
+  // pino parado. O × fecha sem mexer no pino, e a barra só volta com outra porta.
+  test('o × fecha a barra sem mexer no pino, e ela não volta para a mesma porta', async ({page, nuvem}) => {
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const antes = await flores(page);
+    let perguntas = 0;
+    nuvem.rpc = {posicoes: () => { perguntas++; return [{chave_lugar: CHAVE, ...PORTA, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false}]; }};
+    await voltarParaOApp(page, 2);
+    const barra = page.locator('[data-pinos-novos]');
+    await expect(barra).toContainText('O Atualizar leva o pino até lá');
+    await barra.locator('[data-fechar-pinos]').click();
+    await expect(barra).toHaveCount(0);
+    expect(await flores(page)).toMatchObject({lat: antes.lat, lng: antes.lng, precisao: antes.precisao});
+    // a nuvem responde a mesma porta de novo: a barra não volta
+    const jaPerguntou = perguntas;
+    await voltarParaOApp(page, 2);
+    await expect.poll(() => perguntas, 'perguntou de novo à nuvem').toBeGreaterThan(jaPerguntou);
+    await page.waitForTimeout(800);
+    await expect(barra).toHaveCount(0);
+  });
+
+  test('fechada a barra, outra porta verificada a abre de novo', async ({page, nuvem}) => {
+    const OUTRA = '49000199|49';
+    await abrir(page);
+    await carregar(page, ROTA_A);
+    await montar(page);
+    const ruaD = await page.evaluate(() => JSON.parse(localStorage.getItem('rota-entregas-v2')!).paradas.find((x: any) => x.texto.startsWith('Rua D, 49')));
+    const flores900 = {chave_lugar: CHAVE, ...PORTA, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false};
+    nuvem.rpc = {posicoes: [flores900]};
+    await voltarParaOApp(page, 2);
+    const barra = page.locator('[data-pinos-novos]');
+    await barra.locator('[data-fechar-pinos]').click();
+    await expect(barra).toHaveCount(0);
+    nuvem.rpc = {posicoes: [flores900, {chave_lugar: OUTRA, lat: ruaD.lat + 0.02, lng: ruaD.lng, situacao: 'confirmado', motoristas: 1, fonte: 'admin', minha: false}]};
+    await voltarParaOApp(page, 2);
+    await expect(barra).toContainText('Endereços verificados na nuvem para 2 entregas');
   });
 
   test('a porta verificada onde o pino já está entra sem barra', async ({page, nuvem}) => {

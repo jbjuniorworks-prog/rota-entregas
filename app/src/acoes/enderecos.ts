@@ -1,6 +1,6 @@
 ﻿import {operacoesDaPlanilha} from '../logica/fila';
 import {cidadeDaParada, haversine, levarGenericaAoBairro, levarGenericaParaARua, levarParaOCenso, marcarIsoladas, marcarPontoGenerico, mediana, marcarNumerosIncoerentes, moverGenericasPeloBairro, moverParaOBairro, moverPeloBairro, voltarDoBairro} from '../logica/geo';
-import {adicionarDaPlanilha, adicionarLinhas, entregaDoEndereco, novoId, resumoPlanilha} from '../logica/importar';
+import {adicionarDaPlanilha, adicionarLinhas, entregaDoEndereco, novoId, resumoPlanilha, textoDaReleitura} from '../logica/importar';
 import {CORES, DA_PLANILHA} from '../logica/rotulos';
 import {medidor, montarEvento, origemDe, tipoDoArquivo, type OrigemLista} from '../logica/telemetria';
 import {decompor, ehLocalizacao, enderecosSemLink, extrairEnderecos, lerEdicao, ruaGenerica} from '../logica/texto';
@@ -10,11 +10,11 @@ import {lerArquivos, lerPlanilhas, separarPlanilhas} from '../servicos/arquivos'
 import {carregarAncorasDeCep} from '../servicos/base';
 import {centroDaCidade, centroDoBairro, geocodificar, usarRegiao} from '../servicos/geocodificacao';
 import {corretorDeNomes, enderecoDoIbge, nomeCorrigidoPeloCenso, portaNoBairroDoIbge, portasDaRuaNoIbge, portasDoCep, ruaNoIbge, tabela} from '../servicos/ibge';
-import {avisoLongeDoCep, marcarLongeDoCep} from '../logica/longeDoCep';
+import {avisoLongeDoCep, levarLongeDeTudoAoCenso, marcarLongeDoCep, pontoDaPlanilha} from '../logica/longeDoCep';
 import {nuvem} from '../servicos/nuvem';
 import {desatualizarRota, e, enviarFila, fila, invalidarRota, memoria, ui} from './base';
-import {irPara} from './navegacao';
-import {avisoCompartilhadas, consultarCompartilhadas, moverPino, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
+import {abrir, irPara} from './navegacao';
+import {avisoCompartilhadas, consultarCompartilhadas, moverPino, posicionar, escolherEntregaDoLocal, focar, guardarLocalSemRota, lerLinkDoMapa, levarAoLocal, oferecerLocalGuardado, separarAsConhecidas} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {montarRota} from './rota';
 import {semRecarregar} from './versao';
@@ -28,7 +28,7 @@ export async function garantirRegiao(): Promise<void> {
     try {
       const c = await centroDaCidade(cidade);
       if (c) est.regiao = {nome: cidade, lat: c.lat, lng: c.lng, raio: RAIO_REGIAO};
-    } catch {}
+    } catch { /* sem rede ou sem a cidade no mapa: fica sem a região, como antes */ }
   }
   if (!cidade && (!est.regiao || est.regiao.nome !== 'entregas')) {
     const comLocal = est.paradas.filter(p => p.lat != null && p.lng != null);
@@ -48,16 +48,20 @@ export function centroDasEntregas() {
   return r ? {lat: r.lat, lng: r.lng} : null;
 }
 
-export async function buscarParada(p: Parada) {
-  if (memoria.aplicar(p)) return;
-  await garantirRegiao();
+// `naoAchou`: o que fica da que a busca não achou e não tinha posição. A busca sozinha da volta da rede deixa
+// pendente, na lista do "Buscar sem posição" (dono, 23/12); as outras buscas dão "Não encontrado", como sempre.
+export async function buscarParada(p: Parada, naoAchou: 'nao' | 'pendente' = 'nao') {
+  if (memoria.aplicar(p)) { delete p.semResposta; return; }
   // Enquanto a busca anda, ele pode marcar a porta no mapa, e a resposta que chega depois não passa
   // por cima da marcação dele. Numa lista de 60 a busca leva mais de um minuto; um teste que
   // falhou uma vez em 09/10 mostrou a resposta atrasada apagando o "Local definido".
   const marcouNoMeio = () => p.precisao !== 'pendente';
   try {
+    await garantirRegiao();
     const cands = await geocodificar(p.texto, {cidade: p.cidade || e().cidade, perto: centroDasEntregas(), bairro: p.bairro || ''});
     if (marcouNoMeio()) return;
+    // a busca respondeu: achando ou não, não há mais o que buscar sozinho quando a rede voltar
+    delete p.semResposta;
     p.candidatos = cands;
     // A linha do Mercado Livre com o cartão fechado vem só "Avenida Tal 184": sem CEP e sem
     // bairro, `chaveLugar` devolve null e a marcação que o motorista faz na porta não tem onde
@@ -71,12 +75,57 @@ export async function buscarParada(p: Parada) {
       if (memoria.aplicar(p, cands[0])) return;
     }
     if (cands.length) Object.assign(p, {lat: cands[0].lat, lng: cands[0].lng, exibido: cands[0].exibido, precisao: cands[0].precisao, fonte: cands[0].fonte});
+    // A que já tinha posição (o Editar trocou o texto) não perde o pino porque o texto novo não foi achado: apagava a
+    // porta que ele tinha marcado e tirava a parada da rota (celular de teste, 22/12). Fica onde estava, à espera de
+    // outra busca, e o Desfazer do Editar volta o texto.
+    else if (p.lat != null && p.lng != null) return;
+    else if (naoAchou === 'pendente') return;
     else Object.assign(p, {lat: null, lng: null, exibido: '', precisao: 'nao', fonte: 'nao achou'});
   } catch (err) {
     if (marcouNoMeio()) return;
     p.precisao = 'pendente';
+    p.semResposta = {tentativas: p.semResposta?.tentativas ?? 0};
     throw err;
   }
+}
+
+// A busca sozinha quando a rede volta (dono, 23/12: a pendente por falta de rede ficava sem local até alguém notar no
+// Admin). Espera a rede firmar: o sinal que oscila várias vezes em poucos segundos é uma volta só. Cada parada tem
+// poucas tentativas, para não martelar a busca a cada oscilação; passado o limite, fica para o "Buscar sem posição".
+const ESPERA_DA_REDE = 5000;
+const TENTATIVAS_SOZINHA = 3;
+let esperaDaRede: ReturnType<typeof setTimeout> | null = null;
+let buscandoSozinha = false;
+
+export function buscarAoVoltarARede() {
+  if (esperaDaRede) clearTimeout(esperaDaRede);
+  esperaDaRede = setTimeout(() => { esperaDaRede = null; void buscarSemRespostaSozinha(); }, ESPERA_DA_REDE);
+}
+
+async function buscarSemRespostaSozinha() {
+  if (!navigator.onLine || buscandoSozinha || ui.ocupado) return;
+  const alvo = e().paradas.filter(p => p.precisao === 'pendente' && !p.entregue && (p.semResposta?.tentativas ?? TENTATIVAS_SOZINHA) < TENTATIVAS_SOZINHA);
+  if (!alvo.length) return;
+  buscandoSozinha = true;
+  let achadas = 0;
+  try {
+    for (const p of alvo) {
+      // a rede caiu de novo, ou a lista começou a ser buscada pelo botão: o resto fica para a próxima volta
+      if (!navigator.onLine || ui.ocupado) break;
+      if (loja.parada(p.id) !== p || p.precisao !== 'pendente' || !p.semResposta) continue;
+      p.semResposta.tentativas++;
+      try { await buscarParada(p, 'pendente'); } catch { /* sem resposta de novo: conta a tentativa e segue */ }
+      if (p.precisao !== 'pendente') achadas++;
+    }
+  } finally {
+    buscandoSozinha = false;
+  }
+  if (achadas) {
+    desatualizarRota(true);
+    status(achadas === 1 ? 'A rede voltou, e o endereço que faltava foi achado no mapa: confira o pino.'
+      : `A rede voltou, e ${achadas} endereços que faltavam foram achados no mapa: confira os pinos.`, 6000);
+  }
+  loja.mudou();
 }
 
 export async function buscarPendentes(resumoAntes = '', origem: OrigemLista = 'de_novo') {
@@ -110,7 +159,14 @@ export async function buscarPendentes(resumoAntes = '', origem: OrigemLista = 'd
   guardarBuscaDaLista(alvo, achadas, origem);
   registrarComoFicou();
   enviarFila();
-  status((resumoAntes ? `${resumoAntes} Busca dos sem posição: ${resultado}` : resultado) + comp, resumoAntes || comp ? 15000 : longe ? 8000 : 4000);
+  // A que a busca não achou fica fora da rota e não tem pino: só aparecia no "1" vermelho do Mais (celular de teste,
+  // 22/12). O aviso diz quantas, e o botão leva direto a marcar a posição (uma) ou à lista delas (várias).
+  const sem = alvo.filter(p => p.lat == null && !p.entregue && loja.parada(p.id) === p);
+  const semTexto = sem.length ? ` ${sem.length} sem local, fora da rota${sem.length === 1 ? ': marque no mapa.' : '.'}` : '';
+  const irAs = sem.length === 1 ? {rotulo: 'Marcar no mapa', fazer: () => posicionar(sem[0].id)}
+    : sem.length ? {rotulo: 'Ver', fazer: () => abrir({tela: 'rota', pino: null, folha: 'lista'})} : null;
+  status((resumoAntes ? `${resumoAntes} Busca dos sem posição: ${resultado}` : resultado) + semTexto + comp,
+    resumoAntes || comp || sem.length ? 15000 : longe ? 8000 : 4000, null, irAs);
 }
 
 // O registro desta busca (026), só com números. Vai com o id de quem buscou: se outra conta entrar
@@ -125,7 +181,7 @@ function guardarBuscaDaLista(alvo: Parada[], achadas: Map<string, Ponto | null>,
       id: crypto.randomUUID(), motorista, origem, quando: new Date(), versao: __VERSAO__.id, paradas: e().paradas.length,
       pendentes: alvo.map(p => ({id: p.id, achada: achadas.get(p.id) || null, lat: p.lat, lng: p.lng, fonte: p.fonte})), medicao,
     }));
-  } catch {}
+  } catch { /* o registro da busca é medição nossa: falhar não pode atrapalhar a busca */ }
 }
 
 // As longe da planilha, e o ponto genérico que nem o censo nem as outras entregas do bairro
@@ -142,7 +198,7 @@ async function levarAoBairroPeloMapa(soGenericas = false): Promise<{longe: numbe
       const c = await centroDoBairro(p.bairro!, cidadeDaParada(p, e().cidade));
       if (!c || haversine(c, centro) >= 20000) continue;
       if (p.pontoGenerico) { levarGenericaAoBairro(p, c); n.genericas++; } else { moverParaOBairro(p, c, p.bairro!); n.longe++; }
-    } catch {}
+    } catch { /* o bairro não veio: esta fica onde está, e as outras seguem */ }
   }
   if (n.longe || n.genericas) desatualizarRota(true);
   return n;
@@ -151,7 +207,7 @@ async function levarAoBairroPeloMapa(soGenericas = false): Promise<{longe: numbe
 // Antes da nuvem: a porta que alguém já entregou passa por cima do censo também.
 // As refinadas andam poucos metros: a sequência e o tempo da rota continuam valendo, e a barra de
 // "as posições mudaram, refazer rota" seria barulho, ainda mais ao abrir o app no meio do dia.
-async function conferirComOCenso(): Promise<{levadas: number; refinadas: number; genericas: number; foraDoCep: number; longeDoCep: number}> {
+async function conferirComOCenso(): Promise<{levadas: number; refinadas: number; genericas: number; foraDoCep: number; longeDoCep: number; longeDeTudo: number}> {
   const {levadas, refinadas, genericas, foraDoCep} = await levarParaOCenso(e().paradas, e().cidade,
     {porta: (cep, numero, cidade) => enderecoDoIbge(cep, numero, cidade, true), rua: portasDaRuaNoIbge, cep: portasDoCep,
       existe: ruaNoIbge, noBairro: portaNoBairroDoIbge});
@@ -168,7 +224,12 @@ async function conferirComOCenso(): Promise<{levadas: number; refinadas: number;
     const t = await tabela(cidade).catch(() => null);
     if (t) longeDoCep += marcarLongeDoCep(ps, t).length;
   }
-  return {levadas: levadas.length, refinadas: refinadas.length, genericas: genericas.length, foraDoCep: foraDoCep.length, longeDoCep};
+  // longe do resto da rota e longe do próprio CEP: a porta do censo do CEP e do número, a vizinha mais perto se o
+  // número exato não estiver lá (logica/longeDoCep.ts)
+  const longeDeTudo = await levarLongeDeTudoAoCenso(e().paradas, (p, cep, numero) => enderecoDoIbge(cep, numero, cidadeDaParada(p, e().cidade)));
+  if (longeDeTudo.length) desatualizarRota(true);
+  return {levadas: levadas.length, refinadas: refinadas.length, genericas: genericas.length,
+    foraDoCep: foraDoCep.length + longeDeTudo.length, longeDoCep: longeDoCep - longeDeTudo.length, longeDeTudo: longeDeTudo.length};
 }
 
 // O ponto que a planilha repete para vários bairros: a porta do censo, se ele tem; senão a rua,
@@ -184,13 +245,15 @@ async function genericasNoLugar(): Promise<number> {
     try {
       const [c] = await geocodificar(p.texto, {cidade: cidadeDaParada(p, e().cidade), perto: centroDasEntregas(), bairro: p.bairro || ''});
       if (c && NA_RUA.has(c.precisao)) { levarGenericaParaARua(p, c); n++; }
-    } catch {}
+    } catch { /* a busca falhou: esta fica no bairro, e as outras seguem */ }
   }
   n += moverGenericasPeloBairro(e().paradas).length;
   if (n) desatualizarRota(true);
   return n;
 }
 const NA_RUA: ReadonlySet<Precisao> = new Set<Precisao>(['exato', 'bom', 'rua', 'censo']);
+// a posição que veio de alguém que esteve lá: o motorista (GPS, mapa, link), a entrega verificada, o Admin
+const FIRMES: ReadonlySet<Precisao> = new Set<Precisao>(['manual', 'confirmado', 'lembrado', 'estimado']);
 
 // A "Não encontrado" de uma leitura de antes da correção de nomes (11/10) ficava assim para sempre: a
 // busca só volta a ela se alguém editar o texto. Ao abrir, a que o censo sabe corrigir é buscada de
@@ -227,7 +290,8 @@ export async function conferirComOCensoAoAbrir() {
     deVolta ? `${deVolta} parada(s) de um grupo longe do resto da rota voltaram para a posição da planilha.` : '',
     paraOBairro ? `${paraOBairro} parada(s) longe das outras do mesmo bairro, levada(s) para o meio delas: confira no local.` : '',
   ].filter(Boolean).join(' ');
-  if (!e().paradas.some(p => (p.precisao === 'planilha' || p.pontoGenerico) && !p.entregue)) {
+  // a longe das outras entregas também é ponto da planilha: sem ela aqui, a rota só com essa pulava o censo ao abrir
+  if (!e().paradas.some(p => (p.precisao === 'planilha' || p.pontoGenerico || (p.precisao === 'longe' && pontoDaPlanilha(p))) && !p.entregue)) {
     if (deVolta || numerosMudaram || paraOBairro) loja.mudou();
     if (avisoDeVolta) status(avisoDeVolta, 8000);
     return;
@@ -258,6 +322,8 @@ async function importarPlanilhas(files: Blob[]) {
   resumo.censo = censo.levadas;
   resumo.foraDoCep = censo.foraDoCep;
   resumo.longeDoCep = censo.longeDoCep;
+  // a levada para a porta do censo já não está longe: o resumo não manda conferir o pino dela antes de sair
+  if (resumo.longe) resumo.longe = Math.max(0, resumo.longe - censo.longeDeTudo);
   const pelaRuaOuBairro = await genericasNoLugar();
   const peloMapa = await levarAoBairroPeloMapa();
   resumo.noBairro += peloMapa.longe;
@@ -267,6 +333,9 @@ async function importarPlanilhas(files: Blob[]) {
   const comp = await consultarCompartilhadas();
   resumo.confirmadas = comp.confirmadas;
   resumo.estimadas = comp.estimadas;
+  resumo.separadasSozinhas = comp.separadasSozinhas;
+  resumo.emprestadas = comp.emprestadas;
+  resumo.peloNome = comp.peloNome;
   // a que a memória trouxe e a nuvem verificou já sai como verificada: não repete como corrigida
   resumo.lembradas = Math.max(0, resumo.lembradas - comp.lembradasVerificadas);
   resumo.sugestoes = comp.sugestoes;
@@ -348,7 +417,7 @@ async function lerCompartilhado() {
       else files.push(await r.blob());
       await cache.delete(req);
     }
-  } catch {}
+  } catch { /* sem o cache do compartilhamento: segue com o que já leu */ }
   // tira o ?compartilhado da barra sem apagar o passo do voltar que está nesta entrada: com null,
   // fechar o menu caía num estado vazio, e o app avisava que ia sair
   history.replaceState(history.state, '', location.pathname);
@@ -402,7 +471,7 @@ async function lerCompartilhado() {
     // levava para o Início, com a rota inteira carregada; pelo botão da planilha o app ficava e contava as repetidas.
     if (!linhas.length && daPlanilha && !(daPlanilha.novas + daPlanilha.juntas) && daPlanilha.repetidas) {
       irPara('rota');
-      status(`Essa planilha já está carregada: as ${daPlanilha.repetidas} entrega(s) dela já estão na rota.`, 8000);
+      status(`Essa planilha já está carregada: as ${daPlanilha.repetidas} entrega(s) dela já estão na rota.${textoDaReleitura(daPlanilha)}`, 8000);
       return;
     }
     if (!linhas.length && !(daPlanilha && daPlanilha.novas + daPlanilha.juntas)) {
@@ -459,6 +528,9 @@ export async function adicionarTexto(texto: string) {
 export async function editar(p: Parada) {
   const ed = lerEdicao(p.texto, prompt('Corrija o endereço, ou cole o link do mapa para arrumar só a posição:', p.texto));
   if (ed.tipo === 'nada') return;
+  // O Editar fica no Conferir: levava ao mapa sem dizer nada, e ele perdia o lugar na lista (celular de teste, 22/12).
+  // O pino fica a um toque, no aviso.
+  const verNoMapa = {rotulo: 'Ver no mapa', fazer: () => focar(p.id)};
   // Consertar uma parada que já está na lista é por aqui, não por "Adicionar": colar o link no
   // Editar tinha de valer igual, senão a coordenada que ele foi buscar no mapa não tem porta de
   // entrada nenhuma para o que já foi lido.
@@ -467,29 +539,63 @@ export async function editar(p: Parada) {
     // com ou sem texto em volta do link — como já faz o link colado em Endereços. Antes o que
     // sobrava virava o endereço, e colar só o link deixava a parada sem nome e sem chave para
     // guardar a porta.
-    moverPino(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa');
-    focar(p.id);
+    moverPino(p, ed.lat, ed.lng, 'Local colado do mapa', 'Local que você colou do mapa', verNoMapa);
     return;
   }
   if (ed.tipo === 'link sem posicao') {
     status('Não foi possível obter a posição desse link. Seu endereço não foi alterado. Para arrumar o pino, use "Marcar no mapa" ou, na porta, "Estou aqui".', 9000);
     return;
   }
+  const antes = {texto: p.texto, lat: p.lat, lng: p.lng, exibido: p.exibido, precisao: p.precisao, fonte: p.fonte, bairro: p.bairro, candidatos: p.candidatos};
+  const tinhaPino = p.lat != null && p.lng != null;
   p.texto = ed.texto;
   p.precisao = 'pendente';
   desatualizarRota(true);
   loja.mudou();
   status('Buscando…');
-  try { await buscarParada(p); status('Pronto.', 1500); } catch (err) { status('Falhou: ' + (err as Error).message, 4000); }
+  // Sem achar o texto novo, ou sem rede, o endereço de antes volta pelo Desfazer, com a posição e a precisão dele.
+  const desfazer = () => {
+    if (loja.parada(p.id) !== p) return;
+    Object.assign(p, antes);
+    loja.mudou();
+    status('O endereço de antes voltou.', 3000);
+  };
+  const pinoFicou = tinhaPino ? ' O pino ficou onde estava.' : '';
+  try {
+    await buscarParada(p);
+    // pendente depois da busca: não achou o texto novo, e a posição de antes ficou (buscarParada)
+    if (p.precisao === 'pendente') status(`Não achei "${ed.texto}" no mapa.${pinoFicou} Em Conferir dá para buscar de novo.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
+    else status('Pronto.', 6000, null, p.lat != null ? verNoMapa : null);
+  } catch (err) {
+    // a porta que ele marcou, ou a verificada, não é trocada sem ele ver: essa fica para o "Buscar sem posição"
+    if (FIRMES.has(antes.precisao)) delete p.semResposta;
+    status(`Falhou: ${(err as Error).message}.${pinoFicou} O endereço novo fica para buscar depois, em Conferir.`, 10000, desfazer, tinhaPino ? verNoMapa : null);
+  }
   loja.mudou();
-  focar(p.id);
 }
 
 export function remover(p: Parada) {
   if (!confirm('Remover esta parada?')) return;
+  const onde = e().paradas.indexOf(p);
+  const antes = {rota: e().rota, pernas: e().pernas};
   e().paradas = e().paradas.filter(x => x.id !== p.id);
-  invalidarRota();
+  // A que não entrou na rota (sem posição, colada depois de montar) não muda a ordem de ninguém. Desmontar a rota por
+  // ela obrigava a montar de novo, e montar precisa de rede (celular de teste, 22/12).
+  const naRota = !!antes.rota?.areas.some(a => a.ordem.includes(p.id));
+  if (naRota) invalidarRota();
   loja.mudou();
+  // Removia calado e sem volta (celular de teste, 22/12): um toque errado apagava a entrega e, se ela estava na rota, a
+  // rota, que só se monta de novo com rede. O Desfazer devolve as duas sem rede.
+  status(naRota ? 'Parada removida. Sem ela, a rota precisa ser montada de novo.' : 'Parada removida.', 10000, () => {
+    if (loja.parada(p.id)) return;
+    e().paradas.splice(Math.min(onde, e().paradas.length), 0, p);
+    // a rota de antes volta só se nada montou outra nesse meio tempo; montada outra, ela fica, só envelhecida
+    if (naRota && !e().rota) { e().rota = antes.rota; e().pernas = antes.pernas; }
+    else if (naRota) desatualizarRota();
+    marcarIsoladas(e().paradas);
+    loja.mudou();
+    status(naRota ? 'Parada de volta, com a rota.' : 'Parada de volta.', 3000);
+  });
 }
 
 async function localPorTexto(pergunta: string, atual: string | undefined, naoAchou: string) {

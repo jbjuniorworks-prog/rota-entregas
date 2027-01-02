@@ -3,22 +3,26 @@ import {diaCurto, oQueFazerNoDiaNovo} from '../logica/diaNovo';
 import {backupRecente, CHAVES, estadoVazio, resetarDia} from '../logica/guarda';
 import {aplicarGrupos, circular, gruposValidos, tirarGrupos as tirarOsGrupos} from '../logica/grupos';
 import {juntarDeNovo, juntarEntregas, juntarSeparadas, novoId, separadasDoEndereco, separarEntregas, separarParada} from '../logica/importar';
+import {ondeEncaixar} from '../logica/encaixar';
 import {montarRota as calcularRota} from '../logica/montagem';
 import {linkWaze} from '../logica/otimizacao';
 import {hojeEmMaceio} from '../logica/painel';
 import {CORES} from '../logica/rotulos';
-import {faltaNaChave} from '../logica/texto';
+import {chaveDaParada, faltaNaChave} from '../logica/texto';
+import {voltarAPortaDoNumero} from '../logica/compartilhadas';
+import {nomeDoPacote, tirarParaDesfazer, tirarParaEntregar, voltarAoPino} from '../logica/umPacote';
 import type {Parada, Ponto} from '../logica/tipos';
 import {guarda, loja, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {nuvem} from '../servicos/nuvem';
 import {linhaDaRota, matriz} from '../servicos/ruas';
 import {contar, desatualizarRota, e, enviarFila, fila, memoria, ui} from './base';
-import {abrir, irPara, telaBase} from './navegacao';
+import {abrir, irPara, telaBase, trocar} from './navegacao';
 import {pedirLinhas, SEGUE_DAQUI, seguirDaqui, voltarOrdem} from './reorganizar';
-import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
+import {ARRUMAR_DE_LONGE, comMinhaPosicao, PINO_AQUI, porOPinoAqui, consultarCompartilhadas, desfazerJuntar, desfazerPorta, GPS_PASSAGEM, guardarPassagem, guardarPassagens, longeDemais, naoFoiNaPorta, portaDaEntrega} from './posicoes';
 import {registrarComoFicou} from './registro';
 import {aprenderEntrada} from './desvio';
+import {motivoSemGps} from '../logica/semGps';
 
 // Quando vale a posição que o mapa já vem seguindo, em vez de pedir uma nova ao GPS.
 const RECENTE = 30000;
@@ -73,7 +77,7 @@ export function gps(aindaVale: () => boolean = () => true): Promise<number | nul
       saidaDefinida(pos.coords.accuracy);
       ok(pos.coords.accuracy);
     }, err => {
-      status('Não consegui o GPS: ' + (err.code === 1 ? 'permissão negada. Libere a localização para este site.' : err.message), 5000);
+      status('Não consegui o GPS: ' + motivoSemGps(err), 5000);
       falha(err);
     }, {enableHighAccuracy: true, timeout: 20000});
   });
@@ -146,7 +150,7 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
   // e a de cima (verPinosNovos) é que diz se o pino dela é verificado.
   if (!entregue) { fila.soltar(p.id); desfazerPorta(p); delete p.portaVerificada; }
   // um pulso curto confirma o toque sem olhar a tela; o de 200 ms é o de "próxima a pé"
-  if (entregue) { try { navigator.vibrate?.(35); } catch {} }
+  if (entregue) { try { navigator.vibrate?.(35); } catch { /* aparelho sem vibração */ } }
   loja.mudou();
   if (entregue && avisarProxima) {
     const proxima = e().rota?.areas.flatMap(a => a.ordem).map(loja.parada).find(x => x && !x.entregue && x.lat != null);
@@ -156,7 +160,7 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
     status('Entregue.' + (mudou ? ' ' + SEGUE_DAQUI : '') + aPe, aPe || mudou ? 7000 : 6000, () => {
       status(desfeita('Entrega desfeita.', marcarEntregue(p, false, false, false)), 3000);
     });
-    if (aPe) { try { navigator.vibrate?.(200); } catch {} }
+    if (aPe) { try { navigator.vibrate?.(200); } catch { /* aparelho sem vibração */ } }
   }
   // por onde ele chegou, se não foi pelo fim da linha do app (044): antes de a porta andar para o GPS
   if (entregue) aprenderEntrada(p);
@@ -171,6 +175,18 @@ export function marcarEntregue(p: Parada, entregue: boolean, avisarProxima = tru
 }
 
 const desfeita = (texto: string, voltou: boolean) => texto + (voltou ? ' A ordem de antes voltou.' : '');
+
+// Pela busca do Conferir, passado o aviso. Pergunta antes: a porta que a entrega marcou volta junto, e entregar de novo
+// com o Entreguei aqui, longe da casa, marcaria a porta onde ele estiver.
+export function desfazerEntrega(p: Parada) {
+  if (!p.entregue) return;
+  if (!confirm(`Desfazer a entrega?
+
+${p.texto}
+
+Se ela marcou a porta, a porta volta também.`)) return;
+  status(desfeita('Entrega desfeita.', marcarEntregue(p, false, false, false)), 4000);
+}
 
 export function entregarTodas(ps: Parada[]) {
   const faltando = ps.filter(p => !p.entregue);
@@ -242,6 +258,9 @@ export async function separar(p: Parada) {
   const novas = separarParada(e(), p);
   if (!novas.length) return;
   const todas = [p, ...novas];
+  // O cartão do pino aberto guarda os ids que tinha: as novas ficavam de fora até fechar e abrir o pino (celular de
+  // teste, 22/12).
+  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino, ...novas.map(q => q.id)]});
   const onde = todas.map(q => `${q.lat},${q.lng}`);
   const juntar = () => {
     if (!juntarDeNovo(e(), p, antes, novas)) { status('Não dá para juntar de novo: uma delas já foi entregue.', 4000); return; }
@@ -257,6 +276,79 @@ export async function separar(p: Parada) {
   if (foram) status(`${separada} ${foram === 1 ? '1 já foi' : foram + ' já foram'} para a porta guardada do complemento.`, 10000, juntar);
 }
 
+// O ✓ de um pacote da parada juntada (João, 27/12): entrega só ele, num toque, sem Separar antes. A outra continua
+// aberta, e vai para o ponto dela na planilha quando a Shopee a pôs em outra parada, longe (umPacote.ts).
+export function entregarUmPacote(p: Parada, i: number) {
+  const antes = structuredClone(p);
+  const r = tirarParaEntregar(e(), p, i);
+  if (!r) return;
+  const {q, levadaM} = r;
+  // O cartão fica com o que está no pino: a que foi para o ponto dela sai dele (celular de teste, 27/12: ele
+  // continuava "Neste pino: 2 entregas", com ela dentro, a 423 m dali).
+  if (ui.pino?.includes(p.id)) trocar({pino: [...ui.pino.filter(id => !levadaM || id !== p.id), q.id]});
+  if (levadaM) desatualizarRota(true);
+  const daqui = marcarEntregue(q, true, false) ? ' ' + SEGUE_DAQUI : '';
+  const foi = levadaM ? ` ${maiuscula(nomeDoPacote(p))} foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : '';
+  status(`Entregue só ${nomeDoPacote(q)}.${foi}${daqui}`, 8000, () => {
+    const voltou = marcarEntregue(q, false, false, false);
+    if (!voltarAoPino(e(), p, antes, q, false)) { status(desfeita('Entrega desfeita.', voltou), 3000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: [...ui.pino.filter(id => id !== q.id && id !== p.id), p.id]});
+    if (levadaM) desatualizarRota(true);
+    loja.mudou();
+    status(desfeita('Entrega desfeita: os pacotes voltaram a ser uma parada só.', voltou), 3000);
+  });
+}
+
+// O ✓ marcado de um pacote da parada entregue: o Entreguei de uma levou as duas, e só esta volta para a lista. A
+// entregue continua entregue, com a porta que o "aqui" marcou.
+export function desfazerUmPacote(p: Parada, i: number) {
+  const antes = structuredClone(p);
+  const r = tirarParaDesfazer(e(), p, i);
+  if (!r) return;
+  const {q, levadaM} = r;
+  if (ui.pino?.includes(p.id) && !levadaM) trocar({pino: [...ui.pino, q.id]});
+  const avisar = (quando: string | null) => {
+    if (!q.rota || !q.pacotes?.length) return;
+    fila.enfileirar({tipo: 'entregue', rota: q.rota, tns: q.pacotes, quando});
+    enviarFila();
+  };
+  avisar(null);
+  desatualizarRota(!!levadaM);
+  loja.mudou();
+  const foi = levadaM ? ` Foi para o ponto dela na planilha, a ${levadaM} m, com o pino dela.` : ' Ela ficou no mesmo pino.';
+  status(`${maiuscula(nomeDoPacote(q))} voltou para a lista; a outra continua entregue.${foi}`, 8000, () => {
+    if (!voltarAoPino(e(), p, antes, q, false)) { status('Não dá para desfazer: ela já foi entregue.', 4000); return; }
+    if (ui.pino?.includes(q.id)) trocar({pino: ui.pino.filter(id => id !== q.id)});
+    avisar(antes.entregueEm ? new Date(antes.entregueEm).toISOString() : null);
+    desatualizarRota(!!levadaM);
+    loja.mudou();
+    status('Desfeito: entregue junto, como antes.', 3000);
+  });
+  // a porta guardada do complemento dela, se houver, chega como no Separar
+  if (!levadaM) void consultarCompartilhadas().then(() => loja.mudou());
+}
+
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// A separação sozinha do banco (046) desfeita pelo motorista: a entrega volta para a porta do número, e a nuvem tira a
+// separação desta entrada para todos. Pela fila: sem sinal, vai quando a rede voltar.
+export async function juntarAPortaDoNumero(p: Parada) {
+  if (!confirm(`Juntar esta entrega à porta do número?
+
+Ela volta para a porta do número, e a separação desta entrada sai para todos os motoristas.`)) return;
+  const entrada = voltarAPortaDoNumero(p, q => chaveDaParada(q, e().cidade));
+  if (!entrada) return;
+  fila.enfileirar({tipo: 'juntarSeparada', entrada});
+  enviarFila();
+  desatualizarRota(true);
+  loja.mudou();
+  status('Juntada à porta do número. A separação desta entrada saiu para todos.', 6000);
+  // A posição de antes da separação pode ser a da planilha, não a porta do número: ao ler a planilha, a entrada é
+  // separada antes de as portas chegarem (celular, 24/12: o pino ficou a 320 m da porta). Com a chave do número de
+  // volta, a porta dele vem da nuvem; sem rede, fica a de antes, e o cartão não diz que está na porta.
+  await consultarCompartilhadas();
+  loja.mudou();
+}
 
 // "Não tem a função de juntar" (dono, 23/11): as separadas abertas do número voltam a dividir a
 // porta do endereço. A posição firme de uma delas (a que ele arrumou) vira a porta do endereço
@@ -268,15 +360,21 @@ export function juntar(p: Parada) {
   // sem o complemento, a chave da porta é a do endereço
   const foto = porta ? memoria.fotografar(porta) : null;
   const guardou = porta ? memoria.lembrar(porta) : false;
+  // Com a porta, o Juntar fica gravado em cada uma: o Desfazer do cartão vale o dia todo e desfaz o Juntar inteiro
+  // (dono, 23/12). Sem ela, nada mudou de lugar nem foi para a nuvem, e o cartão não tem porta para desfazer.
+  const grupo = novoId();
+  if (porta && porta.lat != null && porta.lng != null) {
+    const j = {grupo, quando: Date.now(), porta: {lat: porta.lat, lng: porta.lng}, memoria: foto, guardou};
+    for (const [q, a] of antes) {
+      delete a.juntada;
+      q.juntada = {...j, antes: a};
+    }
+  }
   desatualizarRota(!!porta);
   loja.mudou();
   const desfazer = () => {
+    if (porta) { desfazerJuntar(grupo); return; }
     if (juntadas.some(q => q.entregue)) { status('Não dá para separar de novo: uma delas já foi entregue.', 4000); return; }
-    if (foto && porta && porta.lat != null && porta.lng != null) {
-      fila.desfazerCorrecao(foto.chave, +porta.lat.toFixed(6), +porta.lng.toFixed(6));
-      memoria.restaurar(foto);
-      enviarFila();
-    }
     for (const [q, a] of antes) {
       for (const k of Object.keys(q) as (keyof Parada)[]) delete q[k];
       Object.assign(q, a);
@@ -332,10 +430,22 @@ export function deixarParaDepois(...ps: Parada[]) {
   });
 }
 
+// Volta direto para a sequência, no trecho que falta, onde desvia menos (logica/encaixar.ts). Pedia "Refazer a rota",
+// que precisa de rede: sem ele, a parada ficava fora da sequência e o cartão dava a rota por finalizada (dono, 27/12).
+// A ordem continua valendo; as estimativas é que envelhecem.
 export function voltarParaARota(p: Parada) {
   p.adiada = false;
+  const rota = e().rota;
+  const ra = rota && !rota.areas.some(a => a.ordem.includes(p.id)) && p.lat != null
+    ? rota.areas.find(a => a.id === p.area) ?? rota.areas[rota.areas.length - 1] : undefined;
+  if (ra) {
+    const j = ondeEncaixar(ra.ordem, p, loja.parada);
+    ra.ordem.splice(j, 0, p.id);
+    if (ra.linhaDesde != null && j < ra.linhaDesde) ra.linhaDesde++;
+    desatualizarRota();
+  }
   loja.mudou();
-  status('De volta. Toque em "Refazer a rota" para ela entrar na sequência.', 4000);
+  status(ra ? 'De volta à sequência da rota.' : 'De volta. Toque em "Refazer a rota" para ela entrar na sequência.', 4000);
 }
 
 export function resetar() {

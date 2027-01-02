@@ -9,8 +9,11 @@ import {chaveDaParada, chaveLugar, complementoDaParada} from './texto';
 // A chave tem de ser a mesma que o celular monta: o texto do pacote é remontado como a planilha o
 // monta (`textoDaLinha`), e a chave sai de `chaveDaParada`, como a de uma parada separada.
 // A porta do complemento a menos disto da porta do endereço não separa nada (dono, 23/11: 21 das 38 portas de
-// complemento do banco estavam no mesmo ponto da geral).
-export const MESMA_PORTA = 30;
+// complemento do banco estavam no mesmo ponto da geral). Era 30 m até 19/12, quando o Luan entregou um cliente novo
+// do José Faustino 65 na casa a 24 m da porta verificada e o app não ofereceu separar. Medido em 19/12: das 61 portas
+// de complemento, 32 ficam a menos de 10 m da do número e nenhuma entre 10 e 20 m; das 295 marcas de propósito de
+// motorista sobre a porta de outro, 125 ficam a menos de 15 m (ajuste de pino na mesma casa, sem pergunta).
+export const MESMA_PORTA = 15;
 
 export interface PacoteDaMarca {
   endereco: string;

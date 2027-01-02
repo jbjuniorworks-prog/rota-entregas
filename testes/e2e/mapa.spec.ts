@@ -2,17 +2,22 @@ import {aba, abrir, carregar, lista, montar, test, expect, ROTA_A} from './apoio
 
 const PEDACO_DO_MAPA = /\/assets\/Mapa-[^/]+\.(js|css)$/;
 const PINO = '[data-folha="pino"]';
+// O arquivo do mapa que não veio é o erro que estes testes provocam. O escudo do mapa o pega, e desde o registro de
+// erros (25/12) ele segue para o console e o teste de tela como qualquer outro: aqui ele é esperado.
+const SEM_O_PEDACO = /Mapa-[^/]+\.(js|css)/;
 
 // O mapa é a tela da Rota: sem ele, a próxima entrega e a lista têm de continuar ali.
-test('sem o pedaço do mapa, o app continua de pé', async ({page, context}) => {
+test('sem o pedaço do mapa, o app continua de pé', async ({page, context, erros}) => {
   await context.route(PEDACO_DO_MAPA, r => r.abort());
   await abrir(page);
   await carregar(page, ROTA_A);
   await expect(page.getByText('Não consegui carregar o mapa')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Melhor caminho'})).toBeVisible();
+  expect(erros.length > 0 && erros.every(e => SEM_O_PEDACO.test(e)), erros.join('\n')).toBe(true);
+  erros.length = 0;
 });
 
-test('quando a rede volta, o botão traz o mapa', async ({page, context}) => {
+test('quando a rede volta, o botão traz o mapa', async ({page, context, erros}) => {
   let bloquear = true;
   await context.route(PEDACO_DO_MAPA, r => bloquear ? r.abort() : r.continue());
   await abrir(page);
@@ -22,6 +27,8 @@ test('quando a rede volta, o botão traz o mapa', async ({page, context}) => {
   await page.getByRole('button', {name: 'Tentar de novo'}).click();
   await expect(page.locator('#map')).toBeVisible();
   await expect(page.getByText('Não consegui carregar o mapa')).toBeHidden();
+  expect(erros.length > 0 && erros.every(e => SEM_O_PEDACO.test(e)), erros.join('\n')).toBe(true);
+  erros.length = 0;
 });
 
 test.describe('no celular', () => {
@@ -434,7 +441,7 @@ test.describe('o mapa anda junto com ele', () => {
     await expect.poll(() => doMeio(page), {timeout: 10_000}).toBeLessThan(4);
   });
 
-  // Pelas outras telas, o mesmo: o "Ver no mapa" e o Editar da Conferir abrem o pino na Rota, e
+  // Pelas outras telas, o mesmo: o "Ver no mapa" da Conferir, e o do aviso do Editar, abrem o pino na Rota, e
   // voltar devolve à Conferir. De volta à Rota, o mapa segue sem a mira.
   test('ver no mapa e editar pela Conferir não desligam o seguir', async ({page, context}) => {
     // o primeiro Editar é cancelado; o segundo cola um link com a posição
@@ -453,6 +460,7 @@ test.describe('o mapa anda junto com ele', () => {
     await item.getByRole('button', {name: 'Editar'}).click();
     await expect(page.locator(PINO)).toHaveCount(0);
     await item.getByRole('button', {name: 'Editar'}).click();
+    await page.locator('#status').getByRole('button', {name: 'Ver no mapa'}).click();
     await expect(page.locator(PINO)).toBeVisible();
     await page.goBack();
     await aba(page, '3. Rota');
@@ -1009,7 +1017,9 @@ test.describe('agir pelo pino', () => {
     expect(await fileiras.evaluate(f => f.scrollWidth <= f.clientWidth)).toBe(true);
   });
 
+  // Em pé, marcando, o cartão sai da tela (arrumar-pino.spec.ts); deitado ele fica ao lado do mapa, e o Entregue dele à mão
   test('entregar depois de tocar em Arrumar desarma: o toque seguinte no mapa não leva o pino', async ({page}) => {
+    await page.setViewportSize({width: 1280, height: 900});
     const {garantirMapa, clicarMapa} = await import('./apoio');
     page.on('dialog', d => d.accept());
     await abrir(page);
@@ -1764,8 +1774,12 @@ test.describe('um condomínio com muitas entregas no mesmo pino', () => {
     // manter o meio: 92 px, com a lista do condomínio aberta. Medidos um de cada vez, um pino podia
     // sair de antes do arraste e o outro de depois, e o CI de 16/11 viu 92 px entre dois pinos que
     // estavam juntos. Os dois saem da mesma leitura, com o mapa do tamanho da caixa e parado: é
-    // nessa posição que o dedo toca.
-    const lerOsDois = () => page.evaluate(() => {
+    // nessa posição que o dedo toca. Cada leitura espera dois quadros: ao fechar o cartão, o app avisa o Leaflet do
+    // tamanho novo sem arrastar (e o emDia já dá certo), e o arraste que mantém o meio, uns 217 px, só vem do
+    // ResizeObserver na etapa de desenho seguinte. Duas leituras antes dela davam iguais, e o dedo ia para onde o pino
+    // estava (no PC, em 26/12: 1 falha em 300 sem esperar o quadro, 0 em 300 esperando).
+    const lerOsDois = () => page.evaluate(async () => {
+      await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
       const caixa = (txt: string) => [...document.querySelectorAll('.leaflet-marker-icon')]
         .find(el => el.querySelector('.pino')?.textContent?.includes(txt))!.getBoundingClientRect();
       const p = caixa('+2'), e = caixa('✓');

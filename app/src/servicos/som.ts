@@ -33,7 +33,7 @@ function bipe(c: AudioContext, inicio: number, frequencia: number) {
 }
 
 export function tocarAviso() {
-  try { navigator.vibrate?.([150, 80, 150]); } catch {}
+  try { navigator.vibrate?.([150, 80, 150]); } catch { /* aparelho sem vibração */ }
   const c = criar();
   if (!c) return;
   try {
@@ -41,5 +41,5 @@ export function tocarAviso() {
     const agora = c.currentTime;
     bipe(c, agora, 880);
     bipe(c, agora + 0.2, 1320);
-  } catch {}
+  } catch { /* o som não toca neste aparelho: o aviso fica na tela */ }
 }

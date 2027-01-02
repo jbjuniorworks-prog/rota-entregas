@@ -32,7 +32,7 @@ function servidorDeMarcas(page: Page) {
     if (metodo === 'OPTIONS') return r.fulfill({status: 204, headers: CORS});
     const u = new URL(r.request().url());
     let corpo: any = null;
-    try { corpo = r.request().postDataJSON(); } catch {}
+    try { corpo = r.request().postDataJSON(); } catch { /* pedido sem corpo JSON (GET, DELETE): fica nulo */ }
     const quem = quemMandou(r);
     pedidos.push({metodo, busca: u.search, corpo, quem, sessao: doToken(r).session_id ?? null});
     const espera = s.segurarEnvio;
@@ -87,7 +87,14 @@ async function duasContas(page: Page, nuvem: any) {
   return contas;
 }
 async function trocarPara(page: Page, contas: {entra: string}, quem: string) {
-  await menu(page, 'Sair');
+  // O Sair desmonta o mapa. No meio de uma animação de zoom (a do montar, por exemplo), o Leaflet
+  // 1.9.4 encerra a animação por um timer de 250 ms que roda depois do remove() e lança
+  // "_leaflet_pos" (CI do #190, 25/12). Com o menu aberto, espera o quadro seguinte e o fim do zoom.
+  await paraABase(page);
+  await page.getByRole('button', {name: 'Mais', exact: true}).click();
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => !document.querySelector('.leaflet-zoom-anim'));
+  await page.locator('.menu').getByRole('button', {name: 'Sair'}).click();
   contas.entra = quem;
   await page.getByLabel('E-mail').fill(quem === B ? 'outro@exemplo.com' : 'teste@exemplo.com');
   await page.getByLabel('Senha', {exact: true}).fill('senha');
@@ -202,6 +209,8 @@ test.describe('pino comercial', () => {
   test('sem a tabela no servidor, a marca fica e espera, e a entrega sai mesmo assim', async ({page, nuvem}) => {
     const s = servidorDeMarcas(page);
     s.ausente = true;
+    // o "a enviar" só aparece com 1 minuto de espera (26/12): o relógio é do teste, para chegar lá sem esperar
+    await page.clock.install();
     await abrir(page);
     await carregar(page, ROTA_A);
     await montar(page);
@@ -210,7 +219,8 @@ test.describe('pino comercial', () => {
     await botao.click();
     await expect.poll(() => s.pedidos.filter(p => p.metodo === 'POST').length, {timeout: 20_000}).toBeGreaterThan(0);
     await expect(page.locator('.pino.alvo')).toHaveClass(/comercial/);
-    await expect(page.locator('[data-topo]')).toContainText('1 para enviar');
+    await page.clock.fastForward(61_000);
+    await expect(page.locator('[data-topo]')).toContainText('1 a enviar há 1 min');
 
     await page.locator(`${PINO} [data-acao=entregue]`).first().click();
     await expect.poll(() => nuvem.pedidos.filter(p => p.caminho === 'pacotes' && p.metodo === 'PATCH').length, {timeout: 20_000}).toBe(1);
@@ -221,7 +231,7 @@ test.describe('pino comercial', () => {
     s.ausente = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => s.marcas.length, {timeout: 20_000}).toBe(1);
-    await expect(page.locator('[data-topo]')).not.toContainText('para enviar');
+    await expect(page.locator('[data-para-enviar]')).toHaveCount(0);
   });
 
   test('o que o leitor do Meli marca como comercial muda o pino, e não vira marca para os outros', async ({page}) => {

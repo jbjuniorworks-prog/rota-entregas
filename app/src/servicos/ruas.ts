@@ -52,14 +52,30 @@ export async function caminhoComManobras(seq: Ponto[]): Promise<{linha: [number,
       const r = j.routes[0];
       return {linha: r.geometry.coordinates.map(([lng, lat]: [number, number]) => [+lat.toFixed(5), +lng.toFixed(5)]), manobras: manobrasDoServico(r)};
     }
-  } catch {}
+  } catch { /* o serviço de rotas não respondeu: segue sem a linha */ }
   return null;
+}
+
+// Os metros pelas ruas passando por todos os pontos, na ordem, em pedaços emendados (logica/kmDaRota.ts). null se
+// algum pedaço não veio: metade do caminho somada daria um número errado com cara de certo.
+export async function metrosPelasRuas(pedacos: Ponto[][]): Promise<number | null> {
+  let total = 0;
+  for (const p of pedacos) {
+    try {
+      const j = await osrm(`route/v1/driving/${coordStr(p)}?overview=false`);
+      if (j.code !== 'Ok') return null;
+      total += j.routes[0].distance;
+    } catch {
+      return null;
+    }
+  }
+  return total;
 }
 
 export async function linhaDaRota(seq: Ponto[]): Promise<[number, number][] | null> {
   try {
     const j = await osrm(`route/v1/driving/${coordStr(seq)}?overview=full&geometries=geojson`);
     if (j.code === 'Ok') return j.routes[0].geometry.coordinates.map(([lng, lat]: [number, number]) => [+lat.toFixed(5), +lng.toFixed(5)]);
-  } catch {}
+  } catch { /* o serviço de rotas não respondeu: segue sem a linha */ }
   return null;
 }

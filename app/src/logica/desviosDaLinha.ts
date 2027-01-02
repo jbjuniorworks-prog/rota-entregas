@@ -58,7 +58,6 @@ export function trechoEvitado(linha: [number, number][], saida: Ponto): [number,
       // corta no meio do segmento, nos EVITADO_M
       const f = (EVITADO_M - andado) / d;
       out.push([la + (prox[0] - la) * f, ln + (prox[1] - ln) * f]);
-      andado = EVITADO_M;
       break;
     }
     andado += d;

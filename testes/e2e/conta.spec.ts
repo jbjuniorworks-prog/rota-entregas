@@ -249,13 +249,15 @@ test.describe('administrador', () => {
       ({id, dia: d, arquivo: id + '.xlsx', criado_em: antes(600), motorista_id: 'id ' + nome, perfis: {nome, papel}});
     const pacote = (rota_id: string, chave_lugar: string | null, entregue_em: string | null) =>
       ({rota_id, chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em, spx_tn: null, sequencia: null, bairro: null, lat: -10.9, lng: -37.0});
+    // entregue ao meio-dia de Maceió do dia da rota: a de ontem entregue hoje entraria no painel do dia (rotasDoDia)
+    const noDia = (n: number) => dia(n) + 'T15:00:00Z';
     nuvem.tabelas = {
       rotas: [rota('a1', 'Teste A', dia(1)), rota('a2', 'Teste A', dia(3)), rota('b1', 'Teste B', dia(2)), rota('z1', 'Teste Admin', dia(1), 'admin')],
       pacotes: [
-        pacote('a1', '49000100|10', antes(900)), pacote('a1', '49000100|10', antes(900)), pacote('a1', '49000100|20', antes(900)),
-        pacote('a2', '49000100|30', antes(900)), pacote('a2', '49000100|40', null),
-        pacote('b1', '49000100|50', antes(900)), pacote('b1', '49000100|60', antes(900)), pacote('b1', '49000100|70', antes(900)),
-        pacote('z1', '49000100|80', antes(900)),
+        pacote('a1', '49000100|10', noDia(1)), pacote('a1', '49000100|10', noDia(1)), pacote('a1', '49000100|20', noDia(1)),
+        pacote('a2', '49000100|30', noDia(3)), pacote('a2', '49000100|40', null),
+        pacote('b1', '49000100|50', noDia(2)), pacote('b1', '49000100|60', noDia(2)), pacote('b1', '49000100|70', noDia(2)),
+        pacote('z1', '49000100|80', noDia(1)),
       ],
     };
     let perguntou: string[] = [];
@@ -312,6 +314,30 @@ test.describe('administrador', () => {
       await expect(aviso(page)).toContainText('Porta estimada gravada.');
       expect(nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo))
         .toEqual([expect.objectContaining({chave_lugar: '49000100|77', lat: -10.96, lng: -37.04})]);
+    });
+
+    // Luan, 20/12: "Porque Jeferson está entregando mas não tá aparecendo o mapa dele aqui pro admin?". A planilha
+    // aberta ontem e entregue hoje é a rota de hoje; a de ontem sem entrega hoje não.
+    test('a rota aberta ontem com entrega hoje aparece no painel de hoje', async ({page, nuvem}) => {
+      const ontem = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+      const daPlanilha = ontem.split('-').reverse().join('-');
+      nuvem.tabelas = {
+        perfis: [{id: 'm1', nome: 'Teste', papel: 'motorista', ativo: true}, {id: 'm2', nome: 'Fulano', papel: 'motorista', ativo: true}],
+        rotas: [
+          {id: 'de-ontem', dia: ontem, arquivo: daPlanilha + ' Teste Inventado.xlsx', criado_em: antes(20 * 60), motorista_id: 'm1', perfis: {nome: 'Teste', papel: 'motorista'}},
+          {id: 'ontem-parada', dia: ontem, arquivo: daPlanilha + ' Fulano Inventado.xlsx', criado_em: antes(20 * 60), motorista_id: 'm2', perfis: {nome: 'Fulano', papel: 'motorista'}},
+        ],
+        pacotes: [
+          pacote('de-ontem', '49000100|1', 'Rua Teste, 1', {entregue_em: new Date(Date.now() - 60000).toISOString()}), pacote('de-ontem', '49000100|2', 'Rua Teste, 2'),
+          pacote('ontem-parada', '49000100|3', 'Rua Teste, 3'),
+        ],
+      };
+      await abrir(page);
+      await menu(page, /^Admin/);
+      await expect(page.locator('[data-rota-hoje]')).toHaveCount(1);
+      await expect(page.locator('[data-rota-hoje]')).toContainText('Teste');
+      await expect(page.locator('[data-kpi="rotas"] .kpi-num')).toHaveText('1');
+      await expect(page.locator('[data-kpi="entregues"] .kpi-num')).toHaveText('1 de 2');
     });
 
     test('rota de outro dia ou de outro motorista fica fora dos números, e se apaga daqui', async ({page, nuvem}) => {
@@ -697,8 +723,9 @@ test.describe('administrador', () => {
   // O servidor devolve 1.000 linhas e cala: 30 dias de uso dos botões passam disso no ritmo de
   // outubro, e 14 dias de rotas com uns 70 motoristas por dia.
   test('o Admin lê tudo em partes: uso dos botões e rotas acima de 1.000', async ({page, nuvem}) => {
-    // longe de hoje em qualquer fuso, para o painel do dia não buscar os pacotes delas
-    const ontem = new Date(Date.now() - 2 * 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
+    // longe de hoje em qualquer fuso, para o painel do dia não buscar os pacotes delas: nem os da rota de até dois dias
+    // antes com entrega hoje (rotasDoDia)
+    const ontem = new Date(Date.now() - 3 * 864e5).toLocaleDateString('sv-SE', {timeZone: 'America/Maceio'});
     nuvem.tabelas = {
       uso_dos_botoes: Array.from({length: 1200}, (_, i) => ({dia: ontem, botao: 'aqui', antes: '', vezes: 1, motorista_id: 'm' + i})),
       rotas: Array.from({length: 1001}, (_, i) => ({id: 'r' + i, dia: ontem, arquivo: null, criado_em: ontem + 'T12:00:00Z', motorista_id: 'm1', perfis: {nome: 'Teste'}})),
@@ -1039,9 +1066,12 @@ test.describe('administrador', () => {
     });
 
     // 07/12, dono: apagar com volta. O que eu apagava por script guardando a linha antes, agora no Admin, com a lixeira
-    // da 039. A nuvem falsa faz o que a 039 faz: tira a linha da tabela e põe de volta com o mesmo id.
-    function comLixeira(nuvem: NuvemFalsa) {
-      const lixo = new Map<number, {tabela: string; linhas: any[]; apagado_em: string}>();
+    // da 039. A nuvem falsa faz o que a 039 e a 048 fazem: tira a linha da tabela e põe de volta com o mesmo id; a que
+    // não entra (o id já usado, ou a passagem do mesmo motorista no mesmo lugar e dia) fica no registro da lixeira.
+    function comLixeira(nuvem: NuvemFalsa, lixo = new Map<number, {tabela: string; linhas: any[]; apagado_em: string}>()) {
+      nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
+      const ocupada = (tabela: string, x: any) => (nuvem.tabelas[tabela] || []).some((o: any) => o.id === x.id
+        || (tabela === 'observacoes' && x.dia && o.dia === x.dia && o.chave_lugar === x.chave_lugar && o.motorista_id === x.motorista_id));
       return {
         apagar_com_volta: (c: {tabela_: string; ids: number[]}) => {
           const linhas = (nuvem.tabelas[c.tabela_] || []).filter((x: any) => c.ids.includes(x.id));
@@ -1053,10 +1083,11 @@ test.describe('administrador', () => {
         },
         devolver_da_lixeira: (c: {lixo: number}) => {
           const l = lixo.get(c.lixo)!;
-          nuvem.tabelas[l.tabela] = [...nuvem.tabelas[l.tabela] || [], ...l.linhas];
-          lixo.delete(c.lixo);
+          const voltam = l.linhas.filter(x => !ocupada(l.tabela, x)), ficam = l.linhas.filter(x => !voltam.includes(x));
+          nuvem.tabelas[l.tabela] = [...nuvem.tabelas[l.tabela] || [], ...voltam];
+          if (ficam.length) lixo.set(c.lixo, {...l, linhas: ficam}); else lixo.delete(c.lixo);
           nuvem.tabelas.lixeira = [...lixo].map(([id, l]) => ({id, ...l}));
-          return l.linhas.length;
+          return voltam.length;
         },
       };
     }
@@ -1106,6 +1137,42 @@ test.describe('administrador', () => {
       await expect(aviso(page)).toContainText('Devolvida');
       await expect(lixeira.locator('[data-apagada]'), 'saiu da lixeira').toHaveCount(0);
       expect(nuvem.tabelas.observacoes.map((o: any) => o.id)).toEqual([77]);
+    });
+
+    // 26/12 (048): a 039 tirava o registro da lixeira mesmo quando a linha não entrava, e o Desfazer dizia "Devolvida"
+    test('o Desfazer que não consegue devolver diz que nada voltou, e a passagem continua na lixeira', async ({page, nuvem}) => {
+      const h = await historicoDasFlores(page, nuvem);
+      nuvem.tabelas.observacoes[0].dia = '2026-12-06';
+      page.on('dialog', d => d.accept());
+      await h.locator('[data-passagem]').getByRole('button', {name: 'Apagar'}).click();
+      await expect(h.locator('[data-passagem]')).toHaveCount(0);
+      // a passagem do mesmo motorista no mesmo lugar e dia, chegada depois da exclusão
+      nuvem.tabelas.observacoes.push({id: 78, chave_lugar: RUA_DAS_FLORES, motorista_id: 'm1', dia: '2026-12-06', criado_em: '2026-12-06T16:00:00Z', precisao_m: 5, ...NA_PORTA});
+      await aviso(page).getByRole('button', {name: 'Desfazer'}).click();
+      await expect(aviso(page)).toContainText('Nada voltou');
+      const lixeira = page.locator('[data-secao="Apagadas pelo Admin"]');
+      await lixeira.locator('summary').click();
+      await expect(lixeira.locator('[data-apagada="9"]'), 'continua na lixeira').toContainText('Passagem do GPS · 49000106|900');
+    });
+
+    test('o Devolver que traz só parte diz quantas voltaram, e a que não voltou continua na lixeira', async ({page, nuvem}) => {
+      const dia = '2026-12-06';
+      const passagem = (id: number, chave: string, criado_em = '2026-12-06T15:00:00Z') =>
+        ({id, chave_lugar: chave, motorista_id: 'm1', dia, criado_em, precisao_m: 8, ...NA_PORTA});
+      nuvem.tabelas.perfis = [{id: 'm1', nome: 'Pedro', papel: 'motorista', ativo: true}];
+      nuvem.tabelas.observacoes = [passagem(90, RUA_DAS_FLORES, '2026-12-06T17:00:00Z')];
+      nuvem.rpc = comLixeira(nuvem, new Map([[20, {tabela: 'observacoes', apagado_em: '2026-12-06T16:00:00Z',
+        linhas: [passagem(77, RUA_DAS_FLORES), passagem(78, '49000106|950')]}]]));
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const lixeira = page.locator('[data-secao="Apagadas pelo Admin"]');
+      await lixeira.locator('summary').click();
+      const apagada = lixeira.locator('[data-apagada="20"]');
+      await expect(apagada).toContainText('Passagens do GPS (2) · 49000106|900');
+      await apagada.getByRole('button', {name: 'Devolver'}).click();
+      await expect(aviso(page)).toContainText('Voltou 1 de 2. A outra continua em "Apagadas pelo Admin".');
+      await expect(apagada, 'ficou só a que não voltou').toContainText('Passagem do GPS · 49000106|900');
+      expect(nuvem.tabelas.observacoes.map((o: any) => o.id).sort()).toEqual([78, 90]);
     });
 
     test('o histórico procura o endereço no Google Maps, com o bairro e a cidade do CEP, mesmo sem rota aberta', async ({page, nuvem}) => {
@@ -1258,7 +1325,9 @@ test.describe('administrador', () => {
         motorista_id: 'm1', nome: 'Luan', chave_lugar: chave, endereco: `Rua G, ${chave.split('|')[1]}, Centro`, criado_em: new Date().toISOString(),
         situacao: 'confirmado', pino_lat: null, pino_lng: null, no_pino: false, ...extra,
       });
-      nuvem.tabelas = {perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes: []};
+      // a marca dele, de propósito: só a disputa de quem marcou vem para a conferência (23/12)
+      const correcoes = [{motorista_id: 'm1', chave_lugar: BRIGA, ...marca, criado_em: new Date().toISOString(), pendente: true, disputa: true}];
+      nuvem.tabelas = {perfis: [{id: 'm1', nome: 'Luan', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes};
       nuvem.rpc = {marcas_em_conferencia: [
         // na disputa a porta com o pendente dele é a mesma de hoje; o ponto dele vem em marca_*
         linha(BRIGA, {...porta, lat_antes: porta.lat, lng_antes: porta.lng, situacao_antes: 'confirmado', disputa: true, marca_lat: marca.lat, marca_lng: marca.lng}),
@@ -1300,6 +1369,33 @@ test.describe('administrador', () => {
       expect(decididas().slice(doDefinir)).toEqual([{motorista: 'm1', chaves: [BRIGA], aprovar: false}]);
     });
 
+    // Dono, 23/12: "se a pessoa coloca entreguei, é só pra adiantar e o pino está certo, pq tem que conferir?". O
+    // Entregar simples grava só a passagem; longe da porta verificada ela fica pendente no banco, sem contar para a
+    // porta, mas o cartão dela não vem: o "Definir" nele punha a porta no GPS do toque (Estrada Sonho Meu, 220).
+    test('a disputa de quem só apertou Entregar não vem para a conferência; a de quem marcou vem', async ({page, nuvem}) => {
+      const [MARCOU, SO_ENTREGOU] = ['49000300|5', '49000300|6'];
+      const porta = {lat: -10.95, lng: -37.05}, gps = {lat: -10.9504, lng: -37.0497};
+      const linha = (chave: string) => ({
+        motorista_id: 'm2', nome: 'Pedro', chave_lugar: chave, endereco: `Rua G, ${chave.split('|')[1]}, Centro`, criado_em: new Date().toISOString(),
+        situacao: 'confirmado', ...porta, lat_antes: porta.lat, lng_antes: porta.lng, situacao_antes: 'confirmado',
+        pino_lat: porta.lat, pino_lng: porta.lng, no_pino: false, disputa: true, marca_lat: gps.lat, marca_lng: gps.lng,
+      });
+      nuvem.tabelas = {
+        perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [],
+        // só o MARCOU tem correção: arrastou o pino ou apertou Entreguei aqui
+        correcoes: [{motorista_id: 'm2', chave_lugar: MARCOU, ...gps, criado_em: new Date().toISOString(), pendente: true, disputa: true}],
+        observacoes: [MARCOU, SO_ENTREGOU].map(chave => ({motorista_id: 'm2', chave_lugar: chave, ...gps, criado_em: new Date().toISOString(), pendente: true, recusada: false, disputa: true})),
+      };
+      nuvem.rpc = {marcas_em_conferencia: [linha(MARCOU), linha(SO_ENTREGOU)]};
+      await abrir(page);
+      await menu(page, /^Admin/);
+      const secao = page.locator('[data-secao="Em conferência"]');
+      // espera a lista chegar antes de olhar o que falta nela
+      await expect(secao.locator(`[data-conferir="${MARCOU}"]`).getByRole('button', {name: 'Definir esta posição como porta'})).toBeVisible();
+      await expect(secao.locator('summary').first()).toHaveText('Em conferência (1)');
+      await expect(secao.locator(`[data-conferir="${SO_ENTREGOU}"]`), 'o Entregar simples não vira cartão').toHaveCount(0);
+    });
+
     // Dono, 25/11: Pedro marcou a Rua Três, 123 em dois pontos a 249 m (24/11, 09:26 e 09:28), e as
     // duas ficaram em disputa. O Definir gravava a porta no ponto mostrado, a outra marca continuava
     // longe dela, o cartão voltava igual, e cada toque trocava a porta de lado. Esta nuvem falsa faz a
@@ -1312,7 +1408,9 @@ test.describe('administrador', () => {
       const definidas = () => nuvem.pedidos.filter(p => p.metodo === 'POST' && p.caminho === 'correcoes').map(p => p.corpo as {lat: number; lng: number});
       // os pontos deste teste ou são o mesmo ou estão a mais de 200 m
       const perto = (a: {lat: number; lng: number}, b: {lat: number; lng: number}) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
-      nuvem.tabelas = {perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes: []};
+      // as duas marcas dele, de propósito: só a disputa de quem marcou vem para a conferência (23/12)
+      const correcoes = pendentes.map(m => ({motorista_id: 'm2', chave_lugar: CHAVE, ...m, pendente: true, disputa: true}));
+      nuvem.tabelas = {perfis: [{id: 'm2', nome: 'Pedro', papel: 'motorista', ativo: true, conferir: false}], rotas: [], pacotes: [], correcoes};
       nuvem.rpc = {
         marcas_em_conferencia: () => {
           const porta = definidas().at(-1) ?? antiga;

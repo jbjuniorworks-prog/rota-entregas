@@ -15,7 +15,7 @@ export function ouvirInstalacao() {
     ev.preventDefault();
     pedido = ev as PedidoDeInstalar;
     let adiado = 0;
-    try { adiado = +(localStorage.getItem(ADIADO) || 0); } catch {}
+    try { adiado = +(localStorage.getItem(ADIADO) || 0); } catch { /* sem localStorage (modo privado): conta como nunca adiado */ }
     ui.podeInstalar = Date.now() - adiado > UMA_SEMANA;
     loja.mudou(false);
   });
@@ -35,11 +35,11 @@ export async function instalarApp() {
   contar('instalar');
   ui.podeInstalar = false;
   loja.mudou(false);
-  try { await p.prompt(); await p.userChoice; } catch {}
+  try { await p.prompt(); await p.userChoice; } catch { /* o navegador recusou mostrar o pedido de instalar */ }
 }
 
 export function instalarDepois() {
-  try { localStorage.setItem(ADIADO, String(Date.now())); } catch {}
+  try { localStorage.setItem(ADIADO, String(Date.now())); } catch { /* sem espaço ou modo privado: só não lembra o adiamento */ }
   ui.podeInstalar = false;
   loja.mudou(false);
 }

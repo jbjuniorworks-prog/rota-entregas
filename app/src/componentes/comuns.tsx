@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react';
+import {useLayoutEffect, useState, type ReactNode} from 'react';
 import * as A from '../acoes';
 import {comentariosDe, problemaDoComentario, TAMANHO_DO_COMENTARIO} from '../logica/comentarios';
 import {fmtKm} from '../logica/otimizacao';
@@ -155,10 +155,21 @@ export const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', {ho
 // porta" porque no cartão da entregue já existe o Desfazer da entrega, e são coisas diferentes.
 // `data-desfazer-porta`, não `data-acao`: na entregue, `data-acao` são os botões de entregar.
 export function DesfazerPorta({ps}: {ps: Parada[]}) {
-  const quando = ps.map(p => portaDesfazivel(p)?.quando).filter((q): q is number => q != null);
-  if (!quando.length) return null;
+  const vivas = ps.map(p => portaDesfazivel(p, undefined, loja.e.paradas)).filter(d => d != null);
+  if (!vivas.length) return null;
+  const quando = hhmm(Math.max(...vivas.map(d => d.quando)));
+  // o botão desfaz o Juntar inteiro (desfazerAPorta): a linha diz que é ele, e não a porta de uma delas
+  if (vivas.some(d => d.de === 'juntar')) return <div className="desfazer-porta" data-desfazer-porta>
+    <span className="info">Entregas juntadas por você às {hhmm(Math.max(...vivas.filter(d => d.de === 'juntar').map(d => d.quando)))}.</span>
+    <button className="link" onClick={() => { A.contar('desfazer-juntar'); A.desfazerAPorta(ps); }}>Desfazer a porta</button>
+  </div>;
+  // o toque no pino emprestado não guardou porta (21/12): dizer "Porta marcada" seria mentir
+  if (vivas.every(d => d.soNestaRota)) return <div className="desfazer-porta" data-desfazer-porta>
+    <span className="info">Pino posto só nesta rota às {quando}.</span>
+    <button className="link" onClick={() => { A.contar('desfazer-pino'); A.desfazerAPorta(ps); }}>Voltar o pino</button>
+  </div>;
   return <div className="desfazer-porta" data-desfazer-porta>
-    <span className="info">Porta marcada por você às {hhmm(Math.max(...quando))}.</span>
+    <span className="info">Porta marcada por você às {quando}.</span>
     <button className="link" onClick={() => { A.contar('desfazer-porta'); A.desfazerAPorta(ps); }}>Desfazer a porta</button>
   </div>;
 }
@@ -179,4 +190,12 @@ export function PortasExplicadas({r, textos}: {r: PortasDaRota; textos: Record<M
       </div>;
     })}
   </>;
+}
+
+// O cartão da próxima e as outras telas rolam no mesmo #painel. Rolado até os links de baixo, a parada seguinte abria
+// rolada, com o endereço e o Entreguei fora da tela, e o Conferir abria com a busca escondida em cima (celular de
+// teste, 21/12). Quando o que o painel mostra muda (`chave`), ele volta ao começo.
+export function NoTopo({chave}: {chave: string}) {
+  useLayoutEffect(() => { document.getElementById('painel')?.scrollTo(0, 0); }, [chave]);
+  return null;
 }

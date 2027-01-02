@@ -1,12 +1,13 @@
+import {ultimosErros} from '../logica/erros';
 import {problemaDoRelato} from '../logica/relatos';
-import {loja, status} from '../loja';
+import {guarda, loja, status} from '../loja';
 import {nuvem} from '../servicos/nuvem';
 import {contar, e, enviarFila, fila, ui} from './base';
 import {voltar} from './navegacao';
 
 // O relato vai pela fila: sem sinal, espera; e espera também a migração 035, se ainda não rodou.
 // O que o app junta sozinho ajuda a achar o problema: versão, tela, GPS (a margem, não a posição),
-// rota e rede. Nada de endereço nem coordenada.
+// rota, rede e os últimos erros do registro (logica/erros.ts), já limpos. Nada de endereço nem coordenada.
 export function contextoDoRelato(): Record<string, unknown> {
   const R = e().rota, eu = ui.euAqui;
   return {
@@ -19,6 +20,7 @@ export function contextoDoRelato(): Record<string, unknown> {
     rota: R ? {paradas: e().paradas.length, entregues: e().paradas.filter(p => p.entregue).length, porRuas: R.porRuas, comLinha: R.areas.some(a => !!a.linha)} : null,
     seguindo: ui.seguindo,
     navegador: navigator.userAgent.slice(0, 160),
+    erros: ultimosErros(guarda),
   };
 }
 

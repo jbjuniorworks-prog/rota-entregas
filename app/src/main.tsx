@@ -2,8 +2,9 @@ import {createRoot} from 'react-dom/client';
 import {Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode} from 'react';
 import './estilo.css';
 import * as A from './acoes';
-import {Cabecalho} from './componentes/comuns';
+import {Cabecalho, NoTopo} from './componentes/comuns';
 import {TelaEntrar} from './componentes/Conta';
+import {Escudo} from './componentes/Escudo';
 import {MenuMais} from './componentes/MenuMais';
 import {PerguntaDaPorta} from './componentes/PerguntaDaPorta';
 import {PerguntaSoHoje} from './componentes/PerguntaSoHoje';
@@ -16,8 +17,10 @@ import {TelaCaminho} from './componentes/TelaCaminho';
 import {TelaVerificadas} from './componentes/TelaVerificadas';
 import {CartaoAntiga, TopoAntiga} from './componentes/TelaAntiga';
 import {FaixaDaCurva, FolhaRota, SobreOMapa, TopoRota} from './componentes/TelaRota';
-import {loja, SEM_ESPACO, status, useLoja} from './loja';
+import {guarda, loja, SEM_ESPACO, status, useLoja} from './loja';
+import {criarRegistroDeErros, descarteComoErro, ouvirErros} from './logica/erros';
 import {haversine} from './logica/geo';
+import {metrosLegiveis} from './logica/manobras';
 import {rotuloDe} from './logica/rotulo';
 import type {Parada, Ponto} from './logica/tipos';
 import {guardarLeitor} from './servicos/arquivos';
@@ -48,6 +51,16 @@ function depoisDeAparecer(fazer: () => void) {
 // Diz qual pino o próximo toque no mapa vai mudar, até ele tocar ou cancelar.
 function Armado({alvo}: {alvo: string}) {
   const p = alvo === 'fim' ? null : loja.parada(alvo);
+  const gps = p && loja.ui.ondeEstou?.id === alvo ? loja.ui.ondeEstou : null;
+  // O ponto do "Onde estou" já está no mapa: grava só com o "Pôr aqui" (21/12). Tocar no mapa ainda escolhe outro ponto.
+  if (p && gps) {
+    const longe = p.lat != null && p.lng != null ? ` Fica a ${metrosLegiveis(haversine(p as Ponto, gps))} do pino.` : '';
+    return <div className="armado" data-armado>
+      <span>{`Seu GPS (±${Math.round(gps.precisao)} m) está no ponto azul.${longe} Pôr o pino de ${rotuloDe(p)} ali?`}</span>
+      <button className="btn peq" data-acao="por-onde-estou" onClick={A.porOndeEstou}>Pôr aqui</button>
+      <button className="btn peq" onClick={A.pararDePosicionar}>Cancelar</button>
+    </div>;
+  }
   return <div className="armado" data-armado>
     <span>{p ? `Toque no mapa, no local da entrega ${rotuloDe(p)} · ${p.texto.split(',').slice(0, 2).join(',')}.` : 'Toque no mapa, onde você quer terminar.'}</span>
     {p && <button className="btn peq" data-acao="onde-estou" onClick={A.arrumarOndeEstou}>Onde estou</button>}
@@ -75,7 +88,9 @@ function Status() {
   const {ui} = useLoja();
   return <div id="status" className={ui.semEspaco || ui.aviso || ui.posicionando || ui.marcandoLugar || ui.localRecebido || ui.versaoNova || ui.pinosNovos || ui.podeInstalar ? 'on' : ''}>
     {ui.semEspaco && <div className="aviso vermelho" data-sem-espaco>{SEM_ESPACO}</div>}
-    {ui.podeInstalar && <div className="instalar" data-instalar>
+    {/* o convite espera a mensagem de uma ação sair: na faixa limitada à tira de mapa (lista puxada), ele ficava à
+        vista e empurrava a mensagem, com o Desfazer, para a parte que só aparece rolando */}
+    {ui.podeInstalar && !ui.aviso && <div className="instalar" data-instalar>
       <span>Instale o app: fica com ícone na tela inicial, abre em tela cheia, e o Compartilhar do WhatsApp manda os prints direto para cá.</span>
       <span className="botoes"><button className="btn peq pri" onClick={A.instalarApp}>Instalar</button><button className="btn peq" onClick={A.instalarDepois}>Agora não</button></span>
     </div>}
@@ -84,8 +99,9 @@ function Status() {
       <button className="btn peq" onClick={() => A.atualizarApp(ui.versaoNova!.id)}>Atualizar</button>
     </div>}
     {ui.pinosNovos && <div className="pinos-novos" data-pinos-novos>
-      <span>{ui.pinosNovos.entregas === 1 ? 'Endereço verificado na nuvem para 1 entrega' : `Endereços verificados na nuvem para ${ui.pinosNovos.entregas} entregas`}: o pino vai para lá. A rota continua como está.</span>
+      <span>{ui.pinosNovos.entregas === 1 ? 'Endereço verificado na nuvem para 1 entrega' : `Endereços verificados na nuvem para ${ui.pinosNovos.entregas} entregas`}. O Atualizar leva o pino até lá; a rota continua como está.</span>
       <button className="btn peq" onClick={A.atualizarPinos}>Atualizar</button>
+      <button className="fechar-aviso" aria-label="Fechar sem mudar os pinos" data-fechar-pinos onClick={A.dispensarPinosNovos} />
     </div>}
     {ui.posicionando && <Armado alvo={ui.posicionando} />}
     {ui.localRecebido && <LocalRecebido ali={ui.localRecebido} />}
@@ -136,23 +152,30 @@ function App() {
   const comMapa = ui.tela === 'rota' || ui.tela === 'admin' || ui.tela === 'antiga';
   if (comMapa) jaTeveMapa.current = true;
   const folha = ui.tela === 'rota' ? ` folha-${ui.pino ? 'pino' : ui.folha}` : '';
-  return <div id="app" className={`tela-${ui.tela}${folha}`}>
+  // Marcando o lugar de uma entrega, o painel sai e o mapa fica com a tela; o aviso de cima diz qual é e tem o Cancelar.
+  // Com o cartão do pino aberto, o mapa à vista era uma tira de ~190 px (celular de teste, 22/12).
+  const marcando = ui.tela === 'rota' && ui.posicionando ? ' marcando' : '';
+  return <div id="app" className={`tela-${ui.tela}${folha}${marcando}`}>
     <div className="cima">
-      {ui.tela === 'rota' && <TopoRota />}
-      {ui.tela === 'admin' && <Cabecalho titulo="Admin" />}
-      {ui.tela === 'antiga' && <TopoAntiga />}
-      {/* a mensagem e a faixa da curva, uma embaixo da outra: a mensagem cobria a seta e os metros
-          logo depois de cada entrega */}
-      <div className="sob-o-topo">
-        <Status />
-        {ui.tela === 'rota' && <FaixaDaCurva />}
-      </div>
+      <Escudo jeito="parte" chave={ui.tela}>
+        {ui.tela === 'rota' && <TopoRota />}
+        {ui.tela === 'admin' && <Cabecalho titulo="Admin" />}
+        {ui.tela === 'antiga' && <TopoAntiga />}
+        {/* a mensagem e a faixa da curva, uma embaixo da outra: a mensagem cobria a seta e os metros
+            logo depois de cada entrega */}
+        <div className="sob-o-topo">
+          <Status />
+          {ui.tela === 'rota' && <FaixaDaCurva />}
+        </div>
+      </Escudo>
     </div>
     {jaTeveMapa.current && <div className="mapwrap" hidden={!comMapa}>
       <EscudoDoMapa><Suspense fallback={null}>{carregaMapa && <Mapa />}</Suspense></EscudoDoMapa>
       {ui.tela === 'rota' && <SobreOMapa />}
     </div>}
-    <div id="painel">
+    {/* o Admin abre aqui dentro: um erro dele, ou do arquivo dele que não carregou, fica no painel */}
+    <div id="painel"><Escudo jeito="parte" chave={ui.tela}>
+      <NoTopo chave={ui.tela + (ui.pino ? '|' + ui.pino.join(',') : '')} />
       {ui.tela === 'rota' && <FolhaRota />}
       {ui.tela === 'inicio' && <TelaInicio />}
       {ui.tela === 'conferir' && <TelaConferir />}
@@ -165,10 +188,10 @@ function App() {
       {ui.tela === 'relato' && <TelaRelato />}
       {ui.tela === 'antiga' && <CartaoAntiga />}
       {ui.tela === 'admin' && <Suspense fallback={<div className="info">Abrindo…</div>}><TelaAdmin /></Suspense>}
-    </div>
-    {ui.menu && <MenuMais />}
-    <PerguntaDaPorta />
-    <PerguntaSoHoje />
+    </Escudo></div>
+    <Escudo jeito="janela">{ui.menu && <MenuMais />}</Escudo>
+    <Escudo jeito="janela"><PerguntaDaPorta /></Escudo>
+    <Escudo jeito="janela"><PerguntaSoHoje /></Escudo>
   </div>;
 }
 
@@ -178,9 +201,30 @@ A.ouvirInstalacao();
 addEventListener('pointerdown', destravarSom, {capture: true, passive: true});
 // com a rede de volta: a linha da ordem refeita sem rede, e a rota que um pino deixou para trás
 // (acoes/reorganizar.ts)
-addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); });
-createRoot(document.getElementById('raiz')!).render(<App />);
+addEventListener('online', () => { void A.pedirLinhas(); A.agendarRefazer(); A.buscarAoVoltarARede(); });
+// Os erros de JavaScript ficam guardados no celular (logica/erros.ts). Antes do primeiro desenho, para pegar o dele.
+const registroDeErros = criarRegistroDeErros(guarda, () => ({tela: loja.ui.tela, versao: __VERSAO__.id}));
+ouvirErros(window, registroDeErros.registrar);
+// e o que a fila joga fora, com o tipo e o código (revisão de 01/01)
+A.fila.aoDescartar(d => { registroDeErros.registrar(descarteComoErro(d), 'erro'); });
+createRoot(document.getElementById('raiz')!, {
+  // O erro que um escudo pega não chega mais ao navegador sozinho, e o teste de tela, que falha com qualquer erro
+  // de JavaScript, deixaria de ver o defeito (escudo.spec.ts). Entra no registro como erro de desenho e segue como
+  // erro solto, para o console e o teste; o registro não o conta de novo.
+  onCaughtError: erro => {
+    registroDeErros.registrar(erro, 'tela');
+    if (typeof reportError === 'function') reportError(erro);
+    else setTimeout(() => { throw erro; });
+  },
+}).render(<Escudo jeito="raiz"><App /></Escudo>);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('load', guardarLeitor);
+  // O que carregou antes de o service worker assumir não ficou guardado (sw.js, 'message'): sem isso, aberto uma vez
+  // com sinal e reaberto sem sinal, o app ficava em tela branca.
+  const mandarOsCarregados = () => navigator.serviceWorker.ready.then(reg => reg.active?.postMessage({
+    guardar: performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin)),
+  })).catch(() => {});
+  void mandarOsCarregados();
+  navigator.serviceWorker.addEventListener('controllerchange', () => void mandarOsCarregados());
 }

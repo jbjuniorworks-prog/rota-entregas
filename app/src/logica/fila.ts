@@ -6,6 +6,7 @@ import type {ReclamacaoDaNuvem} from './reclamacoes';
 import type {ComentarioDaNuvem} from './comentarios';
 import type {EntradaDaNuvem} from './entradaDaPorta';
 import type {EventoBusca} from './telemetria';
+import {errosParaEnviar, marcarErrosEnviados, type ErroGuardado} from './erros';
 import {chaveLugar} from './texto';
 import type {MotivoReclamacao} from './tipos';
 import type {LinhaDeUso} from './uso';
@@ -34,7 +35,11 @@ export type Operacao =
   // `longe`: e a 150 m ou mais do pino que ele seguia. Para o banco (043), não confirma a porta sozinha.
   | {tipo: 'correcao'; chave: string; lat: number; lng: number; daEntrega?: true; longe?: true}
   | {tipo: 'desfazerCorrecao'; chave: string; lat: number; lng: number}
-  | {tipo: 'observacao'; chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}
+  // `chaveEntrada`: a chave do complemento da entrega que não está separada; o banco separa sozinho a entrada
+  // entregue duas vezes no mesmo lugar, longe da porta do número (046)
+  | {tipo: 'observacao'; chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean; chaveEntrada?: string}
+  // "Juntar à porta do número": a separação sozinha desta entrada sai para todos (046). Reenviado, o banco não conta de novo.
+  | {tipo: 'juntarSeparada'; entrada: string}
   | {tipo: 'lugar'; nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}
   | {tipo: 'registro'; rota: string; semRuas: string | null; itens: ItemRegistro[]}
   | {tipo: 'uso'; dia: string; linhas: LinhaDeUso[]}
@@ -70,9 +75,13 @@ export interface LugarConhecido {
 
 // `ausente`: o servidor não tem a tabela ou a função (migração ainda não rodada). Não é recusa: o
 // envio espera a migração em vez de ser jogado fora.
+// `codigo`: o do servidor (42501, PGRST204), para o registro do que a fila jogou fora.
 export class ErroNuvem extends Error {
-  constructor(mensagem: string, readonly deRede: boolean, readonly ausente = false) { super(mensagem); }
+  constructor(mensagem: string, readonly deRede: boolean, readonly ausente = false, readonly codigo = '') { super(mensagem); }
 }
+
+// O que a fila jogou fora e por quê. `codigo` é o do servidor, ou `sem-rota` para a entrega cuja rota não chegou.
+export interface Descarte {tipo: Operacao['tipo']; codigo: string; mensagem: string}
 
 export interface ClienteNuvem {
   // A conta da sessão em que o cliente nasceu, e se ela ainda é a da sessão e a dona do aparelho.
@@ -85,12 +94,15 @@ export interface ClienteNuvem {
   marcarEntregue(rotaId: string, tns: string[], quando: string | null): Promise<void>;
   inserirCorrecao(chave: string, lat: number, lng: number, daEntrega?: boolean, longe?: boolean): Promise<void>;
   apagarCorrecao(chave: string, lat: number, lng: number): Promise<void>;
-  inserirObservacao(o: {chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean}): Promise<void>;
+  inserirObservacao(o: {chave: string; lat: number; lng: number; precisao: number; endereco: string; rua: string; ruaChave: string; noPino?: boolean; chaveEntrada?: string}): Promise<void>;
+  juntarSeparada(entrada: string): Promise<void>;
   inserirLugar(l: {nomeChave: string; nome: string; cidade: string; lat: number; lng: number; endereco: string}): Promise<void>;
   registrar(rotaId: string, semRuas: string | null, itens: ItemRegistro[]): Promise<void>;
   contarUso(dia: string, linhas: LinhaDeUso[]): Promise<void>;
   lugaresConhecidos(palavras: string[], cidade: string): Promise<LugarConhecido[]>;
   posicoes(chaves: string[]): Promise<PosicaoCompartilhada[]>;
+  // as portas dos S/N com complemento destes CEPs (045), para o número com o mesmo nome (portaPeloNome.ts)
+  portasSemNumero(ceps: string[]): Promise<PosicaoCompartilhada[]>;
   inserirReclamacao(chave: string, motivo: MotivoReclamacao): Promise<void>;
   tirarReclamacao(chave: string, motivo: MotivoReclamacao): Promise<void>;
   reclamacoes(chaves: string[]): Promise<ReclamacaoDaNuvem[]>;
@@ -108,6 +120,8 @@ export interface ClienteNuvem {
   tirarComercial(chave: string, todas: boolean): Promise<void>;
   comerciais(chaves: string[]): Promise<ComercialDaNuvem[]>;
   registrarBusca(e: EventoBusca): Promise<void>;
+  // os tipos de erro de JavaScript do celular, cada um com o acumulado do dia (047, logica/erros.ts)
+  registrarErros(erros: ErroGuardado[]): Promise<void>;
   abrirLinkDoMapa(link: string): Promise<string | null>;
   minhasMarcas(desde: string): Promise<{passagens: MarcaDoDia[]; correcoes: MarcaDoDia[]}>;
 }
@@ -118,6 +132,7 @@ export const FILA_MAX = 3000;
 // disputaria a vez com entrega, desfazer e passagem, e o corte das 3.000 podia levar uma entrega no
 // lugar dela. Fica numa fila própria, pequena, que só anda com a dele vazia; cheia, sai a mais antiga.
 export const BUSCAS_MAX = 30;
+export const ERROS_ESPERAM_A_MIGRACAO = 10 * 60_000;
 
 export function operacoesDaPlanilha(itens: ItemPlanilha[], rotaDe: (it: ItemPlanilha) => string, cidade: string): Operacao[] {
   const porRota = new Map<string, Extract<Operacao, {tipo: 'rota'}>>();
@@ -149,6 +164,13 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
   const lerComerciais = () => g.ler<Record<string, DesejoComercial>>(CHAVES.comerciais, {});
   let enviando = false;
   let erro = '';
+  // Revisão de 01/01: o descarte era calado, e não dava para saber se já tinha acontecido na equipe sem procurar nos
+  // dados. Cada um passa por aqui antes de sair da fila (main.tsx: vai ao registro de erros do aparelho, 047).
+  let aoDescartar: (d: Descarte) => void = () => {};
+  const descartar = (op: Operacao, codigo: string, mensagem: string): 'descartar' => {
+    try { aoDescartar({tipo: op.tipo, codigo, mensagem}); } catch { /* registrar nunca segura o envio */ }
+    return 'descartar';
+  };
 
   async function enviarUma(c: ClienteNuvem, op: Operacao): Promise<'ok' | 'rede' | 'descartar'> {
     try {
@@ -161,17 +183,19 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         for (let i = 0; i < op.pacotes.length; i += 200) await c.inserirPacotes(id, op.pacotes.slice(i, i + 200));
       } else if (op.tipo === 'entregue') {
         const id = g.ler<Record<string, string>>(CHAVES.rotasNuvem, {})[op.rota];
-        if (!id) return 'descartar';
+        if (!id) return descartar(op, 'sem-rota', 'a rota desta entrega não chegou à nuvem');
         await c.marcarEntregue(id, op.tns, op.quando);
       } else if (op.tipo === 'correcao') {
         await c.inserirCorrecao(op.chave, op.lat, op.lng, !!op.daEntrega, !!op.longe);
       } else if (op.tipo === 'observacao') {
         await c.inserirObservacao(op);
+      } else if (op.tipo === 'juntarSeparada') {
+        await c.juntarSeparada(op.entrada);
       } else if (op.tipo === 'lugar') {
         await c.inserirLugar(op);
       } else if (op.tipo === 'registro') {
         const id = g.ler<Record<string, string>>(CHAVES.rotasNuvem, {})[op.rota];
-        if (!id) return 'descartar';
+        if (!id) return descartar(op, 'sem-rota', 'a rota deste registro não chegou à nuvem');
         await c.registrar(id, op.semRuas, op.itens);
       } else if (op.tipo === 'uso') {
         await c.contarUso(op.dia, op.linhas);
@@ -198,7 +222,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
         // o soHoje também: é medição nossa, e antes de a 041 rodar a função não existe. A entrada, antes da 044.
         const calado = op.tipo === 'observacao' || op.tipo === 'lugar' || op.tipo === 'registro' || op.tipo === 'uso' || op.tipo === 'soHoje' || op.tipo === 'entrada';
         if (!calado) erro = 'o servidor recusou um envio (' + e.message + ')';
-        return 'descartar';
+        return descartar(op, e.codigo, e.message);
       }
       return 'rede';
     }
@@ -223,7 +247,11 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
       }
       if (!c.vale()) return 'parar';
       const agora = lerComerciais();
-      if (agora[chave] === desejo) { delete agora[chave]; g.gravar(CHAVES.comerciais, agora); }
+      if (agora[chave] === desejo) {
+        delete agora[chave];
+        g.gravar(CHAVES.comerciais, agora);
+        if (!Object.keys(agora).length) g.gravar(CHAVES.comerciaisDesde, 0);
+      }
     }
     return 'ok';
   }
@@ -239,13 +267,39 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
     }
   }
 
+  // Os erros de JavaScript do celular (047): medição nossa, como a busca, então nunca contam no "N para enviar".
+  // Os que mudaram vão num pedido só. Sem a 047 no banco, esperam guardados e só tentam de novo passados 10 min,
+  // para não fazer um pedido recusado por minuto; outra recusa (conta desativada) os deixa sair calados.
+  let errosEsperamAte = 0;
+  async function enviarErros(c: ClienteNuvem): Promise<'ok' | 'rede' | 'parar'> {
+    if (Date.now() < errosEsperamAte) return 'ok';
+    const lista = errosParaEnviar(g);
+    if (!lista.length) return 'ok';
+    try {
+      await c.registrarErros(lista);
+    } catch (e) {
+      if (!c.vale()) return 'parar';
+      if (!(e instanceof ErroNuvem) || e.deRede) return 'rede';
+      if (e.ausente) { errosEsperamAte = Date.now() + ERROS_ESPERAM_A_MIGRACAO; return 'ok'; }
+    }
+    // A conta pode ter trocado enquanto o pedido ia: o registro guardado agora é o da outra.
+    if (!c.vale()) return 'parar';
+    marcarErrosEnviados(g, lista);
+    return 'ok';
+  }
+
   return {
     // o contador de botões não é trabalho do motorista: não entra no "⏳ N para enviar"
     pendentes: () => ler().filter(op => op.tipo !== 'uso').length + Object.keys(lerComerciais()).length,
     // as portas esperando o prazo de desfazer: também saem só com ele, quando vencem
     aguardando: () => lerSeguradas().reduce((n, s) => n + s.ops.length, 0),
-    desde: () => g.ler<number>(CHAVES.filaDesde, 0),
+    // o que espera há mais tempo: a fila ou os comerciais, que vão à parte
+    desde: () => {
+      const ts = [g.ler<number>(CHAVES.filaDesde, 0), g.ler<number>(CHAVES.comerciaisDesde, 0)].filter(t => t > 0);
+      return ts.length ? Math.min(...ts) : 0;
+    },
     erro: () => erro,
+    aoDescartar(f: (d: Descarte) => void) { aoDescartar = f; },
     enfileirar(...ops: Operacao[]) {
       if (!ler().length) g.gravar(CHAVES.filaDesde, Date.now());
       g.gravar(CHAVES.fila, [...ler(), ...ops].slice(-FILA_MAX));
@@ -291,6 +345,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
       return resto.length ? Math.min(...resto.map(x => x.ate)) : null;
     },
     querComercial(chave: string, desejo: DesejoComercial) {
+      if (!Object.keys(lerComerciais()).length) g.gravar(CHAVES.comerciaisDesde, Date.now());
       g.gravar(CHAVES.comerciais, {...lerComerciais(), [chave]: desejo});
     },
     comerciais: lerComerciais,
@@ -302,7 +357,7 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
     async enviar(c: ClienteNuvem | null): Promise<void> {
       if (!c || enviando) return;
       enviando = true;
-      let comerciaisFeitos = false;
+      let comerciaisFeitos = false, errosFeitos = false;
       try {
         for (;;) {
           if (ler().length) {
@@ -326,9 +381,15 @@ export function criarFila(g: Guarda, novoUuid: () => string = () => crypto.rando
           // Só com a fila do motorista vazia, e uma de cada vez: o que ele fizer enquanto uma vai
           // passa na frente da próxima.
           const b = lerBuscas()[0];
-          if (!b) break;
-          if (await enviarBusca(c, b) === 'rede') break;
-          g.gravar(CHAVES.buscas, lerBuscas().filter(x => x.id !== b.id));
+          if (b) {
+            if (await enviarBusca(c, b) === 'rede') break;
+            g.gravar(CHAVES.buscas, lerBuscas().filter(x => x.id !== b.id));
+            continue;
+          }
+          // Por último, e uma vez por envio: o que ele fizer enquanto vai também passa na frente.
+          if (errosFeitos) break;
+          errosFeitos = true;
+          if (await enviarErros(c) !== 'ok') break;
         }
       } finally {
         enviando = false;

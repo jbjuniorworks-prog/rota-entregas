@@ -40,10 +40,31 @@ async function carregarPerfil() {
   perfil = (data as Perfil) || null;
 }
 
+// O código do pedido de dados que não saiu por estar sem sessão (chaveDoMotorista). Não é do servidor: conta como
+// falta de rede (erro(), abaixo), e o que ia espera na fila.
+export const SEM_SESSAO = 'SEM-SESSAO';
+
+// Revisão de 01/01. Com o token vencido e a renovação falhando (sem rede, ou a sessão encerrada no servidor), a
+// biblioteca fica sem sessão e manda o pedido com a chave pública (supabase-js, _getAccessToken). O banco recusa
+// (42501), e a fila jogava fora a entrega, a correção e a passagem que iam. Nenhum pedido de dados do app é feito
+// sem entrar, então o que levaria a chave pública não sai: volta na hora como SEM_SESSAO. É um 401, e não um erro
+// de rede, porque a biblioteca repete o GET que falha na rede, e cada repetição tentaria renovar de novo por 25 s.
+async function chaveDoMotorista(entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const endereco = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  const autorizacao = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined)).get('Authorization');
+  if (endereco.startsWith(SUPA_URL + '/rest/v1/') && autorizacao === `Bearer ${SUPA_CHAVE}`) {
+    return new Response(JSON.stringify({code: SEM_SESSAO, message: 'sem sessão: o pedido espera o motorista entrar'}),
+      {status: 401, headers: {'content-type': 'application/json'}});
+  }
+  return fetch(entrada, init);
+}
+
 export async function iniciarNuvem(): Promise<void> {
   try {
     const {createClient} = await import('@supabase/supabase-js');
-    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, storageKey: CHAVES.sessao}});
+    // detectSessionInUrl: o padrão da biblioteca aceita a sessão que chega no fragmento da URL, e um link com o token
+    // de outra conta trocava a conta do aparelho sem senha (auditoria de 28/12). Aqui só se entra por senha.
+    supa = createClient(SUPA_URL, SUPA_CHAVE, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: CHAVES.sessao}, global: {fetch: chaveDoMotorista}});
     sessao = (await supa.auth.getSession()).data.session;
     supa.auth.onAuthStateChange((_evento, s) => { sessao = s; if (!s) perfil = null; });
     await carregarPerfil();
@@ -78,8 +99,8 @@ export async function sair() {
 const AUSENTE = new Set(['PGRST205', 'PGRST202', '42P01', '42883']);
 
 function erro(e: {code?: string; message?: string}): ErroNuvem {
-  const deRede = !e.code || e.code === 'PGRST301' || /fetch|network|timeout/i.test(e.message || '');
-  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code));
+  const deRede = !e.code || e.code === 'PGRST301' || e.code === SEM_SESSAO || /fetch|network|timeout/i.test(e.message || '');
+  return new ErroNuvem(e.message || e.code || 'erro', deRede, !!e.code && AUSENTE.has(e.code), e.code || '');
 }
 
 export function clienteNuvem(): ClienteNuvem | null {
@@ -123,11 +144,11 @@ export function clienteNuvem(): ClienteNuvem | null {
       const {error} = await s.from('correcoes').delete().eq('chave_lugar', chave).eq('lat', lat).eq('lng', lng);
       if (error) throw erro(error);
     },
-    async inserirObservacao({chave, lat, lng, precisao, endereco, rua, ruaChave, noPino}) {
+    async inserirObservacao({chave, lat, lng, precisao, endereco, rua, ruaChave, noPino, chaveEntrada}) {
       // `no_pino` só vai quando é verdade: se a 017 ainda não rodou, o banco recusa o campo e a
       // fila descarta calada — assim ao menos as passagens longe do pino continuam chegando.
       const {error} = await s.from('observacoes').upsert(
-        {chave_lugar: chave, lat, lng, precisao_m: precisao, endereco, rua, rua_chave: ruaChave, ...(noPino ? {no_pino: true} : {})},
+        {chave_lugar: chave, lat, lng, precisao_m: precisao, endereco, rua, rua_chave: ruaChave, ...(noPino ? {no_pino: true} : {}), ...(chaveEntrada ? {chave_entrada: chaveEntrada} : {})},
         {onConflict: 'chave_lugar,motorista_id,dia', ignoreDuplicates: true});
       if (error) throw erro(error);
     },
@@ -159,6 +180,31 @@ export function clienteNuvem(): ClienteNuvem | null {
       const saida = [];
       for (let i = 0; i < chaves.length; i += 400) {
         const {data, error} = await s.rpc('posicoes', {chaves: chaves.slice(i, i + 400)});
+        if (error) throw erro(error);
+        saida.push(...(data || []));
+      }
+      // A entrada separada sozinha (046) chega como a porta estimada da chave dela, para quem pediu essa chave e não
+      // tem porta nela: a planilha separa a entrega, e o pino vai para lá. Sem a 046 rodada, fica como era.
+      const pedidas = new Set(chaves), comPorta = new Set(saida.map(r => r.chave_lugar));
+      for (let i = 0; i < chaves.length; i += 400) {
+        const {data, error} = await s.rpc('portas_separadas', {chaves: chaves.slice(i, i + 400)});
+        if (error) break;
+        for (const r of (data || []) as {chave_entrada: string; lat: number; lng: number}[]) {
+          if (!pedidas.has(r.chave_entrada) || comPorta.has(r.chave_entrada)) continue;
+          comPorta.add(r.chave_entrada);
+          saida.push({chave_lugar: r.chave_entrada, lat: r.lat, lng: r.lng, situacao: 'estimado', motoristas: 0, fonte: 'separada', minha: false});
+        }
+      }
+      return saida;
+    },
+    async juntarSeparada(entrada) {
+      const {error} = await s.rpc('juntar_separada', {entrada});
+      if (error) throw erro(error);
+    },
+    async portasSemNumero(ceps) {
+      const saida = [];
+      for (let i = 0; i < ceps.length; i += 100) {
+        const {data, error} = await s.rpc('portas_sem_numero', {ceps: ceps.slice(i, i + 100)});
         if (error) throw erro(error);
         saida.push(...(data || []));
       }
@@ -250,6 +296,11 @@ export function clienteNuvem(): ClienteNuvem | null {
     // falha de rede sem saber se a primeira chegou.
     async registrarBusca(e) {
       const {error} = await s.from('buscas_de_lista').upsert(e, {onConflict: 'id', ignoreDuplicates: true});
+      if (error) throw erro(error);
+    },
+    // O banco fica com o maior número de vezes de cada tipo (047): o reenvio não conta em dobro.
+    async registrarErros(erros) {
+      const {error} = await s.rpc('registrar_erros', {erros_: erros});
       if (error) throw erro(error);
     },
     async abrirLinkDoMapa(link) {

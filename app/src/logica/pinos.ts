@@ -1,4 +1,5 @@
 import {haversine, MESMO_LUGAR, RAIO_BLOCO} from './geo';
+import {mesmoNumeroNoCep} from './otimizacao';
 import {mesmaPortaPeloNome, mesmoEndereco} from './texto';
 import type {Parada, Ponto} from './tipos';
 
@@ -21,9 +22,10 @@ const estadoDe = (p: Parada) => p.entregue ? 'e' : p.adiada ? 'a' : 'p';
 // Separada pelo motorista para ter o seu pino (26/10): não entra na pilha de ninguém, nem recebe.
 const sozinha = (p: Parada) => !!p.separada && !p.entregue;
 
-// O mesmo lugar, que nenhum zoom separa: o mesmo endereço a até 150 m, ou a mesma porta pelo nome.
+// O mesmo lugar, que nenhum zoom separa: o mesmo endereço a até 150 m, a mesma porta pelo nome, ou o mesmo número no
+// mesmo CEP a até 50 m, escrito como for (otimizacao.ts, mesmoNumeroNoCep).
 const mesmoLugar = (a: Parada, b: Parada) => haversine(a as Ponto, b as Ponto) <= MESMO_LUGAR
-  && (mesmoEndereco([a.texto, b.texto]) || mesmaPortaPeloNome(a, b));
+  && (mesmoEndereco([a.texto, b.texto]) || mesmaPortaPeloNome(a, b)) || mesmoNumeroNoCep(a, b);
 
 // O pino de uma pilha é desenhado na primeira dela pela ordem da rota, e é com essa que as outras
 // se medem: o grupo nasce dela. Nascendo da primeira da planilha, a pilha decidia por um ponto e
@@ -102,13 +104,14 @@ export function avisoDeAproximar(pendentes: Parada[]): string | null {
 // continuam com um pino cada.
 export const SE_COBREM = 24;
 
-// Junta, sem mexer em nada do lugar, as pilhas que faltam (ou as deixadas para depois) que se cobrem, também em
-// cadeia. A pilha fica no ponto da primeira pela ordem da rota, como no empilhar. Entregue não junta: fica por
-// baixo das que faltam, e o toque nelas é para desfazer.
+// Junta, sem mexer em nada do lugar, as pilhas que se cobrem, também em cadeia, só com as do mesmo estado: a
+// entregue fica por baixo das que faltam, e o toque nela é para desfazer. A pilha fica no ponto da primeira pela
+// ordem da rota, como no empilhar. As entregues juntam entre si desde 19/12: duas do mesmo número escritas de jeitos
+// diferentes, entregues ali, ganham a porta no mesmo ponto, e no zoom máximo uma ficava escondida embaixo da outra
+// (Luan, no 518: "eu aperto aqui e só aparece um... está debaixo no mesmo lugar").
 export function juntarAsQueSeCobrem(pilhas: Pilha[], perto = SE_COBREM): Pilha[] {
   const out: Pilha[] = [];
   for (const g of pilhas) {
-    if (g.estado === 'e') { out.push(g); continue; }
     const cobre = (x: Pilha) => x.estado === g.estado && Math.abs(x.x - g.x) < perto && Math.abs(x.y - g.y) < perto;
     const juntas = out.filter(x => x.estado === g.estado && (cobre(x) || x.juntas?.some(cobre)));
     if (!juntas.length) { out.push({...g, ps: [...g.ps], juntas: [g]}); continue; }

@@ -1,7 +1,8 @@
-﻿import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
+﻿import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {cidadeDoCep, haversine} from '../logica/geo';
 import {contarConferencia, totalDe, type ItemEmConferencia, type MotoristaEmConferencia} from '../logica/conferencia';
 import {CHAVES} from '../logica/guarda';
+import {lugaresDosPacotes, pedacos} from '../logica/kmDaRota';
 import {fmtKm} from '../logica/otimizacao';
 import {montarHistorico, type EntradaDoLugar, type Historico} from '../logica/historicoDoLugar';
 import {outraPorta} from '../logica/outraPorta';
@@ -9,6 +10,7 @@ import {mapaDaRevisao, type PontoDaRota} from '../logica/mapaDaRevisao';
 import {ACERTOU_ATE, RESULTADOS, type LinhaDoPlacar, type Resultado} from '../logica/placarDaRevisao';
 import {LONGE_DA_SHOPEE, MOTIVOS_DA_REVISAO, pacotesDaPlanilha, type MotivoDaRevisao, type PacoteParaRevisar, type ParaRevisar} from '../logica/revisaoDaRota';
 import {lerPlanilhas} from '../servicos/arquivos';
+import {metrosPelasRuas} from '../servicos/ruas';
 import {hojeEmMaceio, type Dia, type LinhaDoDia, type ParaConferir, type SemLocal, type Suspeita} from '../logica/painel';
 import type {RelatoDaNuvem} from '../logica/relatos';
 import {MOTIVOS, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
@@ -28,10 +30,12 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', {day: '2
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
 const diaExtenso = (dia: string) => new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'});
 
-function mostrarNoMapa(pontos: Marca[], quadro: {foco?: Marca[]; enquadrar?: Marca[]} = {}) {
-  if (!pontos.length) { status('Nada com posição para mostrar.', 3000); return; }
-  loja.ui.marcas = {pontos, foco: quadro.foco, enquadrar: quadro.enquadrar, vez: (loja.ui.marcas?.vez || 0) + 1};
-  if (window.innerWidth < 900) window.scrollTo(0, 0);
+// `manter`: redesenha sem mexer no mapa nem na página, para a atualização sozinha do dia não tirar ele de onde
+// estava olhando
+function mostrarNoMapa(pontos: Marca[], quadro: {foco?: Marca[]; enquadrar?: Marca[]; manter?: boolean} = {}) {
+  if (!pontos.length) { if (!quadro.manter) status('Nada com posição para mostrar.', 3000); return; }
+  loja.ui.marcas = {pontos, foco: quadro.foco, enquadrar: quadro.enquadrar, vez: (loja.ui.marcas?.vez || 0) + 1, ...(quadro.manter ? {manter: true} : {})};
+  if (window.innerWidth < 900 && !quadro.manter) window.scrollTo(0, 0);
   loja.mudou(false);
 }
 
@@ -72,6 +76,10 @@ export function TelaAdmin() {
   const [visto] = useState(() => guarda.ler<number | null>(CHAVES.adminVisto, null));
 
   const [lendo, setLendo] = useState(false);
+  // a hora em que o painel do dia chegou, pela carga inteira ou pela atualização sozinha
+  const [diaEm, setDiaEm] = useState<number | null>(null);
+  const lendoAgora = useRef(false);
+  const motoristasAgora = useRef<Adm.Motorista[]>([]);
   // Cada carga tem a sua vez: a resposta de uma anterior, chegando atrasada, não mexe na tela da
   // atual. Antes uma ação no meio da carga (Aprovar, Marcar, Apagar) pedia outra e era ignorada.
   const vez = useRef(0);
@@ -82,11 +90,12 @@ export function TelaAdmin() {
     const atual = () => vez.current === minha;
     setErro('');
     setLendo(true);
+    lendoAgora.current = true;
     const falha = (err: unknown) => { if (atual()) setErro((err as Error).message); };
     const pMotoristas = Adm.listarMotoristas();
     const pRotas = Adm.listarRotasDoPeriodo();
     await Promise.all([
-      pMotoristas.then(m => { if (atual()) setMotoristas(m); }, falha),
+      pMotoristas.then(m => { if (atual()) { setMotoristas(m); motoristasAgora.current = m; } }, falha),
       // O painel do dia sai da lista de rotas, sem esperar a contagem delas, que ele não usa (revisão
       // de 19/10). Um erro nele fica nele. Os nomes dos motoristas dizem de quem é a planilha.
       pRotas.then(async r => {
@@ -94,6 +103,7 @@ export function TelaAdmin() {
         const d = await Adm.resumoDeHoje(r, ms.filter(m => m.papel === 'motorista').map(m => m.nome)).catch(err => ({erro: (err as Error).message}));
         if (!atual()) return;
         setDia(d);
+        setDiaEm(Date.now());
         // O mapa do Admin abre no dia, e o Atualizar refaz o dia, enquanto ele não pediu outra coisa. Dia
         // sem posição nenhuma não abre: o "Nada com posição para mostrar" a cada carga apagava o aviso
         // de quem tinha acabado de agir (o encerrar a conferência, no teste do GitHub de 19/10).
@@ -112,8 +122,34 @@ export function TelaAdmin() {
       // sem a 022 rodada ela falha, e o resto do Admin tem de abrir mesmo assim
       Adm.listarEmConferencia().then(c => { if (atual()) setConferencia(c); }, err => { if (atual()) setConferencia({erro: (err as Error).message}); }),
     ]);
-    if (atual()) setLendo(false);
+    if (atual()) { setLendo(false); lendoAgora.current = false; }
   };
+  // Ao vivo (dono, 19/12: "como fazemos pra deixar 100% atualizado essa parte ao vivo?"): o celular manda cada
+  // entrega na hora, e o Admin só lia ao abrir e no Atualizar. Com a tela à vista, o dia se refaz sozinho a cada
+  // 30 s e ao voltar para ela. Só o dia: as marcações e a conferência, onde ele decide, não mudam debaixo do dedo.
+  // Falhando (sem rede), a tabela de antes fica, com a hora em que chegou.
+  const atualizarDia = async () => {
+    if (lendoAgora.current || document.visibilityState !== 'visible') return;
+    const minha = vez.current;
+    try {
+      const ms = motoristasAgora.current;
+      const d = await Adm.resumoDeHoje(await Adm.listarRotasDoPeriodo(), ms.filter(m => m.papel === 'motorista').map(m => m.nome));
+      if (vez.current !== minha || lendoAgora.current) return;
+      setDia(d);
+      setDiaEm(Date.now());
+      if (loja.ui.marcas && loja.ui.marcas.vez === vezDoDia) verDiaNoMapa(d, coresDe(ms), rotaNoMapa, true);
+    } catch {
+      // fica a de antes; a próxima tentativa é daqui a 30 s
+    }
+  };
+  const atualizarDiaAgora = useRef(atualizarDia);
+  atualizarDiaAgora.current = atualizarDia;
+  useEffect(() => {
+    const t = setInterval(() => void atualizarDiaAgora.current(), DIA_A_CADA);
+    const voltou = () => { if (document.visibilityState === 'visible') void atualizarDiaAgora.current(); };
+    document.addEventListener('visibilitychange', voltou);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', voltou); };
+  }, []);
   // aberto de novo, o Admin volta a mostrar o dia de todos; só o Atualizar mantém o motorista escolhido
   useEffect(() => { rotaNoMapa = undefined; carregar(); }, []);
   const nConferir = Array.isArray(conferencia) ? contarConferencia(conferencia) : 0;
@@ -187,7 +223,7 @@ export function TelaAdmin() {
         {t && <MarcadasPorMotorista lista={t.recentes} visto={visto} {...doLugar} />}
       </div>
       <div>
-        <RotasDeHoje dia={dia} corDe={corDe} />
+        <RotasDeHoje dia={dia} corDe={corDe} diaEm={diaEm} />
         {/* depois do que espera decisão: a busca é de quando ele já sabe o que quer arrumar */}
         <ProcurarLugar />
         <RevisarPlanilha />
@@ -195,6 +231,7 @@ export function TelaAdmin() {
       </div>
     </div>
     <RelatosDosMotoristas />
+    <ErrosDoApp />
     {rotas && <Rotas lista={rotas} />}
     {t && t.outras.length > 0 && <Lugares titulo={`Marcações mais antigas (${t.outras.length})`} lista={t.outras} {...doLugar} vazio="" />}
     {motoristas && <Motoristas lista={motoristas} recarregar={carregar} />}
@@ -274,12 +311,15 @@ const duracao = (min: number) => min < 60 ? `${min} min` : `${Math.floor(min / 6
 const textoDaSituacao = (l: LinhaDoDia) => l.situacao === 'parada' ? `Parada há ${duracao(l.parada)}`
   : l.situacao === 'na rua' ? 'Na rua' : l.situacao === 'terminou' ? 'Terminou' : 'Não começou';
 
-function RotasDeHoje({dia, corDe}: {dia: Dia | {erro: string} | null; corDe: (id: string) => string}) {
+const DIA_A_CADA = 30_000;
+
+function RotasDeHoje({dia, corDe, diaEm}: {dia: Dia | {erro: string} | null; corDe: (id: string) => string; diaEm: number | null}) {
   const [aberta, setAberta] = useState<string | null>(null);
   const [revisando, setRevisando] = useState<string | null>(null);
   return <section className="cartao-painel" data-secao="Rotas de hoje">
     <div className="cab-cartao"><h3>Rotas de hoje</h3>
       {dia && !('erro' in dia) && dia.pontos.length > 0 && <button className="link" data-dia-no-mapa onClick={() => verDiaNoMapa(dia, corDe)}>Ver o dia no mapa</button>}</div>
+    {diaEm != null && <div className="info" data-dia-em>Atualiza sozinho a cada 30 s. Última às {new Date(diaEm).toLocaleTimeString('pt-BR')}.</div>}
     {!dia && <div className="info">Carregando…</div>}
     {dia && 'erro' in dia && <div className="info">Sem o painel do dia; as rotas estão mais abaixo.</div>}
     {dia && !('erro' in dia) && !dia.linhas.length && <div className="info">Nenhuma rota enviada hoje.</div>}
@@ -293,7 +333,8 @@ function RotasDeHoje({dia, corDe}: {dia: Dia | {erro: string} | null; corDe: (id
             : <b>{l.motorista}</b>}<div className="achado">{l.arquivo || 'sem arquivo'}</div>
             {l.entregues < l.pacotes && <button className="link" data-revisar={l.id} aria-expanded={revisando === l.id}
               onClick={() => setRevisando(revisando === l.id ? null : l.id)}>{revisando === l.id ? 'Fechar a revisão' : 'Revisar a rota'}</button>}</td>
-          <td>{l.entregues}/{l.pacotes}{l.pacotes > 0 && <div className="barra"><i style={{width: `${Math.round(100 * l.entregues / l.pacotes)}%`}} /></div>}</td>
+          <td>{l.entregues}/{l.pacotes}{l.pacotes > 0 && <div className="barra"><i style={{width: `${Math.round(100 * l.entregues / l.pacotes)}%`}} /></div>}
+            {dia && !('erro' in dia) && <KmNoPainel pontos={dia.pontos.filter(p => p.rota_id === l.id)} rota={l.id} />}</td>
           {/* o porquê dos que faltam, num toque (dono, 29/10) */}
           <td>{l.entregues > 0
             ? <button className="link" data-porque-abrir={l.id} aria-expanded={aberta === l.id} onClick={() => setAberta(aberta === l.id ? null : l.id)}>{l.verificados}/{l.enderecos}</button>
@@ -306,6 +347,26 @@ function RotasDeHoje({dia, corDe}: {dia: Dia | {erro: string} | null; corDe: (id
       </Fragment>)}</tbody>
     </table></div>}
   </section>;
+}
+
+// O km do primeiro ao último pino, o mesmo do cartão do fim no celular (Luan, 27/12). Só no toque: o painel se refaz a
+// cada 30 s, e calcular sozinho chamaria o serviço de rotas por motorista a cada vez. Pelos pinos entregues até agora,
+// na ordem das entregas; refeito no toque, já que a rota anda.
+function KmNoPainel({pontos, rota}: {pontos: Dia['pontos']; rota: string}) {
+  const [estado, setEstado] = useState<{metros: number} | 'calculando' | 'falhou' | 'sem-rede' | null>(null);
+  const lugares = lugaresDosPacotes(pontos);
+  if (lugares.length < 2) return null;
+  const calcular = () => {
+    if (!navigator.onLine) { setEstado('sem-rede'); return; }
+    setEstado('calculando');
+    void metrosPelasRuas(pedacos(lugares)).then(m => setEstado(m == null ? 'falhou' : {metros: m}));
+  };
+  if (estado === 'calculando') return <div className="achado" data-km-painel={rota}>Calculando o km…</div>;
+  if (estado && typeof estado === 'object') return <div className="achado" data-km-painel={rota}>Cerca de {fmtKm(estado.metros)} do 1º ao último pino
+    {' '}<button className="link" onClick={calcular}>Refazer</button></div>;
+  return <div className="achado" data-km-painel={rota}>
+    {estado === 'falhou' && 'Não consegui calcular. '}{estado === 'sem-rede' && 'Sem rede. '}
+    <button className="link" data-km-calcular={rota} onClick={calcular}>{estado ? 'Tentar de novo' : 'Ver o km'}</button></div>;
 }
 
 // O motorista novo em conferência (022): o que ele marcou ou entregou e mudaria a porta para os
@@ -496,7 +557,8 @@ function avisarApagada(msg: string, lixo: number | null, depois: () => void) {
   if (lixo == null) { status(msg, 4000); return; }
   status(msg, 15000, async () => {
     status('Devolvendo…');
-    await tentar(() => Adm.devolverDaLixeira(lixo), 'Devolvida: voltou como era.');
+    const r = await tentar(() => Adm.devolverDaLixeira(lixo));
+    if (r) status(Adm.textoDaVolta(r), 6000);
     depois();
   });
 }
@@ -636,11 +698,12 @@ A linha vai para a lixeira do banco: dá para desfazer logo depois, ou mais tard
 
 // Os nomes gravados no banco ficaram os de antes da tela nova (02/10): o balão do pino virou o
 // cartão de baixo, e o "Ver" da Conferir virou "Ver no mapa".
-const NOME_DO_BOTAO: Record<string, string> = {waze: 'Waze', maps: 'Google Maps (uma parada)', 'maps-varios': 'Google Maps (várias paradas)', ver: 'Ver no mapa', mapa: 'Marcar no mapa', aqui: 'Estou aqui', editar: 'Editar', remover: 'Remover',
-  'balao-aqui': 'Entreguei aqui', 'balao-entreguei': 'Entreguei (cartão do pino)', busca: 'Busca em Todos os endereços', 'busca-antiga': 'Procurar nos dias anteriores',
+const NOME_DO_BOTAO: Record<string, string> = {'conferir-desfazer': 'Desfazer a entrega (busca do Conferir)', 'conferir-entreguei-aqui': 'Entreguei aqui (busca do Conferir)', 'conferir-entreguei': 'Entreguei (busca do Conferir)', waze: 'Waze', maps: 'Google Maps (uma parada)', 'maps-varios': 'Google Maps (várias paradas)', ver: 'Ver no mapa', mapa: 'Marcar no mapa', aqui: 'Estou aqui', editar: 'Editar', remover: 'Remover',
+  'balao-aqui': 'Entreguei aqui', 'ordem-ao-vivo': 'Próxima trocada pelo GPS (sozinha)', 'balao-entreguei': 'Entreguei (cartão do pino)', busca: 'Busca em Todos os endereços', 'busca-antiga': 'Procurar nos dias anteriores',
   minimizar: 'Minimizar o cartão (mapa na tela toda)', 'escolher-maps': 'Escolher pinos para o Maps', circular: 'Circular grupos no mapa',
-  separar: 'Separar os pacotes da parada', 'separar-entregas': 'Separar as entregas do endereço', juntar: 'Juntar as separadas do endereço', 'separada-aqui': 'Entreguei aqui (uma separada)', 'porta-so-desta': 'Porta errada: só esta entrada', 'porta-do-endereco-todo': 'Porta errada: o endereço todo', 'colar-link': 'Colar link do mapa', 'local-recebido': 'Local recebido pelo Compartilhar', 'portas-ver': 'Por que algum pino não verificou', 'minhas-portas': 'Minhas portas verificadas', 'minhas-portas-fim': 'Minhas portas verificadas (fim da rota)',
-  romaneio: 'Conferir romaneio', 'romaneio-copiar': 'Copiar a lista do romaneio'};
+  separar: 'Separar os pacotes da parada', 'separar-entregas': 'Separar as entregas do endereço', juntar: 'Juntar as separadas do endereço', 'separada-aqui': 'Entreguei aqui (uma separada)', 'porta-so-desta': 'Porta errada: só esta entrada', 'porta-do-endereco-todo': 'Porta errada: o endereço todo', 'outro-cliente-entregue': 'Era outro cliente (depois de entregue)', 'colar-link': 'Colar link do mapa', 'local-recebido': 'Local recebido pelo Compartilhar', 'portas-ver': 'Por que algum pino não verificou', 'minhas-portas': 'Minhas portas verificadas', 'minhas-portas-fim': 'Minhas portas verificadas (fim da rota)',
+  romaneio: 'Conferir romaneio', 'romaneio-copiar': 'Copiar a lista do romaneio',
+  'pinos-novos-atualizar': 'Atualizar os pinos verificados na nuvem', 'pinos-novos-fechar': 'Fechar o aviso de pinos verificados'};
 
 // Para parar de decidir no chute quais botões ficam na frente do cartão. Mostra quanto cada um
 // é usado e qual costuma vir depois de qual — dois botões que andam sempre juntos são, na
@@ -715,9 +778,9 @@ function Apagadas() {
   const {ocupado, correr, fazendo} = useTrabalho();
   const ler = () => { setR('lendo'); Adm.lixeira().then(setR, err => setR({erro: (err as Error).message})); };
   const devolver = async (a: Adm.Apagada) => {
-    const n = await correr('devolver' + a.id, () => Adm.devolverDaLixeira(a.id));
-    if (n === undefined) return;
-    status(n ? 'Devolvida: voltou como era.' : 'Nada voltou: já havia uma passagem do mesmo motorista naquele dia.', 6000);
+    const r = await correr('devolver' + a.id, () => Adm.devolverDaLixeira(a.id));
+    if (r === undefined) return;
+    status(Adm.textoDaVolta(r), 6000);
     ler();
   };
   return <details data-secao="Apagadas pelo Admin" onToggle={ev => { if ((ev.currentTarget as HTMLDetailsElement).open && r === 'fechada') ler(); }}>
@@ -726,7 +789,9 @@ function Apagadas() {
     {typeof r === 'object' && !Array.isArray(r) && <div className="aviso">Não consegui ler a lixeira: {r.erro}</div>}
     {Array.isArray(r) && !r.length && <div className="info">Nada apagado pelo Admin.</div>}
     {Array.isArray(r) && r.map(a => <div className="item" key={a.id} data-apagada={a.id}>
-      <div className="orig">{a.tabela === 'correcoes' ? 'Marca' : 'Passagem do GPS'}{a.linhas.length > 1 ? `s (${a.linhas.length})` : ''} · {a.linhas[0]?.chave_lugar}</div>
+      <div className="orig">{a.linhas.length > 1
+        ? (a.tabela === 'correcoes' ? 'Marcas' : 'Passagens do GPS') + ` (${a.linhas.length})`
+        : (a.tabela === 'correcoes' ? 'Marca' : 'Passagem do GPS')} · {a.linhas[0]?.chave_lugar}</div>
       <div className="achado">Apagada em {dataHora(a.apagado_em)} · feita em {a.linhas[0] ? dataHora(a.linhas[0].criado_em) : '?'}</div>
       <div className="linha">
         {a.linhas[0] && <button className="btn peq" onClick={() => mostrarNoMapa(a.linhas.map(x => ({lat: x.lat, lng: x.lng, rotulo: a.tabela === 'correcoes' ? 'M' : 'G', texto: `Apagada · ${x.chave_lugar}`, cor: '#6b7280'})))}>Ver no mapa</button>}
@@ -838,11 +903,14 @@ function NovaConta({recarregar}: {recarregar: () => void}) {
 // porquê de cada endereço entregue sem a porta verificada, num toque, em vez de pedir a medição.
 function PorQueNaoVerificou({rota}: {rota: {id: string; dia: string; motorista_id?: string | null}}) {
   const [r, setR] = useState<PortasDaRota | {erro: string} | null>(null);
-  const ver = () => {
+  // Pelos campos, não pelo objeto: quem chama monta a rota a cada desenho (Minhas portas), e depender dela buscaria
+  // as portas de novo a cada leitura do GPS.
+  const {id, dia, motorista_id} = rota;
+  const ver = useCallback(() => {
     setR(null);
-    Adm.portasDaRota(rota).then(setR, err => setR({erro: (err as Error).message}));
-  };
-  useEffect(ver, [rota.id]);
+    Adm.portasDaRota({id, dia, motorista_id}).then(setR, err => setR({erro: (err as Error).message}));
+  }, [id, dia, motorista_id]);
+  useEffect(ver, [ver]);
   if (!r) return <div className="info" data-porque-buscando>Buscando as portas desta rota…</div>;
   if ('erro' in r) return <div className="aviso">Não consegui ver as portas desta rota: {r.erro} <button className="link" onClick={ver}>Tentar de novo</button></div>;
   return <div data-porque={rota.id}><PortasExplicadas r={r} textos={MOTIVOS} /></div>;
@@ -1216,7 +1284,7 @@ let vezDoDia = -1;
 // a rota de um motorista que ele escolheu ver: o Atualizar redesenha ela, e não o dia todo
 let rotaNoMapa: string | undefined;
 // Sem `soRota`, o dia de todos; com ela, só a rota daquele motorista: as entregues com a cor dele e ✓, as que faltam em cinza.
-function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string) {
+function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string, manter = false) {
   const cor = new Map(dia.linhas.map(l => [l.id, corDe(l.motorista_id || '')]));
   const nome = new Map(dia.linhas.map(l => [l.id, l.motorista]));
   const um = new Map<string, Marca & {feitos: number; total: number}>();
@@ -1231,7 +1299,7 @@ function verDiaNoMapa(dia: Dia, corDe: (id: string) => string, soRota?: string) 
       texto: `${nome.get(p.rota_id)} · ${p.endereco}${tudo ? ' · entregue' : m.feitos ? ` · ${m.feitos} de ${m.total} entregues` : ''}`});
     um.set(k, m);
   }
-  mostrarNoMapa([...um.values()].map(({feitos, total, ...m}) => m));
+  mostrarNoMapa([...um.values()].map(({feitos, total, ...m}) => m), {manter});
   vezDoDia = loja.ui.marcas?.vez ?? -1;
   rotaNoMapa = soRota && um.size ? soRota : undefined;
 }
@@ -1310,11 +1378,46 @@ function RelatosDosMotoristas() {
         <div><b>{r.motorista}</b> · {new Date(r.quando).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</div>
         <div style={{whiteSpace: 'pre-wrap'}}>{r.texto}</div>
         <div className="info">{[r.contexto.tela && `tela ${String(r.contexto.tela)}`, r.contexto.versao && `versão ${String(r.contexto.versao)}`, r.contexto.online === false && 'sem internet'].filter(Boolean).join(' · ')}</div>
+        <ErrosDoRelato erros={r.contexto.erros} />
         <button className="btn peq" onClick={() => { void Adm.marcarRelato(r.id, !r.resolvido).then(ler); }}>{r.resolvido ? 'Reabrir' : 'Resolvido'}</button>
       </div>)}
     </div>}
   </details>;
 }
+
+// Os últimos erros do celular de quem mandou o relato (contextoDoRelato), para ler o relato junto do que quebrou.
+function ErrosDoRelato({erros}: {erros: unknown}) {
+  if (!Array.isArray(erros) || !erros.length) return null;
+  const lista = erros.filter((x): x is {assinatura: string; vezes: number} => !!x && typeof x.assinatura === 'string');
+  if (!lista.length) return null;
+  return <div className="info" data-relato-erros>Erros no celular: {lista.map(x => `${x.assinatura.split(' @ ')[0]} (${x.vezes}×)`).join(' · ')}</div>;
+}
+
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', {timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+
+// Os erros de JavaScript dos celulares (047), do que aparece em mais motoristas para o de menos. Fechado de início:
+// é para quem cuida do app, não para a decisão do dia.
+function ErrosDoApp() {
+  const [lista, setLista] = useState<Adm.ErroDoApp[] | null | 'erro' | 'lendo'>('lendo');
+  useEffect(() => { Adm.errosRecentes().then(setLista, () => setLista('erro')); }, []);
+  const n = Array.isArray(lista) ? lista.length : 0;
+  return <details data-erros>
+    <summary>Erros do app{n ? ` (${n} ${n === 1 ? 'tipo' : 'tipos'} em 7 dias)` : ''}</summary>
+    {lista === 'lendo' && <div className="info">Carregando…</div>}
+    {lista === 'erro' && <div className="aviso">Não consegui ler os erros.</div>}
+    {lista === null && <div className="info">Falta rodar a migração 047_erros_do_celular.sql no Supabase. Até lá os erros esperam no celular de cada motorista.</div>}
+    {Array.isArray(lista) && !lista.length && <div className="info">Nenhum erro nos últimos 7 dias.</div>}
+    {Array.isArray(lista) && lista.length > 0 && <div className="relatos">
+      {lista.map(x => <div key={x.assinatura} className="item" data-erro-item>
+        <div><b>{x.nome}: {x.mensagem}</b></div>
+        <div>{x.vezes === 1 ? '1 vez' : `${x.vezes} vezes`} · {x.motoristas.join(', ')} · {x.dias_com_erro === 1 ? '1 dia' : `${x.dias_com_erro} dias`} · último {quando(x.ultimo)}</div>
+        <div className="info">{[ORIGEM_DO_ERRO[x.origem] ?? x.origem, `tela ${x.telas.join(', ')}`, `versão ${x.versoes.join(', ')}`].join(' · ')}</div>
+        {x.pilha.length > 0 && <pre className="pilha">{x.pilha.join('\n')}</pre>}
+      </div>)}
+    </div>}
+  </details>;
+}
+const ORIGEM_DO_ERRO: Record<string, string> = {erro: 'erro solto', promessa: 'promessa recusada', tela: 'desenho (escudo)'};
 
 function RotasParaConferir({lista, recarregar}: {lista: ParaConferir[]; recarregar: () => void}) {
   const {ocupado, correr, fazendo} = useTrabalho();

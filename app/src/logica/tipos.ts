@@ -1,6 +1,7 @@
+import type {AvisoAntes} from './avisoDaRota';
 import type {FotoDaMemoria} from './memoria';
 
-export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'ruim' | 'nao' | 'pendente';
+export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'emprestada' | 'ruim' | 'nao' | 'pendente';
 
 export interface Ponto {
   lat: number;
@@ -26,6 +27,8 @@ export interface Parada {
   ml: string | null;
   stop?: string | null;
   adicional?: boolean;
+  // veio de uma planilha sem número de parada nenhum (importar.ts, arquivosSemNumero): o "-" dela não é ADS
+  semNumero?: boolean;
   texto: string;
   bairro?: string;
   rota?: string;
@@ -43,6 +46,10 @@ export interface Parada {
   entregueEm?: number | null;
   adiada?: boolean;
   sugestao?: {lat: number; lng: number; distancia: number | null};
+  // S/N sem porta própria: a porta antiga "CEP|sn" do CEP, que só estima (portaEmprestada.ts). Guardada para a memória
+  // não aprender este ponto como a porta dele (memoria.ts). `distancia`: até o ponto da planilha, ou da busca.
+  // `nome`: veio pelo nome do complemento, de um S/N do mesmo CEP, numa parada com número (portaPeloNome.ts)
+  emprestada?: {lat: number; lng: number; distancia: number | null; nome?: string};
   // "cliente xarope": já reclamou de pacote jogado ou deixado com vizinho (018)
   reclamacoes?: Reclamacao[];
   // comentários do lugar (034), de todos os motoristas, sem o nome; e o seu, escrito ou apagado
@@ -61,9 +68,16 @@ export interface Parada {
   // link ou Compartilhar: é o Desfazer do cartão, que vale o dia todo (dono, 25/11). `grupo` junta
   // as entregas que mudaram no mesmo toque, que voltam juntas, como no aviso de 10 s.
   mudanca?: PortaAntes & {grupo: string};
+  // O Juntar feito neste celular, para o Desfazer do cartão desfazer o Juntar inteiro (dono, 23/12), e não só a porta de
+  // uma delas. `grupo`: as do mesmo toque. `porta`: onde ele pôs todas. `antes`: como esta estava. `memoria`: a porta
+  // do endereço antes do Juntar. `guardou`: se o ponto foi para a nuvem como porta do endereço.
+  juntada?: {grupo: string; quando: number; porta: Ponto; antes: Parada; memoria: FotoDaMemoria | null; guardou: boolean};
   // "Só esta entrega, hoje" (09/12): o pino foi para outro lugar só nesta rota, e a porta do endereço ficou. Guarda
   // como ela estava, para o Desfazer. Com ela, a entrega não ensina a porta, e mexer de novo continua só hoje.
   soHoje?: {lat: number | null; lng: number | null; exibido: string; precisao: Precisao; fonte?: string};
+  // Pendente porque a busca não respondeu (sem rede, fora do ar), não porque não achou: quando a rede volta, o app busca
+  // de novo sozinho (dono, 23/12). `tentativas`: quantas vezes já buscou sozinho; passado o limite, fica para o botão.
+  semResposta?: {tentativas: number};
   // entregue, a nuvem disse depois que a porta ficou verificada (o pino da entregue não se mexe mais)
   portaVerificada?: boolean;
   // A cidade da linha da planilha. O censo e a busca são da cidade de cada entrega: com a de
@@ -89,11 +103,15 @@ export interface ItemDaParada {
   ml: string | null;
   stop: string | null;
   adicional: boolean;
+  semNumero?: boolean;
   // O bairro da linha dela. A parada juntada fica com o da primeira, e a planilha escreve o mesmo bairro de mais de um
   // jeito ("Areia Branca" e "Areia Branca -zona expanção.", 08/12): com o da outra, o complemento separado levava o
   // bairro dela junto, e a porta ia para uma chave que a mesma entrega, chegando sozinha, não procura. Rota gravada
   // antes de 08/12 não tem: vale o da parada.
   bairro?: string;
+  // O ponto da linha dela na planilha, quando veio com casas decimais que bastam. Rota gravada antes de 27/12 não tem.
+  lat?: number;
+  lng?: number;
 }
 
 // Na própria parada, que é gravada: o Desfazer da lista pode vir horas depois do "aqui", com o
@@ -111,6 +129,10 @@ export interface PortaAntes {
   memoria: FotoDaMemoria | null;
   // quando a porta foi marcada: o Desfazer do cartão vale só no mesmo dia. Falta nas de antes de 25/11.
   quando?: number;
+  // o aviso de rota velha antes do movimento, para o Desfazer devolver (logica/avisoDaRota.ts)
+  aviso?: AvisoAntes;
+  // o toque mudou o pino e não guardou porta (o pino emprestado, memoria.ts): voltar fica neste celular (21/12)
+  soNestaRota?: boolean;
 }
 
 export type MotivoReclamacao = 'jogado' | 'vizinho';
@@ -153,7 +175,9 @@ export interface Perna {
 // Ficam guardados para a ordem poder ser refeita no celular, sem rede, quando ele entrega fora da
 // ordem. Sem `dur`/`dist`, a rota saiu em linha reta, e a conta é refeita pelos pontos.
 export interface TemposDaArea {
-  visitas: {ids: string[]; lat: number; lng: number}[];
+  // pts: o ponto de cada entrega da visita na montagem, na ordem de ids, só nas de mais de uma. Uma visita junta entregas
+  // de até 300 m (a mesma chave): comparar cada uma com o ponto da visita via pino que andou onde nenhum andou.
+  visitas: {ids: string[]; lat: number; lng: number; pts?: [number, number][]}[];
   // com `fim`, a última linha e a última coluna são o ponto final
   dur?: number[][];
   dist?: number[][];
@@ -188,6 +212,12 @@ export interface Rota {
   // posições mudaram depois que ela foi montada: a ordem continua valendo, as estimativas não
   desatualizada?: boolean;
   mudouMuito?: boolean;
+  // quantas vezes as duas marcas acima mudaram: o Desfazer de um movimento só as devolve se nada mexeu depois dele
+  // (logica/avisoDaRota.ts)
+  mexidas?: number;
+  // do primeiro pino entregue ao último (logica/kmDaRota.ts): pelas ruas, e pelo caminho gravado quando ele não tem
+  // buraco. `chave`: as entregas que ele descreve (chaveDoKm)
+  km?: {chave: string; ruas: number; gps: number | null; lugares: number};
 }
 
 export interface Regiao {

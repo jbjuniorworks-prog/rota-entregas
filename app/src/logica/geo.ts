@@ -90,9 +90,10 @@ export function juntarVizinhasDeMesmoNumero(paradas: Parada[]): Parada[] {
     return {rua: d.rua, numero: d.numero ? d.numero + letraDaPorta(p.texto, d.numero) : null};
   };
   // Seguidas na sequência do Meli. A ADS não tem lugar nela, vem no fim da planilha: estar logo
-  // depois de outra não diz nada.
+  // depois de outra não diz nada. A da planilha sem número também não tem (29/12): fica como a ADS, e a posição dos
+  // pinos não muda com o rótulo novo (geo.test.ts cobra).
   const seguidas = (a: Parada, b: Parada) => {
-    if (a.adicional || b.adicional) return false;
+    if (a.adicional || b.adicional || a.semNumero || b.semNumero) return false;
     const [na, nb] = [a, b].map(p => /^\d+$/.test(p.stop || p.ml || '') ? +(p.stop || p.ml)! : null);
     return na == null || nb == null || Math.abs(na - nb) <= 1;
   };
@@ -468,7 +469,7 @@ export async function levarParaOCenso(paradas: Parada[], cidade: string, censo: 
           const metros = foraDasPortasDoCep(p, porta, doCep);
           if (metros != null) { levarParaAPortaDoCep(p as Parada & Ponto, porta, metros); foraDoCep.push(p); }
         }
-      } catch {}
+      } catch { /* o censo deste CEP não carregou: as paradas ficam onde estão */ }
       continue;
     }
     try {
@@ -494,7 +495,7 @@ export async function levarParaOCenso(paradas: Parada[], cidade: string, censo: 
         levarParaAPortaDoCenso(p as Parada & Ponto, porta, metros, planilhaForaDaRua(p, porta, rua) == null);
         levadas.push(p);
       }
-    } catch {}
+    } catch { /* o censo desta rua não carregou: as paradas ficam onde estão */ }
   }
   return {levadas, refinadas, genericas, foraDoCep};
 }

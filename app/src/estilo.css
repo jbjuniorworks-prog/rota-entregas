@@ -11,6 +11,10 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .mapwrap{position:relative;flex:1;min-height:0;overflow:hidden}
 #map,.semmapa{position:absolute;inset:0;background:#dde3ea}
 .semmapa{display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;font-size:14px;color:var(--mut)}
+/* O socorro dos escudos (componentes/Escudo.tsx): o app inteiro, uma parte da tela ou uma janela que deu erro. */
+.socorro{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+.socorro-parte{display:grid;justify-items:center;gap:10px;padding:16px;text-align:center;font-size:14px;color:var(--mut);background:var(--card)}
+.socorro-janela{display:grid;justify-items:center;gap:12px;padding:20px 14px calc(20px + env(safe-area-inset-bottom));text-align:center}
 #app.tela-rota #painel{flex:none;max-height:52vh;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(17,24,39,.12);margin-top:-14px;position:relative;z-index:500}
 /* dirigindo, o mapa é a maior parte da tela (03/10): o cartão da próxima mostra endereço e botões,
    e o resto rola. Os 240px são o endereço de duas linhas com os dois botões, em celular baixo.
@@ -31,6 +35,8 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .progresso,.titulos{flex:1;min-width:0}
 .resumo{font-size:15px}
 .resumo span{color:var(--mut)}
+/* o "a enviar há 5 min" vai inteiro para a linha de baixo, sem deixar o "min" sozinho */
+.resumo [data-para-enviar]{white-space:nowrap}
 /* a hora do fim forte como as entregas: o Luan não via o cinza (24/11) */
 .resumo .fim{color:var(--tx);font-weight:600}
 .barra{height:6px;border-radius:99px;background:var(--bd);overflow:hidden;margin-top:6px}
@@ -62,6 +68,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .relato{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--bd);border-radius:10px;resize:vertical}
 .relatos .item{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
 .relatos .item.resolvido{opacity:.55}
+.relatos .pilha{margin:0;font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--mut)}
 .lugares{display:grid;gap:6px;margin-top:6px}
 .lugares .lugar{display:grid;gap:2px}
 .btn.whatsapp{background:#16a34a;color:#fff;border-color:#16a34a;justify-self:start}
@@ -72,8 +79,9 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .faixa .depois{grid-column:1/-1;font-size:15px;font-weight:600;opacity:.9}
 .faixa .proximas{grid-column:1/-1;font-size:17px;font-weight:700;margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.3)}
 /* abaixo de onde a faixa termina, medido (FaixaDaCurva): com o nome da rua em duas linhas, a 360 px, a faixa
-   passava dos 110 px fixos e cobria o + (varredura de 30/11) */
-#app:has(.faixa) .leaflet-top.leaflet-left{top:var(--faixa-baixo,110px)}
+   passava dos 110 px fixos e cobria o + (varredura de 30/11). Marcando um lugar a faixa sai (#160), e o + e o − iam
+   para o alto do mapa, atrás do aviso de "toque no mapa"; abaixo dele, os 110 px (celular de teste, 22/12) */
+#app:has(.faixa) .leaflet-top.leaflet-left,#app:has([data-armado]) .leaflet-top.leaflet-left{top:var(--faixa-baixo,110px)}
 #btnEu{position:absolute;right:12px;top:12px;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--tx);display:grid;place-items:center;box-shadow:0 2px 8px rgba(17,24,39,.2);cursor:pointer;padding:0}
 
 /* o cartão de baixo */
@@ -87,6 +95,7 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .proxima{gap:8px}
 .proxima .puxador{min-height:34px;gap:4px}
 .topo-folha{position:relative;display:flex;justify-content:center}
+.voltar-ordem{position:absolute;left:-6px;top:0;height:38px;padding:0 6px;border:0;background:none;color:var(--pri);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .minimizar{position:absolute;right:-10px;top:0;width:48px;height:38px;border:0;background:none;color:var(--mut);display:grid;place-items:center;cursor:pointer;padding:0}
 .minimizada{padding:6px 12px 8px}
 .linha-minimizada{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--tx);text-align:left;cursor:pointer}
@@ -127,9 +136,23 @@ html,body,#raiz{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,"Sego
 .sub-entrega .badge{min-width:30px;height:28px;font-size:12px}
 .sub-entrega .o-que-muda{flex:1;min-width:0;word-break:break-word}
 .sub-entrega.feito .o-que-muda{color:var(--mut);text-decoration:line-through}
-/* O pino com muitas entregas (TelaRota, ListaDoPino; Luan, 01/12): o cartão fica com quase a tela, o mapa vira
-   uma faixa, e a barra das paradas da Shopee fica presa no alto enquanto a lista rola. */
-#app.tela-rota.folha-pino #painel:has([data-lista-do-pino]){max-height:80vh}
+/* O pino com muitas entregas (TelaRota, ListaDoPino): abre com os 52vh de um pino tocado, com o mapa à vista (Pedro,
+   27/12); puxada pela alça, a lista fica com o resto da tela e o mapa com a tira do Ver a lista (Luan, 01/12). Era
+   80vh, e no Chrome do Android o vh conta a tela sem a barra de endereço: a tira caía para 68 px e a mensagem do alto
+   (#status, que flutua sobre o mapa) cobria a alça (celular de teste, 27/12). A barra das paradas da Shopee fica presa
+   no alto enquanto a lista rola. */
+@media (max-width:899.98px){
+  #app.tela-rota.folha-pino:has([data-lista-do-pino][data-alta])>.mapwrap{flex:none;height:14vh}
+  #app.tela-rota.folha-pino #painel:has([data-lista-do-pino][data-alta]){flex:1;max-height:none}
+  /* a mensagem do alto flutua sobre a tira; mais alta que ela (o "Instale o app" com letra grande), cobria a alça.
+     Fica do tamanho da tira, e o que passar rola dentro dela */
+  #app.tela-rota.folha-pino:has([data-lista-do-pino][data-alta]) #status{max-height:calc(14vh - 6px);overflow-y:auto}
+  /* a lista da rota puxada deixa a mesma tira de 14vh, e o "Voltar ao mapa" fica logo embaixo dela: o convite de
+     instalar mais a mensagem de uma ação (moto g54, 01/01), ou uma mensagem longa com a letra do sistema aumentada,
+     passavam da tira e cobriam o centro dele enquanto a mensagem durava */
+  #app.tela-rota.folha-lista #status{max-height:calc(14vh - 6px);overflow-y:auto}
+}
+.alca-da-lista{width:100%;touch-action:none;margin-top:-8px}
 .abas-paradas{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--card);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--bd)}
 .abas-paradas button{flex:none;min-height:40px;font:700 14px system-ui,sans-serif;border:2px solid #d1d5db;background:#fff;color:var(--tx);border-radius:999px;padding:4px 14px}
 .abas-paradas button[aria-selected=true]{background:var(--tx);border-color:var(--tx);color:#fff}
@@ -296,6 +319,11 @@ details summary{font-weight:600;cursor:pointer;padding:8px 0}
 code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 
 /* os pinos */
+/* Dirigindo com uma rota de 80 pinos (31/12), o mapa ia a 12 quadros por segundo no celular de teste: o mapa anda
+   atrás da bolinha a cada quadro, e o navegador refazia ali a arrumação dos pinos em camadas. Com a camada dos pinos
+   avisada de que se move, ele arruma uma vez só: 55 quadros, e 49 no tablet. Sem sombra ou sem o giro do pino
+   ganhava menos (33, 41); sem balão, nada. */
+.leaflet-marker-pane{will-change:transform}
 /* inclinado no leque: gira em volta da âncora do pino, onde o traço termina */
 .inclinado{transform-origin:15px 30px}
 .pino{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:grid;place-items:center}
@@ -374,6 +402,8 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
   #app:not(.tela-rota):not(.tela-admin){max-width:640px;margin:0 auto;border-left:1px solid var(--bd);border-right:1px solid var(--bd)}
   /* o Admin é um painel no computador (dono, 19/10): ele largo, o mapa estreito ao lado */
   #app.tela-admin{grid-template-columns:minmax(560px,3fr) minmax(320px,2fr)}
+  /* deitado, o cartão já é a coluna inteira: a alça da lista do pino não tem o que subir */
+  .alca-da-lista{display:none}
 }
 
 /* Painel do dia no Admin */
@@ -405,3 +435,19 @@ code{font-size:13px;background:#f3f4f6;padding:1px 4px;border-radius:4px}
 .indo-ate{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;margin:0 0 6px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:14px}
 .historico{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--bd);padding-top:8px}
 .achado.longe{color:#b91c1c;font-weight:600}
+/* marcando o lugar de uma entrega no mapa, o painel sai (main.tsx, marcando). Deitado ou no computador o cartão fica numa
+   coluna ao lado do mapa, sem cobri-lo: lá ele fica */
+@media (max-width:899.98px){#app.tela-rota.marcando>#painel{display:none}}
+/* a faixa da curva encostada embaixo do topo, e o mapa começa abaixo dela: por cima do mapa ela escondia os pinos da
+   vista à frente, que entram na tela por cima (revisão de 22/12). A mensagem de cima continua por cima do mapa, logo
+   abaixo da faixa: no fluxo, o mapa pularia a cada mensagem. Deitado, a faixa fica na coluna do mapa, como era */
+@media (max-width:899.98px){
+  #app.tela-rota .cima:has(>.sob-o-topo>.faixa)>.sob-o-topo{position:static}
+  #app.tela-rota .sob-o-topo>.faixa,#app.tela-rota .sob-o-topo>#status:not(.on)+.faixa{margin:0;border-radius:0;box-shadow:none}
+  #app.tela-rota .cima:has(>.sob-o-topo>.faixa)>.sob-o-topo>#status{position:absolute;left:0;right:0;top:100%}
+  /* a mira dentro da faixa, à direita (dono, 22/12): no canto do mapa ela cobria pinos. Fixa, porque o mapa corta o que
+     sai dele; a faixa diz onde está (TelaRota.tsx, --faixa-topo). A bússola sobe para onde a mira ficava */
+  #app.tela-rota .sob-o-topo>.faixa{padding-right:72px}
+  #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnEu{position:fixed;right:12px;top:calc(var(--faixa-topo,60px) + (var(--faixa-altura,108px) - 48px) / 2);z-index:1150}
+  #app.tela-rota:has(.cima>.sob-o-topo>.faixa) #btnNorte{top:12px}
+}

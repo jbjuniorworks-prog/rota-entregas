@@ -3240,3 +3240,575 @@ grant execute on function public.entradas_dos_lugares(text[]) to authenticated;
 -- drop function if exists public.entradas_dos_lugares(text[]);
 -- drop function if exists public.registrar_entrada(text, text, jsonb);
 -- drop table if exists public.entradas;
+
+-- ===== 045_portas_sem_numero.sql =====
+-- O número com o nome de um S/N do mesmo CEP (dono, na rua, 23/12, Rua do Cemitério, 50, "Rosa de saron": o pino da
+-- Shopee caiu a 523 m da Mercearia Rosa de Saron, que o Pedro tinha entregado e marcado no dia anterior, escrita sem
+-- número). A porta do S/N fica na chave "CEP|sn|complemento" (21/12), e a do número em "CEP|número": o celular só
+-- pergunta pelas chaves que ele monta, e as duas nunca se encontravam.
+--
+-- Esta função devolve as portas dos S/N com complemento dos CEPs perguntados, como a `posicoes` devolve (a mesma conta,
+-- `posicoes_com`). Quem decide se o nome bate é o celular (logica/portaPeloNome.ts), e o pino vai como estimado, em
+-- laranja, nunca como verificado. Só leitura: nada é gravado. A chave antiga "CEP|sn", de todo S/N do CEP, não entra.
+--
+-- Rodar uma vez em SQL Editor > New query > Run. Pode rodar de novo sem medo. Antes de rodar, o celular faz a pergunta,
+-- recebe erro e segue como hoje.
+
+create or replace function public.portas_sem_numero(ceps text[])
+returns table (chave_lugar text, lat double precision, lng double precision, situacao text,
+               motoristas int, entregas int, fonte text, minha boolean)
+language sql stable security definer set search_path = public as $$
+  with pedidos as (
+    -- só CEP de 8 dígitos: o texto vai para dentro do like
+    select distinct c from unnest(ceps) c where c ~ '^[0-9]{8}$'
+  ),
+  chaves as (
+    select distinct x.chave_lugar from public.correcoes x join pedidos on x.chave_lugar like pedidos.c || '|sn|%'
+    union
+    select distinct o.chave_lugar from public.observacoes o join pedidos on o.chave_lugar like pedidos.c || '|sn|%'
+  )
+  select p.chave_lugar, p.lat, p.lng, p.situacao, p.motoristas, p.entregas, p.fonte, p.motorista_id = auth.uid()
+  from public.posicoes_com(array(select chave_lugar from chaves), null) p
+  where public.eh_ativo() and cardinality(ceps) <= 100;
+$$;
+
+revoke all on function public.portas_sem_numero(text[]) from public, anon;
+grant execute on function public.portas_sem_numero(text[]) to authenticated;
+
+-- ===== Para voltar como era (só se precisar): tire os dois traços do começo da linha e rode.
+-- drop function if exists public.portas_sem_numero(text[]);
+
+-- ===== 046_separar_sozinho.sql =====
+-- Separar sozinho a entrada que é entregue duas vezes no mesmo lugar, longe da porta do número (dono, 23/12: "Conta
+-- no servidor, sim. Sem isso, dois celulares podem separar a mesma entrada em momentos diferentes e criar pinos
+-- duplicados"). Medido em 23/12, de 26/11 a 23/12: nas entregas em porta verificada com complemento, a passagem ficou
+-- a mais de 30 m do pino 449 vezes, em 295 entradas; 18 delas voltaram em outro dia ao mesmo ponto. É o caso de dois
+-- clientes num número (Chico Mendes 100, Matapoã 42, Rua C 32), que hoje só o Admin separa.
+--
+-- - `observacoes.chave_entrada`: o celular manda a chave da entrada (CEP|número|complemento) junto da passagem da
+--   entrega que tem complemento e não está separada. A chave continua calculada só no celular (texto.ts) e nas
+--   ferramentas (chave-rua.mjs): o banco só compara o texto que recebe.
+-- - A regra, no gatilho da passagem: a porta do número está verificada; esta passagem e uma anterior da mesma entrada,
+--   de dia diferente, estão a até 30 m uma da outra e as duas a mais de 30 m da porta do número. Então a entrada ganha
+--   uma porta separada, no meio das duas, em `portas_separadas`: uma linha por entrada, com as duas passagens que a
+--   provaram. Estimada, nunca verificada: a porta do número não muda, e nada que já existe é sobrescrito. A entrada
+--   que já tem porta própria não é separada.
+-- - Uma vez só por entrada: o índice único das ativas segura dois celulares ao mesmo tempo, e a entrada juntada de
+--   volta não se separa de novo sozinha.
+-- - `portas_separadas(chaves)`: as separações ativas dos números da rota, para o celular separar a entrega ao ler a
+--   planilha. `juntar_separada(entrada)`: o botão "Juntar à porta do número", de qualquer motorista ativo; a linha
+--   fica, com quem juntou e quando, e é o que se conta.
+--
+-- Rodar uma vez em SQL Editor > New query > Run, depois da 045. Pode rodar de novo sem medo. Rode ANTES de publicar o
+-- app que manda a coluna: sem ela, o banco recusa a passagem e ela fica presa na fila do celular.
+
+alter table public.observacoes add column if not exists chave_entrada text;
+alter table public.observacoes drop constraint if exists observacoes_chave_entrada;
+alter table public.observacoes add constraint observacoes_chave_entrada
+  check (chave_entrada is null or (length(chave_entrada) between 3 and 200 and starts_with(chave_entrada, chave_lugar || '|')));
+grant insert (chave_entrada) on public.observacoes to authenticated;
+
+create table if not exists public.portas_separadas (
+  id bigint generated always as identity primary key,
+  chave_entrada text not null check (length(chave_entrada) between 3 and 200),
+  chave_lugar text not null,
+  lat double precision not null,
+  lng double precision not null,
+  passagens bigint[] not null,
+  criado_em timestamptz not null default now(),
+  juntada_em timestamptz,
+  juntada_por uuid references public.perfis (id)
+);
+-- uma por entrada, ativa ou juntada: a juntada não volta sozinha
+create unique index if not exists portas_separadas_entrada on public.portas_separadas (chave_entrada);
+create index if not exists portas_separadas_lugar on public.portas_separadas (chave_lugar) where juntada_em is null;
+
+alter table public.portas_separadas enable row level security;
+-- ninguém lê nem escreve direto: só pelo gatilho e pelas duas funções abaixo
+revoke all on public.portas_separadas from anon, authenticated;
+
+create or replace function public.separar_sozinho() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare porta record; outra record;
+begin
+  if new.chave_entrada is null or new.recusada then
+    return new;
+  end if;
+  -- a entrada que já tem porta (separada no Admin, ou entregue separada) ou que já foi separada uma vez fica como está
+  if exists (select 1 from public.portas_separadas s where s.chave_entrada = new.chave_entrada)
+     or exists (select 1 from public.posicoes_com(array[new.chave_entrada], null)) then
+    return new;
+  end if;
+  select v.lat, v.lng into porta from public.posicoes_com(array[new.chave_lugar], null) v where v.situacao = 'confirmado';
+  if not found or public.perto(porta.lat, porta.lng, new.lat, new.lng) then
+    return new;
+  end if;
+  select o.id, o.lat, o.lng into outra from public.observacoes o
+   where o.chave_entrada = new.chave_entrada and o.id <> new.id and o.dia <> new.dia and not o.recusada
+     and not public.perto(porta.lat, porta.lng, o.lat, o.lng)
+     and public.perto(o.lat, o.lng, new.lat, new.lng)
+   order by o.id desc limit 1;
+  if not found then
+    return new;
+  end if;
+  insert into public.portas_separadas (chave_entrada, chave_lugar, lat, lng, passagens)
+  values (new.chave_entrada, new.chave_lugar, (outra.lat + new.lat) / 2, (outra.lng + new.lng) / 2, array[outra.id, new.id])
+  on conflict (chave_entrada) do nothing;
+  return new;
+end $$;
+revoke all on function public.separar_sozinho() from public, anon, authenticated;
+
+drop trigger if exists separar_sozinho on public.observacoes;
+create trigger separar_sozinho after insert on public.observacoes for each row execute function public.separar_sozinho();
+
+-- As separações ativas dos números ou das entradas pedidas. Não diz quem entregou: só o ponto e a entrada.
+create or replace function public.portas_separadas(chaves text[])
+returns table (chave_entrada text, chave_lugar text, lat double precision, lng double precision, criado_em timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.eh_ativo() then
+    raise exception 'conta desativada';
+  end if;
+  if cardinality(chaves) > 500 then
+    raise exception 'chaves demais';
+  end if;
+  return query select s.chave_entrada, s.chave_lugar, s.lat, s.lng, s.criado_em from public.portas_separadas s
+    where (s.chave_lugar = any (chaves) or s.chave_entrada = any (chaves)) and s.juntada_em is null;
+end $$;
+revoke all on function public.portas_separadas(text[]) from public, anon;
+grant execute on function public.portas_separadas(text[]) to authenticated;
+
+-- "Juntar à porta do número": a separação desta entrada sai para todos. Devolve quantas juntou (0 ou 1); de novo, 0.
+create or replace function public.juntar_separada(entrada text)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.eh_ativo() then
+    raise exception 'conta desativada';
+  end if;
+  if entrada is null or length(entrada) not between 3 and 200 then
+    raise exception 'entrada inválida';
+  end if;
+  update public.portas_separadas set juntada_em = now(), juntada_por = auth.uid()
+   where chave_entrada = entrada and juntada_em is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.juntar_separada(text) from public, anon;
+grant execute on function public.juntar_separada(text) to authenticated;
+
+-- ===== Para voltar como era (só se precisar): tire os dois traços do começo da linha e rode. O app sem a 046 não
+-- manda a coluna nem chama as funções; com a 046 e sem o gatilho, nada se separa sozinho.
+-- drop trigger if exists separar_sozinho on public.observacoes;
+-- drop function if exists public.juntar_separada(text);
+-- drop function if exists public.portas_separadas(text[]);
+-- drop function if exists public.separar_sozinho();
+-- drop table if exists public.portas_separadas;
+-- alter table public.observacoes drop column if exists chave_entrada;
+
+
+-- ===== 047_erros_do_celular.sql =====
+-- Os erros de JavaScript dos celulares (levantamento de 25/12, passo 3). O registro no celular (#191) guarda cada
+-- tipo de erro do dia, limpo de dado de cliente (app/src/logica/erros.ts); a fila manda os que mudaram (passo 2), e o
+-- dono vê no Admin, em "Erros do app", qual defeito aparece, em quantos motoristas e em que versão.
+--
+-- - Uma linha por tipo de erro de um celular num dia: (motorista, dia, primeiro, assinatura). `primeiro` é o instante
+--   em que o celular viu esse tipo pela primeira vez no dia; separa o tipo que saiu do registro do celular (limite de
+--   20) e voltou, que recomeça a contar do 1.
+-- - A fila do celular entrega pelo menos uma vez: ele manda o acumulado, e o banco fica com o maior. Reenviado depois
+--   de uma falha de rede, não conta em dobro (a mesma regra da contar_uso, 016).
+-- - O celular já tira o dado de cliente; o banco recusa, item por item, a mensagem com 5 dígitos ou mais seguidos
+--   (CEP, telefone, coordenada), como o relato recusa telefone (035). O item recusado ou malformado é pulado, sem
+--   recusar os outros do mesmo pedido. A pilha não passa por essa regra: a posição no arquivo tem 5 dígitos.
+-- - No máximo 300 linhas por motorista por dia: um celular com defeito em laço não enche a tabela.
+-- - Ninguém lê nem escreve a tabela direto: só pelas funções, que checam quem é.
+--
+-- Rodar uma vez em SQL Editor > New query > Run, depois da 046. Pode rodar de novo sem medo. Até ela rodar, o celular
+-- guarda os erros e tenta de novo a cada 10 minutos, sem aviso ao motorista.
+
+create table if not exists public.erros_do_celular (
+  id bigint generated always as identity primary key,
+  motorista_id uuid not null default auth.uid() references public.perfis (id),
+  dia date not null,
+  primeiro bigint not null,
+  ultimo bigint not null,
+  assinatura text not null check (char_length(assinatura) between 1 and 400),
+  nome text not null check (char_length(nome) <= 40),
+  mensagem text not null check (char_length(mensagem) <= 200 and mensagem !~ '([0-9][ .()/-]*){5,}'),
+  pilha jsonb not null default '[]'::jsonb check (jsonb_typeof(pilha) = 'array' and pg_column_size(pilha) <= 2000),
+  origem text not null check (origem in ('erro', 'promessa', 'tela')),
+  tela text not null check (char_length(tela) <= 20),
+  versao text not null check (char_length(versao) <= 20),
+  vezes int not null check (vezes >= 1),
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  unique (motorista_id, dia, primeiro, assinatura)
+);
+
+alter table public.erros_do_celular enable row level security;
+revoke all on public.erros_do_celular from anon, authenticated;
+
+-- Os tipos de erro que mudaram num celular. Devolve quantos entraram ou subiram; o celular não usa a resposta.
+create or replace function public.registrar_erros(erros_ jsonb)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  x record;
+  feitos int := 0;
+  hoje_dele int;
+begin
+  if not public.eh_ativo() then
+    raise exception 'conta desativada';
+  end if;
+  if jsonb_typeof(erros_) <> 'array' then
+    raise exception 'a lista de erros não é uma lista';
+  end if;
+  for x in
+    select e.value as v from jsonb_array_elements(erros_) with ordinality as e(value, n) where e.n <= 50
+  loop
+    begin
+      -- o dia vem do celular, que pode estar com a hora errada ou ter ficado dias sem sinal
+      if (x.v->>'dia')::date not between current_date - 30 and current_date + 1 then continue; end if;
+      select count(*) into hoje_dele from public.erros_do_celular
+       where motorista_id = auth.uid() and dia = (x.v->>'dia')::date;
+      insert into public.erros_do_celular as t (motorista_id, dia, primeiro, ultimo, assinatura, nome, mensagem, pilha, origem, tela, versao, vezes)
+      select auth.uid(), (x.v->>'dia')::date, (x.v->>'primeiro')::bigint, (x.v->>'ultimo')::bigint, x.v->>'assinatura',
+             coalesce(x.v->>'nome', ''), coalesce(x.v->>'mensagem', ''), coalesce(x.v->'pilha', '[]'::jsonb), x.v->>'origem',
+             coalesce(x.v->>'tela', ''), coalesce(x.v->>'versao', ''), (x.v->>'vezes')::int
+       -- passado o limite do dia, só sobe o que já existe
+       where hoje_dele < 300
+          or exists (select 1 from public.erros_do_celular e where e.motorista_id = auth.uid() and e.dia = (x.v->>'dia')::date
+                       and e.primeiro = (x.v->>'primeiro')::bigint and e.assinatura = x.v->>'assinatura')
+      on conflict (motorista_id, dia, primeiro, assinatura) do update set
+        vezes = greatest(t.vezes, excluded.vezes),
+        -- a tela e a versão de quando ele foi visto por último
+        tela = case when excluded.ultimo > t.ultimo then excluded.tela else t.tela end,
+        versao = case when excluded.ultimo > t.ultimo then excluded.versao else t.versao end,
+        ultimo = greatest(t.ultimo, excluded.ultimo),
+        atualizado_em = now();
+      if found then feitos := feitos + 1; end if;
+    exception when others then
+      -- o item malformado ou recusado pelas regras da tabela é pulado; os outros do pedido entram
+      null;
+    end;
+  end loop;
+  return feitos;
+end $$;
+
+revoke all on function public.registrar_erros(jsonb) from public, anon;
+grant execute on function public.registrar_erros(jsonb) to authenticated;
+
+-- Para quem administra: um tipo de erro por linha, nos últimos dias, do que aparece em mais celulares e mais vezes.
+-- `motoristas`: os nomes, sem repetir; `versoes` e `telas`: onde ele apareceu.
+create or replace function public.erros_recentes(dias int)
+returns table (assinatura text, nome text, mensagem text, origem text, pilha jsonb, vezes bigint, motoristas text[],
+               versoes text[], telas text[], dias_com_erro bigint, primeiro timestamptz, ultimo timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.eh_admin() then
+    raise exception 'apenas quem administra lê os erros';
+  end if;
+  return query
+    select e.assinatura, min(e.nome), min(e.mensagem), min(e.origem),
+           (array_agg(e.pilha order by e.ultimo desc))[1],
+           sum(e.vezes)::bigint,
+           array_agg(distinct p.nome order by p.nome),
+           array_agg(distinct e.versao order by e.versao),
+           array_agg(distinct e.tela order by e.tela),
+           count(distinct e.dia),
+           to_timestamp(min(e.primeiro) / 1000.0), to_timestamp(max(e.ultimo) / 1000.0)
+      from public.erros_do_celular e join public.perfis p on p.id = e.motorista_id
+     where e.dia >= current_date - least(greatest(dias, 1), 90)
+     group by e.assinatura
+     order by count(distinct e.motorista_id) desc, sum(e.vezes) desc, max(e.ultimo) desc
+     limit 200;
+end $$;
+
+revoke all on function public.erros_recentes(int) from public, anon;
+grant execute on function public.erros_recentes(int) to authenticated;
+
+-- ===== Para voltar como era (só se precisar): tire os dois traços do começo de cada linha e rode.
+-- Apaga os erros junto.
+-- drop function if exists public.erros_recentes(int);
+-- drop function if exists public.registrar_erros(jsonb);
+-- drop table if exists public.erros_do_celular;
+
+
+-- ===== 048_devolver_honesto.sql =====
+-- O Devolver da lixeira (039) que não perde o que não voltou (levantamento de 26/12, dono: "o registro da lixeira só
+-- sai se todas as linhas voltarem").
+--
+-- A 039 apagava o registro da lixeira depois de tentar pôr as linhas de volta, tivessem elas entrado ou não. Uma
+-- passagem não entra quando o mesmo motorista já tem outra no mesmo lugar e dia (observacoes_por_dia), e uma marca não
+-- entra quando o id dela já é de outra linha (num banco restaurado, que renumera). Nos dois casos a linha sumia de
+-- vez, e o Admin dizia "Devolvida" no Desfazer de 15 s. Pior: o passo que repõe `pendente` e `disputa` casava pelo id,
+-- e no banco restaurado escrevia os valores da linha apagada por cima da outra linha que tinha aquele id.
+--
+-- Agora o registro só sai quando todas voltam. Quando volta parte, ele fica só com as que não voltaram, para o
+-- Devolver de novo não contar duas vezes a que já entrou. `pendente`, `disputa` e `recusada` só são repostos nas
+-- linhas que esta chamada inseriu. A função devolve, como antes, quantas voltaram; quantas ficaram o Admin lê no
+-- próprio registro.
+--
+-- Medido em 26/12, só leitura: os 6 registros da lixeira de produção são marcas, e os 6 voltariam inteiros. O defeito
+-- ainda não tinha perdido nada.
+--
+-- Rodar uma vez em SQL Editor > New query > Run. Pode rodar de novo sem medo.
+
+create or replace function public.devolver_da_lixeira(lixo bigint)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  l public.lixeira;
+  voltaram bigint[];
+begin
+  if not public.eh_admin() then
+    raise exception 'só quem administra devolve';
+  end if;
+  -- trava o registro: dois toques em Devolver ao mesmo tempo não tentam a mesma volta duas vezes
+  select * into l from public.lixeira where id = lixo for update;
+  if not found then
+    return 0;
+  end if;
+  if l.tabela = 'correcoes' then
+    with x as (
+      insert into public.correcoes overriding system value
+        select * from jsonb_populate_recordset(null::public.correcoes, l.linhas) on conflict do nothing
+        returning id)
+    select coalesce(array_agg(id), '{}') into voltaram from x;
+    update public.correcoes c set pendente = x.pendente, disputa = x.disputa
+      from jsonb_populate_recordset(null::public.correcoes, l.linhas) x where c.id = x.id and c.id = any(voltaram);
+  else
+    -- a passagem do mesmo motorista no mesmo dia que chegou depois fica: a de volta não entra (observacoes_por_dia)
+    with x as (
+      insert into public.observacoes overriding system value
+        select * from jsonb_populate_recordset(null::public.observacoes, l.linhas) on conflict do nothing
+        returning id)
+    select coalesce(array_agg(id), '{}') into voltaram from x;
+    update public.observacoes o set pendente = x.pendente, recusada = x.recusada, disputa = x.disputa
+      from jsonb_populate_recordset(null::public.observacoes, l.linhas) x where o.id = x.id and o.id = any(voltaram);
+  end if;
+  if cardinality(voltaram) = jsonb_array_length(l.linhas) then
+    delete from public.lixeira where id = lixo;
+  elsif cardinality(voltaram) > 0 then
+    update public.lixeira set linhas = (
+      select jsonb_agg(e) from jsonb_array_elements(l.linhas) e where not (e ->> 'id')::bigint = any(voltaram))
+    where id = lixo;
+  end if;
+  return cardinality(voltaram);
+end $$;
+
+revoke all on function public.devolver_da_lixeira(bigint) from public, anon;
+grant execute on function public.devolver_da_lixeira(bigint) to authenticated;
+
+-- Para desfazer: rodar de novo a função da 039 (supabase/039_apagar_com_volta.sql, só o bloco do devolver_da_lixeira).
+
+
+-- ===== 049_restaurar_com_ids.sql =====
+-- Restaurar o backup com os ids de antes (levantamento de 26/12, aprovado pelo dono depois da 048 validada).
+--
+-- As tabelas com id numérico usam `generated always`: o banco recusa o id que vem de fora, e o `npm run restaurar`
+-- mandava as linhas sem ele. No banco restaurado tudo era renumerado, e o que guarda o id de outra linha deixava de
+-- achar a sua: a lixeira (a linha apagada inteira, com o id) e as portas separadas (os ids das passagens). O Devolver
+-- de um banco restaurado não devolvia nada (a 048 faz pelo menos ele não perder o registro).
+--
+-- `restaurar_linhas` insere com o id original, numa lista fechada de tabelas, e acerta a numeração depois, para a
+-- próxima marca não repetir um número já usado. Só a chave de serviço a chama: quem entra pelo app não pode escrever
+-- id escolhido nem desligar gatilho.
+--
+-- Restaurar é copiar, não repetir os eventos: os gatilhos de inserção da tabela ficam desligados só durante a
+-- inserção, na mesma transação (o `alter table` trava a tabela até o fim, e ninguém de fora a vê sem gatilho). Sem
+-- isso, o gatilho da 046 separaria entradas que a produção nunca separou, porque na restauração as portas
+-- confirmadas já estão todas lá antes das passagens.
+--
+-- As colunas são as que a linha do backup traz, e que a tabela ainda tem: um backup de antes de uma coluna nova deixa
+-- o padrão dela, como o POST de antes fazia.
+--
+-- Rodar uma vez em SQL Editor > New query > Run, no banco que vai receber o backup (o banco-inteiro.sql já a traz).
+-- Pode rodar de novo sem medo.
+
+create or replace function public.restaurar_linhas(tabela_ text, linhas jsonb)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  chaves text[];
+  colunas text;
+  k int;
+  n int := 0;
+  alvo text;
+  sequencia text;
+  maior bigint;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'só a chave de serviço restaura';
+  end if;
+  if tabela_ is null or tabela_ not in ('correcoes', 'observacoes', 'ruas', 'lugares', 'reclamacoes', 'comerciais',
+      'comentarios', 'relatos', 'desvios', 'caminhos', 'lixeira', 'so_hoje', 'entradas', 'portas_separadas',
+      'erros_do_celular') then
+    raise exception 'não restauro %', tabela_;
+  end if;
+  if jsonb_typeof(linhas) is distinct from 'array' or jsonb_array_length(linhas) = 0 then
+    return 0;
+  end if;
+  execute format('alter table public.%I disable trigger user', tabela_);
+  -- um insert por conjunto de colunas: a coluna que a linha não traz fica com o padrão, e não com nulo
+  for chaves in select distinct array(select jsonb_object_keys(e) order by 1) from jsonb_array_elements(linhas) e loop
+    if not ('id' = any(chaves)) then
+      raise exception 'a linha de % não traz o id', tabela_;
+    end if;
+    select string_agg(quote_ident(c.column_name), ', ' order by c.ordinal_position) into colunas
+      from information_schema.columns c
+     where c.table_schema = 'public' and c.table_name = tabela_ and c.is_generated = 'NEVER' and c.column_name = any(chaves);
+    execute format('insert into public.%I (%s) overriding system value select %s from jsonb_populate_recordset(null::public.%I,
+                      (select jsonb_agg(e) from jsonb_array_elements($1) e where array(select jsonb_object_keys(e) order by 1) = $2))
+                    on conflict do nothing', tabela_, colunas, colunas, tabela_) using linhas, chaves;
+    get diagnostics k = row_count;
+    n := n + k;
+  end loop;
+  execute format('alter table public.%I enable trigger user', tabela_);
+  -- A numeração vai até o maior id em uso, e nunca para trás: um número que a sequência já deu pode ser de uma linha
+  -- apagada. As marcas e passagens da lixeira contam como em uso: a última marca apagada costuma ter o maior id, e a
+  -- marca nova que pegasse o número dela faria o Devolver não ter onde pôr a linha. A lixeira chega depois das marcas
+  -- e passagens, e por isso acerta as duas também.
+  foreach alvo in array case when tabela_ = 'lixeira' then array['lixeira', 'correcoes', 'observacoes'] else array[tabela_] end loop
+    sequencia := pg_get_serial_sequence('public.' || alvo, 'id');
+    execute format('select max(id) from public.%I', alvo) into maior;
+    if alvo in ('correcoes', 'observacoes') then
+      select greatest(maior, max((x ->> 'id')::bigint)) into maior
+        from public.lixeira l cross join jsonb_array_elements(l.linhas) x where l.tabela = alvo;
+    end if;
+    select greatest(maior, s.last_value) into maior from pg_sequences s
+     where format('%I.%I', s.schemaname, s.sequencename) = sequencia;
+    if maior is not null then
+      perform setval(sequencia, maior);
+    end if;
+  end loop;
+  return n;
+end $$;
+
+revoke all on function public.restaurar_linhas(text, jsonb) from public, anon, authenticated;
+grant execute on function public.restaurar_linhas(text, jsonb) to service_role;
+
+-- ===== Para voltar como era (só se precisar): tire os dois traços do começo da linha e rode.
+-- drop function if exists public.restaurar_linhas(text, jsonb);
+
+
+-- ===== 050_separacao_respeita_conferencia.sql =====
+-- A separação sozinha (046) respeita a conferência e o que o Admin tirou (auditoria de segurança de 28/12; dono, 28/12:
+-- "o conserto certo é excluir quem está em conferência ou desativado, não o status pendente em si").
+--
+-- A 046 separa a entrada com duas passagens a mais de 30 m da porta confirmada. Toda passagem assim, de quem não
+-- administra, nasce pendente e em disputa (030): é o caso que a regra existe para pegar, e ela continua contando. O que
+-- mudou:
+--
+-- - Na criação: a passagem de quem está em conferência (perfis.conferir, sem ser admin) ou desativado não separa, nem
+--   como a nova nem como a anterior. Antes um motorista novo em conferência, sozinho, criava uma porta para todos.
+-- - Na leitura: `portas_separadas()` só devolve a separação enquanto as passagens que a provaram existem, não estão
+--   recusadas e são de motorista ativo e fora da conferência. Apagar uma passagem no Admin, recusar ou desativar o
+--   motorista tira a separação de todos, sem reescrever linha; Devolver da lixeira as duas traz de volta, e uma só não.
+--   O autor em conferência também não a vê (dono, 28/12: "o mais seguro é não aparecer para ninguém"), diferente da
+--   marca pendente, que a 022 mostra a ele.
+-- - "Desfazer separação" do Admin (038) também junta a separação automática daquela entrada, com quem juntou. Sem
+--   separação automática, junta 0 e o resto é o de antes.
+--
+-- A linha da separação que sumiu na leitura fica na tabela: a entrada não se separa de novo sozinha, como a juntada.
+-- Medido em 28/12, só leitura: `portas_separadas` vazia na produção (281 passagens com chave da entrada, 19 em
+-- disputa). Nada a migrar.
+--
+-- Rodar uma vez em SQL Editor > New query > Run, depois da 049. Pode rodar de novo sem medo. Se rodar a 046 de novo,
+-- rode esta depois: a 046 põe de volta as funções de antes.
+
+-- O motorista cujas passagens contam para separar: ativo e fora da conferência (quem administra nunca está).
+create or replace function public.separa_pelas_passagens(motorista uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis p where p.id = motorista and p.ativo and (not p.conferir or p.papel = 'admin'))
+$$;
+revoke all on function public.separa_pelas_passagens(uuid) from public, anon, authenticated;
+
+create or replace function public.separar_sozinho() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare porta record; outra record;
+begin
+  if new.chave_entrada is null or new.recusada or not public.separa_pelas_passagens(new.motorista_id) then
+    return new;
+  end if;
+  -- a entrada que já tem porta (separada no Admin, ou entregue separada) ou que já foi separada uma vez fica como está
+  if exists (select 1 from public.portas_separadas s where s.chave_entrada = new.chave_entrada)
+     or exists (select 1 from public.posicoes_com(array[new.chave_entrada], null)) then
+    return new;
+  end if;
+  select v.lat, v.lng into porta from public.posicoes_com(array[new.chave_lugar], null) v where v.situacao = 'confirmado';
+  if not found or public.perto(porta.lat, porta.lng, new.lat, new.lng) then
+    return new;
+  end if;
+  select o.id, o.lat, o.lng into outra from public.observacoes o
+   where o.chave_entrada = new.chave_entrada and o.id <> new.id and o.dia <> new.dia and not o.recusada
+     and public.separa_pelas_passagens(o.motorista_id)
+     and not public.perto(porta.lat, porta.lng, o.lat, o.lng)
+     and public.perto(o.lat, o.lng, new.lat, new.lng)
+   order by o.id desc limit 1;
+  if not found then
+    return new;
+  end if;
+  insert into public.portas_separadas (chave_entrada, chave_lugar, lat, lng, passagens)
+  values (new.chave_entrada, new.chave_lugar, (outra.lat + new.lat) / 2, (outra.lng + new.lng) / 2, array[outra.id, new.id])
+  on conflict (chave_entrada) do nothing;
+  return new;
+end $$;
+revoke all on function public.separar_sozinho() from public, anon, authenticated;
+
+drop trigger if exists separar_sozinho on public.observacoes;
+create trigger separar_sozinho after insert on public.observacoes for each row execute function public.separar_sozinho();
+
+-- As separações ativas dos números ou das entradas pedidas, só enquanto todas as passagens que as provaram valem.
+create or replace function public.portas_separadas(chaves text[])
+returns table (chave_entrada text, chave_lugar text, lat double precision, lng double precision, criado_em timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.eh_ativo() then
+    raise exception 'conta desativada';
+  end if;
+  if cardinality(chaves) > 500 then
+    raise exception 'chaves demais';
+  end if;
+  return query select s.chave_entrada, s.chave_lugar, s.lat, s.lng, s.criado_em from public.portas_separadas s
+    where (s.chave_lugar = any (chaves) or s.chave_entrada = any (chaves)) and s.juntada_em is null
+      and (select count(*) from public.observacoes o
+            where o.id = any (s.passagens) and not o.recusada and public.separa_pelas_passagens(o.motorista_id))
+          = cardinality(s.passagens);
+end $$;
+revoke all on function public.portas_separadas(text[]) from public, anon;
+grant execute on function public.portas_separadas(text[]) to authenticated;
+
+-- A da 038, e a separação automática da entrada juntada, com quem juntou.
+create or replace function public.desfazer_separacao(geral text, entrada text)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  marcas int;
+  passagens int;
+  automaticas int;
+begin
+  if not public.eh_admin() then
+    raise exception 'só quem administra desfaz uma separação';
+  end if;
+  if coalesce(geral, '') = '' or entrada is null or length(entrada) <= length(geral) + 1
+     or left(entrada, length(geral) + 1) <> geral || '|' then
+    raise exception 'não é a chave de uma entrada deste endereço';
+  end if;
+  delete from public.correcoes where chave_lugar = entrada;
+  get diagnostics marcas = row_count;
+  update public.observacoes set recusada = true, pendente = false where chave_lugar = entrada and not recusada;
+  get diagnostics passagens = row_count;
+  update public.portas_separadas set juntada_em = now(), juntada_por = auth.uid()
+   where chave_entrada = entrada and juntada_em is null;
+  get diagnostics automaticas = row_count;
+  return json_build_object('marcas', marcas, 'passagens', passagens, 'automaticas', automaticas);
+end $$;
+
+revoke all on function public.desfazer_separacao(text, text) from public, anon;
+grant execute on function public.desfazer_separacao(text, text) to authenticated;
+
+-- ===== Para voltar como era (só se precisar): rode de novo a 046 (supabase/046_separar_sozinho.sql) e, do arquivo
+-- supabase/038_desfazer_separacao.sql, o bloco do desfazer_separacao. Depois, tirando os dois traços:
+-- drop function if exists public.separa_pelas_passagens(uuid);

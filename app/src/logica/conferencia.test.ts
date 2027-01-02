@@ -1,4 +1,4 @@
-import {agruparConferencia, contarConferencia, marcadasDoMesmoPonto, ruaDaChave, type MarcaEmConferencia, type PontoPendente} from './conferencia';
+import {agruparConferencia, contarConferencia, marcadasDoMesmoPonto, ruaDaChave, semSoEntregar, type MarcaEmConferencia, type PontoPendente} from './conferencia';
 
 const PINO = {lat: -10.9500, lng: -37.0500};
 // ~3,5 km ao norte, como as entregas marcadas de casa em 15/10
@@ -117,5 +117,35 @@ describe('marcadas do mesmo ponto', () => {
   it('o item da lista leva o aviso', () => {
     const [g] = agruparConferencia([linha('49000100|155')], new Map([['n1|49000100|155', {enderecos: 3, ruas: 2}]]));
     expect(g.mexem[0].mesmoPonto).toEqual({enderecos: 3, ruas: 2});
+  });
+});
+
+// Dono, 23/12: o Entregar simples é para adiantar, o pino está certo. A passagem longe da porta verificada continua
+// pendente no banco, sem contar para a porta; o cartão dela, que só servia para o "Definir" estragar a porta, sai.
+describe('a disputa de quem só apertou Entregar', () => {
+  const disputa = (chave: string, extra: Partial<MarcaEmConferencia> = {}) => linha(chave, {
+    ...PINO, lat_antes: PINO.lat, lng_antes: PINO.lng, situacao_antes: 'confirmado',
+    disputa: true, marca_lat: CASA.lat, marca_lng: CASA.lng, ...extra,
+  });
+  const marca = (chave: string, motorista_id = 'n1') => ({motorista_id, chave_lugar: chave});
+
+  it('sem correção dele no endereço, a disputa não vai para a conferência', () => {
+    expect(semSoEntregar([disputa('so-entregou')], [])).toEqual([]);
+  });
+
+  it('com a correção dele no endereço (marcou de propósito), a disputa fica', () => {
+    expect(semSoEntregar([disputa('marcou')], [marca('marcou')]).map(l => l.chave_lugar)).toEqual(['marcou']);
+  });
+
+  it('a correção de outro motorista no mesmo endereço não segura a disputa dele', () => {
+    expect(semSoEntregar([disputa('d')], [marca('d', 'outro')])).toEqual([]);
+  });
+
+  it('fora da disputa nada muda, com ou sem correção', () => {
+    expect(semSoEntregar([linha('m'), linha('p', {no_pino: true})], []).map(l => l.chave_lugar)).toEqual(['m', 'p']);
+  });
+
+  it('o número da conferência deixa de contar a do Entregar simples', () => {
+    expect(contarConferencia(agruparConferencia(semSoEntregar([disputa('a'), disputa('b'), linha('m')], [marca('b')])))).toBe(2);
   });
 });

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {hojeEmMaceio, PARADA_MIN, resumirDia, situacaoDaRota, suspeitaDaRota} from './painel';
+import {desdeEmMaceio, hojeEmMaceio, inicioDeHojeEmMaceio, PARADA_MIN, resumirDia, rotasDeAntes, rotasDoDia, situacaoDaRota, suspeitaDaRota} from './painel';
 
 const AGORA = Date.parse('2026-10-19T19:00:00Z'); // 16:00 em Maceió
 const antes = (min: number) => new Date(AGORA - min * 60000).toISOString();
@@ -19,6 +19,11 @@ describe('situação da rota no painel', () => {
 
   it('o dia é o de Maceió, não o de Greenwich', () => {
     expect(hojeEmMaceio(Date.parse('2026-10-20T01:30:00Z'))).toBe('2026-10-19');
+  });
+
+  // as janelas do Admin e do Minhas portas (revisão de 25/12): em UTC, às 22h o primeiro dia já era o seguinte
+  it('o primeiro dia de uma janela também é o de Maceió depois das 21h', () => {
+    expect(desdeEmMaceio(14, Date.parse('2026-12-26T01:00:00Z'))).toBe('2026-12-11');
   });
 });
 
@@ -181,6 +186,28 @@ describe('rota para conferir', () => {
     expect(d.paraConferir).toEqual([]);
   });
 
+  // dono, 19/12: as três rotas do dia com o Pedro, e a dele (José) no painel com a conta do admin. Ele abriu às
+  // 07:29, o Pedro às 07:44, nenhum tinha entregado. Nos 17 dias em que o admin abriu primeiro, o motorista fez 11.
+  it('sem entrega nas duas, a cópia do motorista fica e a de quem administra sai, mesmo aberta antes', () => {
+    const rotas = [
+      {id: 'do-admin', motorista: 'Admin', motorista_id: 'adm', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T10:29:00Z', doAdmin: true},
+      {id: 'do-pedro', motorista: 'Pedro', motorista_id: 'ped', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T10:44:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Pedro']});
+    expect(d.linhas.map(l => l.id)).toEqual(['do-pedro']);
+  });
+
+  it('quem administra e está entregando a própria rota fica, e a cópia do motorista sem entrega sai', () => {
+    const rotas = [
+      {id: 'do-admin', motorista: 'Admin', motorista_id: 'adm', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T09:21:00Z', doAdmin: true},
+      {id: 'luan-olhando', motorista: 'Luan', motorista_id: 'lua', at_id: 'AT20261019AAAAA', arquivo: 'planilha', criado_em: '2026-10-19T09:44:00Z'},
+    ];
+    const pacotes = rotas.map(r => ({rota_id: r.id, chave_lugar: '49000100|1', endereco: 'Rua Teste, 1', entregue_em: r.id === 'do-admin' ? antes(10) : null, lat: -10.9, lng: -37.0}));
+    const d = resumirDia(rotas, pacotes, new Set(), {agora: AGORA, motoristas: ['Luan']});
+    expect(d.linhas.map(l => l.id)).toEqual(['do-admin']);
+  });
+
   it('a parada sem pino por fazer entra uma vez por endereço; a entregue e a de rota para conferir, não', () => {
     const rotas = [{id: 'a', motorista: 'Teste', arquivo: null}, {id: 'b', motorista: 'Admin', arquivo: '01-01-2026 x.xlsx', doAdmin: true}];
     const p = (rota_id: string, chave_lugar: string | null, endereco: string, entregue_em: string | null = null, lat: number | null = null) =>
@@ -253,5 +280,35 @@ describe('parada sem local', () => {
     const p = (chave_lugar: string) => ({rota_id: 'a', chave_lugar, endereco: 'Rua Teste, ' + chave_lugar, entregue_em: null, lat: null, lng: null});
     const d = resumirDia(rotas, [p('49000100|1'), p('49000100|2')], new Set(), {agora: AGORA, comPosicao: new Set(['49000100|1'])});
     expect(d.semLocal.map(s => s.chave)).toEqual(['49000100|2']);
+  });
+});
+
+// Luan, 20/12: a rota do Jefferson aberta em 19/12 e entregue em 20/12 não aparecia no painel de 20/12.
+describe('a rota aberta antes e entregue hoje', () => {
+  // 20/12 às 10:46 em Maceió
+  const AGORA = Date.parse('2026-12-20T13:46:00Z');
+  const r = (id: string, dia: string) => ({id, dia});
+  const rotas = [r('hoje', '2026-12-20'), r('ontem', '2026-12-19'), r('ontem-parada', '2026-12-19'), r('velha', '2026-12-10')];
+
+  it('a de ontem com entrega hoje entra no dia de hoje', () => {
+    expect(rotasDoDia(rotas, new Set(['ontem']), AGORA).map(x => x.id)).toEqual(['hoje', 'ontem']);
+  });
+
+  it('a de ontem sem entrega hoje fica fora', () => {
+    expect(rotasDoDia(rotas, new Set(), AGORA).map(x => x.id)).toEqual(['hoje']);
+  });
+
+  it('a de mais de dois dias atrás fica fora, mesmo com entrega hoje', () => {
+    expect(rotasDoDia(rotas, new Set(['velha']), AGORA).map(x => x.id)).toEqual(['hoje']);
+  });
+
+  it('só as de antes de hoje e de até dois dias são procuradas', () => {
+    expect(rotasDeAntes([...rotas, r('anteontem', '2026-12-18'), r('tres', '2026-12-17')], AGORA).map(x => x.id)).toEqual(['ontem', 'ontem-parada', 'anteontem']);
+  });
+
+  it('o dia de hoje começa à meia-noite de Maceió', () => {
+    expect(inicioDeHojeEmMaceio(AGORA)).toBe('2026-12-20T03:00:00.000Z');
+    // 00:30 de 21/12 em Maceió ainda é 20/12 em UTC até as 03:00
+    expect(inicioDeHojeEmMaceio(Date.parse('2026-12-21T03:30:00Z'))).toBe('2026-12-21T03:00:00.000Z');
   });
 });

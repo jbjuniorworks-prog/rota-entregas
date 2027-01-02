@@ -1,7 +1,8 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {lugaresDaBusca, peneiraDaNuvem, peneiraDeChave, textoDaChave, type LugarDaBusca} from '../logica/busca';
-import {agruparConferencia, marcadasDoMesmoPonto, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
-import {hojeEmMaceio, resumirDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
+import {ehChaveAntigaSn} from '../logica/texto';
+import {agruparConferencia, marcadasDoMesmoPonto, semSoEntregar, type MarcaEmConferencia, type MotoristaEmConferencia, type PontoPendente} from '../logica/conferencia';
+import {desdeEmMaceio, inicioDeHojeEmMaceio, resumirDia, rotasDeAntes, rotasDoDia, type Dia, type MarcaDoAdmin, type PacoteDoDia} from '../logica/painel';
 import type {PacoteDaMarca} from '../logica/outraPorta';
 import type {PortaDaNuvem} from '../logica/triagem';
 import {porQueNaoVerificou, verificadasPorMotorista, type MarcaDoDia, type PacoteDaRota, type PortasDaRota, type VerificadasDoMotorista} from '../logica/verificacao';
@@ -91,6 +92,32 @@ export async function relatosRecentes(dias = 30): Promise<RelatoDaNuvem[] | null
   return (data || []) as RelatoDaNuvem[];
 }
 
+// Os erros de JavaScript dos celulares (047), um tipo por linha, já somados pelo banco.
+export interface ErroDoApp {
+  assinatura: string;
+  nome: string;
+  mensagem: string;
+  origem: 'erro' | 'promessa' | 'tela';
+  pilha: string[];
+  vezes: number;
+  motoristas: string[];
+  versoes: string[];
+  telas: string[];
+  dias_com_erro: number;
+  primeiro: string;
+  ultimo: string;
+}
+
+// Sem a migração, a função não existe: volta nulo, e o Admin diz.
+export async function errosRecentes(dias = 7): Promise<ErroDoApp[] | null> {
+  const {data, error} = await cliente().rpc('erros_recentes', {dias});
+  if (error) {
+    if (/erros_recentes|function|does not exist|schema cache/i.test(error.message)) return null;
+    falhou(error);
+  }
+  return (data || []) as ErroDoApp[];
+}
+
 export async function marcarRelato(id: number, resolvido: boolean) {
   const {error} = await cliente().rpc('marcar_relato', {id_: id, resolvido_: resolvido});
   falhou(error);
@@ -150,7 +177,7 @@ export type RotaBase = Omit<RotaResumo, 'pacotes' | 'entregues'>;
 // (2,1 s com o admin, 19/10) segurava os números do dia sem que eles a usassem.
 export async function listarRotasDoPeriodo(dias = 14): Promise<RotaBase[]> {
   const s = cliente();
-  const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
+  const desde = desdeEmMaceio(dias);
   // em partes: o servidor devolve 1.000 e cala, e 14 dias passam disso com uns 70 motoristas por dia
   const rotas = await paginado<any>((de, ate) => s.from('rotas').select('id, dia, at_id, arquivo, criado_em, motorista_id, perfis(nome, papel)').gte('dia', desde)
     .order('dia', {ascending: false}).order('criado_em', {ascending: false}).order('id').range(de, ate));
@@ -201,7 +228,14 @@ async function contarBaixando(s: SupabaseClient, ids: string[]): Promise<Contage
 // mesma `posicoes` que o celular pergunta ao carregar.
 export async function resumoDeHoje(rotas: RotaBase[], motoristas: string[], agora = Date.now()): Promise<Dia> {
   const s = cliente();
-  const hoje = rotas.filter(r => r.dia === hojeEmMaceio(agora));
+  // a de dias antes com entrega hoje também é de hoje (rotasDoDia)
+  const comEntregaHoje = new Set<string>();
+  await Promise.all(pedacos(rotasDeAntes(rotas, agora).map(r => r.id), 50).map(async parte => {
+    const xs = await paginado<{rota_id: string}>((de, ate) => s.from('pacotes').select('rota_id').in('rota_id', parte)
+      .gte('entregue_em', inicioDeHojeEmMaceio(agora)).order('id').range(de, ate));
+    for (const x of xs) comEntregaHoje.add(x.rota_id);
+  }));
+  const hoje = rotasDoDia(rotas, comEntregaHoje, agora);
   const pacotes: PacoteDoDia[] = [];
   await Promise.all(pedacos(hoje.map(r => r.id), 50).map(async parte => {
     pacotes.push(...await paginado<PacoteDoDia>((de, ate) => s.from('pacotes')
@@ -396,7 +430,7 @@ export interface UsoDoBotao {
 // Soma os dias e os motoristas. Linha com `antes` vazio é o total do botão; com `antes`
 // preenchido é "este botão foi tocado logo depois daquele".
 export async function usoDosBotoes(dias = 30): Promise<{lista: UsoDoBotao[]; diasComDado: number}> {
-  const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
+  const desde = desdeEmMaceio(dias);
   // em partes: o limit(5000) não passava das 1.000 que o servidor devolve, e 30 dias passam disso
   // no ritmo de outubro (uns 230 por semana)
   const linhas = await paginado<{dia: string; botao: string; antes: string; vezes: number}>((de, ate) => cliente().from('uso_dos_botoes')
@@ -589,7 +623,7 @@ export async function listarEmConferencia(): Promise<MotoristaEmConferencia[]> {
     paginado<PontoPendente>((de, ate) => s.from('correcoes').select(campos).eq('pendente', true).order('id').range(de, ate)),
     paginado<PontoPendente>((de, ate) => s.from('observacoes').select(campos).eq('pendente', true).eq('recusada', false).order('id').range(de, ate)),
   ]);
-  return agruparConferencia(data as MarcaEmConferencia[], marcadasDoMesmoPonto([...marcas, ...passagens]));
+  return agruparConferencia(semSoEntregar(data as MarcaEmConferencia[], marcas), marcadasDoMesmoPonto([...marcas, ...passagens]));
 }
 
 export async function decidirMarcas(motorista: string, chaves: string[], aprovar: boolean): Promise<number> {
@@ -613,7 +647,15 @@ export async function pacotesDaMarca(motorista: string, chave: string): Promise<
 }
 
 // devolve o id da marca, para o Desfazer da revisão apagá-la com volta
+// "CEP|sn" juntava todo S/N do CEP numa porta só (21/12): desde então nada é gravado nela, nem por quem administra.
+// O S/N de uma rota nova tem a chave do complemento; o de antes espera a regravação das chaves antigas.
+export const CHAVE_ANTIGA_SN = 'Endereço sem número com a chave de antes de 21/12, que juntava todo S/N do CEP: a porta não é gravada nela. Marque pelo pacote de uma rota nova.';
+function recusarAntigaSn(chave: string) {
+  if (ehChaveAntigaSn(chave)) throw new Error(CHAVE_ANTIGA_SN);
+}
+
 export async function confirmarPosicao(chave: string, lat: number, lng: number): Promise<number | null> {
+  recusarAntigaSn(chave);
   const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng}).select('id');
   falhou(error);
   const id = (data as {id?: number}[] | null)?.[0]?.id;
@@ -625,6 +667,7 @@ export async function confirmarPosicao(chave: string, lat: number, lng: number):
 // gravá-la), grava como antes e diz que foi como verificada.
 export const FALTA_040 = 'falta rodar o supabase/040_porta_estimada.sql: a porta foi como verificada';
 export async function estimarPosicao(chave: string, lat: number, lng: number): Promise<{id: number | null; estimada: boolean}> {
+  recusarAntigaSn(chave);
   const {data, error} = await cliente().from('correcoes').insert({chave_lugar: chave, lat, lng, estimada: true}).select('id');
   if (error && (error.code === 'PGRST204' || error.code === '42501' || /estimada/.test(error.message || ''))) {
     return {id: await confirmarPosicao(chave, lat, lng), estimada: false};
@@ -644,10 +687,26 @@ export async function apagarComVolta(tabela: TabelaDaLixeira, ids: number[]): Pr
   if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
   return typeof data === 'number' ? data : null;
 }
-export async function devolverDaLixeira(lixo: number): Promise<number> {
+// Com a 048, o que não voltou continua no registro da lixeira: quantas ficaram se lê nele, depois da volta.
+// A leitura que falha depois da volta não vira "Não deu certo": a volta já aconteceu, só não se sabe o que ficou.
+export interface Devolvidas {voltaram: number; ficaram: number | null}
+export async function devolverDaLixeira(lixo: number): Promise<Devolvidas> {
   const {data, error} = await cliente().rpc('devolver_da_lixeira', {lixo});
   if (error) throw new Error(semA039(error) ? FALTA_039 : error.message);
-  return (data as number) || 0;
+  const voltaram = (data as number) || 0;
+  try {
+    const resto = await cliente().from('lixeira').select('linhas').eq('id', lixo).maybeSingle();
+    if (resto.error) return {voltaram, ficaram: null};
+    return {voltaram, ficaram: (resto.data?.linhas as unknown[] | undefined)?.length || 0};
+  } catch { /* sem rede depois da volta: a mesma resposta de quando a leitura é recusada */
+    return {voltaram, ficaram: null};
+  }
+}
+export function textoDaVolta({voltaram, ficaram}: Devolvidas): string {
+  if (ficaram === null) return `Voltaram ${voltaram}. Veja em "Apagadas pelo Admin" se alguma ficou lá.`;
+  if (!voltaram) return 'Nada voltou: já existe outra linha no lugar dela (a passagem, do mesmo motorista naquele dia). Continua em "Apagadas pelo Admin".';
+  if (!ficaram) return 'Devolvida: voltou como era.';
+  return `Voltou ${voltaram} de ${voltaram + ficaram}. ${ficaram === 1 ? 'A outra continua' : 'As outras continuam'} em "Apagadas pelo Admin".`;
 }
 export interface Apagada {
   id: number;

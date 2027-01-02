@@ -112,6 +112,8 @@ export function textoDaChave(chave: string): {endereco: string; bairro: string} 
   const referencia = (n: string) => n.startsWith('sn ') ? `S/N, ${n.slice(3)}` : null;
   if (partes[0] === 'r') return {endereco: `${partes[1]}, ${referencia(partes[2]) ?? numero(partes[2])}`, bairro: partes[3] || ''};
   const cep = `CEP ${partes[0].slice(0, 5)}-${partes[0].slice(5)}`;
+  // o S/N com o complemento (21/12): "CEP|sn|<complemento>", e "-" quando ele não diz a porta
+  if (partes[1] === 'sn' && partes[2]) return {endereco: `${cep}, S/N${partes[2] === '-' ? '' : `, ${partes[2]}`}`, bairro: ''};
   return {endereco: `${cep}, ${referencia(partes[1]) ?? `nº ${numero(partes[1])}`}`, bairro: ''};
 }
 

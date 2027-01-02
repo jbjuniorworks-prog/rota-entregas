@@ -136,3 +136,15 @@ export function agruparConferencia(linhas: MarcaEmConferencia[], mesmoPonto: Rea
 
 export const totalDe = (g: MotoristaEmConferencia) => g.mexem.length + g.noPino.length + g.disputas.length;
 export const contarConferencia = (gs: MotoristaEmConferencia[]) => gs.reduce((n, g) => n + totalDe(g), 0);
+
+// Dono, 23/12: "se a pessoa coloca entreguei, é só pra adiantar e o pino está certo, pq tem que conferir?". O Entregar
+// simples grava só a passagem, com o GPS do toque, que pode ser o da moto ou o do caminho. Longe da porta verificada ela
+// nasce em disputa (030), e assim continua: pendente, ela não conta para a porta. O que sai é o cartão. Nele o
+// "Definir" punha a porta nesse ponto: em 23/12 o Estrada Sonho Meu, 220 foi 40 m para uma leitura de ±12 m, um minuto
+// depois de o caminho do Pedro passar a 2 m da porta. Das 59 portas definidas assim desde 10/11, 6 voltaram a ser
+// entregues na antiga. Fica a disputa de quem marcou de propósito (arrastou o pino, Entreguei aqui, Porta errada), que
+// grava uma correção: `marcas` são as correções pendentes.
+export function semSoEntregar(linhas: MarcaEmConferencia[], marcas: readonly Pick<PontoPendente, 'motorista_id' | 'chave_lugar'>[]): MarcaEmConferencia[] {
+  const marcou = new Set(marcas.map(m => m.motorista_id + '|' + m.chave_lugar));
+  return linhas.filter(l => !l.disputa || marcou.has(l.motorista_id + '|' + l.chave_lugar));
+}

@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import {carregarEstado, guardaEm, salvarEstado} from './logica/guarda';
 import type {PosicaoCompartilhada} from './logica/compartilhadas';
+import {corNaPaleta, type Paleta, paletaDasPlanilhas} from './logica/coresDasPlanilhas';
 import type {Grupo} from './logica/grupos';
 import type {Manobra} from './logica/manobras';
 import type {NomeNoMapa} from './logica/nomesNoMapa';
@@ -43,18 +44,22 @@ export interface Ui {
   soHoje: {id: string; lat: number; lng: number; metros: number; prefixo: string; exibido: string} | null;
   // a localização que chegou pelo Compartilhar (a do cliente, pelo WhatsApp), esperando ele dizer de qual entrega é
   localRecebido: {lat: number; lng: number} | null;
+  // o "Onde estou" da faixa do Arrumar (21/12): o ponto do GPS, à vista no mapa, esperando o "Pôr aqui"
+  ondeEstou: {id: string; lat: number; lng: number; precisao: number; vez: number} | null;
   selecionada: string | null;
   soDuvidas: boolean;
   ocupado: boolean;
   aviso: string;
   enquadrar: number;
-  focar: {id: string; vez: number} | null;
+  // noZoom: vai até o pino sem mudar a distância (marcando o lugar, ele pode ter aproximado para achar a casa)
+  focar: {id: string; vez: number; noZoom?: boolean} | null;
   desfazer: (() => void) | null;
   // uma segunda ação ao lado do Desfazer (26/11: "Não foi na porta", que tira só a porta)
   extra: {rotulo: string; fazer: () => void} | null;
   // `foco`: as marcas do assunto, sempre como pino; `enquadrar`: o que o mapa mostra ao abrir (sem ele, o foco, e
   // sem foco, todos os pontos)
-  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]; enquadrar?: Marca[]} | null;
+  // `manter`: redesenho da atualização sozinha do Admin, sem enquadrar de novo
+  marcas: {pontos: Marca[]; vez: number; foco?: Marca[]; enquadrar?: Marca[]; manter?: boolean} | null;
   // Onde o motorista está, e para onde está apontado. O mapa mostrava os pinos e não mostrava
   // ele: sem se ver no meio deles não dá para saber para que lado sair da esquina.
   // velocidade em m/s, só andando (acoes/posicoes.ts): o mapa prevê com ela entre uma leitura e outra
@@ -119,7 +124,7 @@ let geracao = 0;
 const ui: Ui = {
   tela: estado.paradas.length ? 'rota' : 'inicio', folha: 'proxima', escolhidas: [], grupos: [], pino: null, menu: false,
   // a Conferir que se abre pelo aviso do mapa é a das paradas que precisam dele
-  posicionando: null, marcandoLugar: null, qualPorta: null, soHoje: null, localRecebido: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
+  posicionando: null, marcandoLugar: null, qualPorta: null, soHoje: null, localRecebido: null, ondeEstou: null, selecionada: null, soDuvidas: true, ocupado: false, aviso: '', enquadrar: 1, focar: null, desfazer: null, extra: null, marcas: null,
   euAqui: null, irParaMim: 0, seguindo: true, cartaoDesde: null, cartaoTrocouEm: 0, abertoAoChegar: null, esperandoAdmin: 0, xarope: null, antiga: null, paradaAntiga: null, rotaDaAntiga: null, comentando: null, versaoNova: null, pinosNovos: null, nomesNoMapa: [], desvio: null, irAte: null, giroManual: null, telaAntesDoRelato: null, manobras: null, podeInstalar: false,
   minimizado: lerMinimizado(), semEspaco: false,
 };
@@ -137,6 +142,8 @@ const ouvintes = new Set<() => void>();
 const avisar = () => { versao++; ouvintes.forEach(f => f()); };
 
 let indice: {lista: Parada[]; quantas: number; onde: Map<string, Parada>} | null = null;
+// a paleta das planilhas, refeita uma vez por mudança: o mapa pede a cor de cada pino a cada desenho
+let paleta: {versao: number; lista: Parada[]; quantas: number; cores: Paleta} | null = null;
 
 export const loja = {
   get e(): Estado { return estado; },
@@ -159,6 +166,13 @@ export const loja = {
     return indice.onde.get(id);
   },
   area: (id: string) => estado.areas.find(a => a.id === id) || estado.areas[0],
+  // a cor do pino e do número: a da planilha, quando a área tem mais de uma (19/12)
+  cor(p: Pick<Parada, 'area' | 'rota'>): string {
+    if (!paleta || paleta.versao !== versao || paleta.lista !== estado.paradas || paleta.quantas !== estado.paradas.length) {
+      paleta = {versao, lista: estado.paradas, quantas: estado.paradas.length, cores: paletaDasPlanilhas(estado.areas, estado.paradas)};
+    }
+    return corNaPaleta(paleta.cores, loja.area(p.area), p);
+  },
 };
 
 let temporizador: ReturnType<typeof setTimeout> | undefined;

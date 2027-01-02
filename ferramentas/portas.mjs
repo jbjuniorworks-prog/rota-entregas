@@ -8,6 +8,10 @@
 //
 // Cada linha do arquivo é o que o Google Maps copia, endereço e link juntos:
 //   Av. Deputado Sílvio Teixeira, 184 - Jardins, Aracaju - SE, 49025-100 https://www.google.com/...
+//
+// Sem número (S/N), a porta é a do complemento (21/12), que o Google não copia: escreva-o depois de " | ", como
+// está na planilha. " | -" é o S/N sem complemento que diga a porta ("Casa", "chamar no WhatsApp").
+//   Rod. dos Náufragos - Mosqueiro, Aracaju - SE, 49008-093 https://www.google.com/... | Ed. Reserva Aimoré
 import {readFileSync} from 'node:fs';
 import {chavesDoLugar, grafiasDaRua} from './chave-rua.mjs';
 import {coordenada} from './coordenada.mjs';
@@ -64,10 +68,13 @@ if (!admins.length) { console.error('Nenhum admin ativo: a porta não sairia com
 const dono = admins[0];
 
 const aGravar = [];
-for (const l of linhas) {
+for (const linha of linhas) {
+  const [l, complemento] = linha.split(/\s\|\s/);
   const p = partes(l), c = coordenada(l);
   if (!p || !c) { console.log(`  ?  não entendi: ${l.slice(0, 70)}`); continue; }
-  const chaves = [...new Set(grafiasDaRua(p.rua).flatMap(rua => chavesDoLugar({...p, rua})))];
+  // "CEP|sn" sozinho juntava todo S/N do CEP numa porta só: sem o complemento, não grava
+  if (p.numero === 'sn' && p.cep && complemento === undefined) { console.log(`  ?  S/N sem o complemento depois de " | ": ${p.rua} (" | -" se não houver)`); continue; }
+  const chaves = [...new Set(grafiasDaRua(p.rua).flatMap(rua => chavesDoLugar({...p, rua, complemento: complemento === '-' ? '' : complemento})))];
   if (!chaves.length) { console.log(`  ?  sem CEP e sem bairro, não dá chave: ${p.rua} ${p.numero}`); continue; }
   console.log(`  ${p.rua}, ${p.numero} — ${p.bairro} -> ${c.lat}, ${c.lng}`);
   for (const chave of chaves) {

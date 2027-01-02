@@ -50,6 +50,9 @@ function ondeOBalao(giro: number) {
 const POR_BAIXO = -500;
 const POR_CIMA = 500;
 const ZOOM_DO_FOCO = 17;
+// o pedaço do mapa que falhou sem sinal: a primeira tentativa de novo, e o maior intervalo entre elas
+const RUAS_DE_NOVO_MS = 5000;
+const RUAS_DE_NOVO_MAX_MS = 60000;
 // a distância de quando o mapa começa a segui-lo: a do "onde estou" de antes, que o Pedro usava
 const ZOOM_DE_MIM = 17;
 // O GPS do celular manda uma leitura por segundo, mais ou menos. Entre uma e a seguinte, o mapa, a
@@ -242,6 +245,20 @@ interface NoMapa {
 // quantas vezes o mapa redesenhou, para o teste ver o que redesenha a tela (gps-fora-da-rota.spec.ts)
 let redesenhos = 0;
 
+// Para onde a bolinha e o mapa deslizam a partir desta leitura, e em quanto tempo: andando, até onde ele
+// estará na próxima leitura; devagar, até a leitura. Os dois usam a mesma conta, para ele ficar no meio.
+// Fora do componente, com o ritmo e o previsto do mapa passados: só mexe neles, então não muda a cada desenho.
+function deslizeDe(eu: NonNullable<typeof loja.ui.euAqui>, ritmo: {ms: number; ultima: number},
+  previsto: {current: {quando: number; para: {lat: number; lng: number}} | null}) {
+  if (eu.quando !== ritmo.ultima) {
+    if (ritmo.ultima) ritmo.ms = ritmoDoGps(ritmo.ms, eu.quando - ritmo.ultima);
+    ritmo.ultima = eu.quando;
+  }
+  const andando = eu.rumo != null && (eu.velocidade ?? 0) >= PREVER_A_PARTIR;
+  previsto.current = {quando: eu.quando, para: adiante(eu, ritmo.ms)};
+  return {para: previsto.current.para, ms: andando ? ritmo.ms : DESLIZAR_MS};
+}
+
 export default function Mapa() {
   const {e, ui} = useLoja();
   redesenhos++;
@@ -256,6 +273,9 @@ export default function Mapa() {
   const camadaLacos = useRef<L.LayerGroup | null>(null);
   const camadaNomes = useRef<L.LayerGroup | null>(null);
   const camadaTracos = useRef<L.LayerGroup | null>(null);
+  // o ponto do "Onde estou" esperando o "Pôr aqui" (main.tsx, Armado), e a vez que o mapa já foi até ele
+  const previaOndeEstou = useRef<L.CircleMarker | null>(null);
+  const previaVez = useRef(0);
   const nomesFeitos = useRef<NomeNoMapa[] | null>(null);
   const lacosFeitos = useRef<Grupo[] | null>(null);
   const pinos = useRef<Record<string, NoMapa>>({});
@@ -276,18 +296,6 @@ export default function Mapa() {
   // Trocando um deslize pelo da leitura nova: o Leaflet encerra o de antes e avisa o fim da mexida ali
   // mesmo, dentro do panTo, e o "voltar para ele" recentrava sem animação, um salto de 10 px por leitura.
   const trocandoDeslize = useRef(false);
-  // Para onde a bolinha e o mapa deslizam a partir desta leitura, e em quanto tempo: andando, até onde ele
-  // estará na próxima leitura; devagar, até a leitura. Os dois usam a mesma conta, para ele ficar no meio.
-  const deslizeDe = (eu: NonNullable<typeof ui.euAqui>) => {
-    const r = ritmo.current;
-    if (eu.quando !== r.ultima) {
-      if (r.ultima) r.ms = ritmoDoGps(r.ms, eu.quando - r.ultima);
-      r.ultima = eu.quando;
-    }
-    const andando = eu.rumo != null && (eu.velocidade ?? 0) >= PREVER_A_PARTIR;
-    previsto.current = {quando: eu.quando, para: adiante(eu, r.ms)};
-    return {para: previsto.current.para, ms: andando ? r.ms : DESLIZAR_MS};
-  };
   // o trecho até a próxima, inteiro, e o traço desenhado dele, cortado onde a bolinha está
   const linhaBase = useRef<{trecho: [number, number][]; traco: L.Polyline} | null>(null);
   const linhaComGps = useRef(false);
@@ -321,7 +329,38 @@ export default function Mapa() {
     const m = L.map(div.current!, {zoomSnap: 0, zoomDelta: 1}).setView([-15.8, -47.9], 4);
     // O mapa vai além do 19 do OpenStreetMap, com o desenho do 19 ampliado: lá os pinos a menos de uns 7 m ainda se
     // cobriam, e só se separavam segurando a pinça além do máximo (dono, 05/12: "só libera se segurar a tela no max").
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1}).addTo(m);
+    // crossOrigin: com CORS o sw.js guarda o pedaço com o tamanho dele (o servidor manda Access-Control-Allow-Origin: *)
+    const ruas = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: ZOOM_MAXIMO, maxNativeZoom: 19, attribution: '© OpenStreetMap', updateWhenIdle: true, keepBuffer: 1, crossOrigin: true}).addTo(m);
+    // Sem sinal, o pedaço que falhou ficava em branco para sempre: o Leaflet não pede de novo, e nem zoom nem
+    // arrasto o refaziam (celular de teste, 21/12). Faltando algum, pede de novo, cada vez mais espaçado (no 4G
+    // sem dados o celular continua "online" e não avisa nada), e na hora quando ele avisa que a rede voltou.
+    // Só os pedaços que falharam, cada um no seu lugar: pedir o mapa inteiro de novo (`redraw`) apagava também o que
+    // estava desenhado, e sem sinal nada voltava. O mapa ficava todo cinza, com os pinos por cima (dono, na rua, 23/12).
+    let espera = RUAS_DE_NOVO_MS;
+    let marcada: number | undefined;
+    const falharam = new Set<HTMLImageElement>();
+    const pedirRuas = () => {
+      marcada = undefined;
+      if (!navigator.onLine) return;
+      // o que saiu da tela o Leaflet já tirou do mapa; o que está nele carrega pelo mesmo endereço, e o Leaflet
+      // o recebe como o pedaço que esperava
+      // eslint-disable-next-line no-self-assign -- dar o mesmo src de novo é o que faz a imagem ser pedida outra vez
+      for (const t of [...falharam]) { falharam.delete(t); if (t.isConnected) t.src = t.src; }
+    };
+    ruas.on('tileerror', ev => {
+      falharam.add(ev.tile as HTMLImageElement);
+      if (marcada != null) return;
+      marcada = window.setTimeout(pedirRuas, espera);
+      espera = Math.min(espera * 2, RUAS_DE_NOVO_MAX_MS);
+    });
+    const voltouARede = () => { clearTimeout(marcada); pedirRuas(); };
+    // um pedaço que carregou diz que a rede voltou: os que falharam não esperam a tentativa marcada (até 60 s)
+    ruas.on('tileload', ev => {
+      falharam.delete(ev.tile as HTMLImageElement);
+      espera = RUAS_DE_NOVO_MS;
+      if (falharam.size) voltouARede();
+    });
+    window.addEventListener('online', voltouARede);
     // o trecho que o mapa não tem vai por baixo da linha da rota, como as ruas do mapa
     m.createPane('tracos').style.zIndex = '350';
     camadaTracos.current = L.layerGroup().addTo(m);
@@ -497,6 +536,11 @@ export default function Mapa() {
       el.removeEventListener('pointerdown', desce, true);
       document.removeEventListener('pointerup', sobe, true);
       document.removeEventListener('pointercancel', sobe, true);
+      window.removeEventListener('online', voltouARede);
+      clearTimeout(marcada);
+      // #192: no meio de uma animação de zoom, o Leaflet 1.9.4 a encerra por um timer de 250 ms que o remove() não
+      // cancela, e o timer lia o painel que o remove() apaga ("_leaflet_pos"). Sem animação em curso, ele sai logo.
+      (m as unknown as {_animatingZoom: boolean})._animatingZoom = false;
       m.remove();
       if ((window as any).rotaTeste === daqui) delete (window as any).rotaTeste;
     };
@@ -544,7 +588,7 @@ export default function Mapa() {
         apagado: g.ps.every(x => x.entregue || x.adiada)};
     }));
     const desenho = [
-      pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, p.stop, p.adicional, p.unidades, rotuloDe(p),
+      pilhas.map(g => g.ps.map(p => [p.id, p.lat, p.lng, p.entregue, p.adiada, p.precisao, p.area, loja.cor(p), p.stop, p.adicional, p.unidades, rotuloDe(p),
         (p.reclamacoes || []).map(r => r.motivo).join('+'), ehComercial(p)].join(',')).join(';')).join('/'),
       e.inicio && [e.inicio.lat, e.inicio.lng, e.inicio.exibido].join(','),
       e.fim && [e.fim.lat, e.fim.lng, e.fim.exibido].join(','),
@@ -580,7 +624,7 @@ export default function Mapa() {
         const letra = escolhendo ? letraDoPino(escolhidas, g.ps.map(x => x.id)) : '';
         // circulado: a cor que a área do grupo vai ter quando ele montar a rota
         const k = g.ps.map(x => grupoDe.get(x.id)).find(x => x != null);
-        const cor = letra ? '#111827' : k != null ? cores[k % cores.length] : loja.area(p.area).cor;
+        const cor = letra ? '#111827' : k != null ? cores[k % cores.length] : loja.cor(p);
         const apagado = p.entregue || !!p.adiada;
         const so = g.ps.length === 1;
         const rotulo = letra || (p.entregue ? '✓' : p.adiada ? '⏸' : rotuloDe(p)) + (so ? '' : `+${g.ps.length - 1}`);
@@ -734,7 +778,8 @@ export default function Mapa() {
     // O pino tocado à vista, acima do cartão que ele abriu (visto no celular de teste, 05/12): o cartão sobe, o
     // mapa encolhe mantendo o meio, e o pino tocado perto do pé ficava atrás do cartão; perto do alto, o balão
     // ficava atrás da faixa da curva. Depois de o cartão assentar, o mapa anda só o que falta.
-    const aberto = ui.pino ? ui.pino.join('+') : null;
+    // Marcando o lugar, o painel sai (main.tsx): ao terminar, o cartão volta e o pino recém-marcado vai para cima dele
+    const aberto = ui.pino && !ui.posicionando ? ui.pino.join('+') : null;
     if (aberto !== pinoMostrado.current) {
       pinoMostrado.current = aberto;
       pinoParaMostrar = aberto && giro.current == null ? {chave: aberto, ate: Date.now() + CONFERIR_O_PINO_MS} : null;
@@ -765,7 +810,7 @@ export default function Mapa() {
     if (querAdmin) {
       marcado.current = marcasAdmin!.vez;
       const enquadrar = marcasAdmin!.enquadrar || marcasAdmin!.foco || marcasAdmin!.pontos;
-      if (enquadrar.length) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
+      if (enquadrar.length && !marcasAdmin!.manter) m.fitBounds(enquadrar.map(x => [x.lat, x.lng] as [number, number]), {padding: [40, 40], maxZoom: 17});
     }
     if (querEnquadrar) {
       enquadrado.current = ui.enquadrar;
@@ -775,7 +820,7 @@ export default function Mapa() {
     if (querFocar) {
       focado.current = ui.focar!.vez;
       const p = loja.parada(ui.focar!.id);
-      if (p && p.lat != null && p.lng != null) m.setView([p.lat, p.lng], ZOOM_DO_FOCO);
+      if (p && p.lat != null && p.lng != null) m.setView([p.lat, p.lng], ui.focar!.noZoom ? m.getZoom() : ZOOM_DO_FOCO);
     }
     if (querSeguir) {
       // Ao começar, chega perto, de uma vez: o cartão costuma mudar de altura logo em seguida (a
@@ -789,7 +834,7 @@ export default function Mapa() {
       // O andar é animado, no tempo de uma leitura do GPS à seguinte, junto com a bolinha (DESLIZAR_MS):
       // o pulo a cada leitura era um tranco, e no mapa girado mais ainda (28/11).
       else {
-        const d = deslizeDe(eu!);
+        const d = deslizeDe(eu!, ritmo.current, previsto);
         trocandoDeslize.current = true;
         try {
           m.panTo(meioDoSeguir(m, {...eu!, ...d.para}, m.getZoom(), giro.current), {animate: true, duration: d.ms / 1000, easeLinearity: 1});
@@ -798,6 +843,21 @@ export default function Mapa() {
         }
       }
     } else if (pediuEu && eu) m.setView([eu.lat, eu.lng], Math.max(m.getZoom(), ZOOM_DE_MIM));
+  });
+
+  // O "Onde estou" do Arrumar só mostra o ponto (21/12): o mapa vai até ele, com um anel em volta da bolinha do GPS. O anel
+  // não recebe toque: tocar ali é tocar no mapa, que escolhe o ponto tocado.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    const q = ui.tela === 'rota' && ui.posicionando && ui.ondeEstou?.id === ui.posicionando ? ui.ondeEstou : null;
+    if (!q) { previaOndeEstou.current?.remove(); previaOndeEstou.current = null; return; }
+    if (!previaOndeEstou.current) previaOndeEstou.current = L.circleMarker([q.lat, q.lng], {radius: 16, color: '#1d4ed8', weight: 3, dashArray: '5 5', fillOpacity: 0.12, interactive: false}).addTo(m);
+    else previaOndeEstou.current.setLatLng([q.lat, q.lng]);
+    if (previaVez.current !== q.vez) {
+      previaVez.current = q.vez;
+      m.setView([q.lat, q.lng], Math.max(m.getZoom(), ZOOM_DO_FOCO));
+    }
   });
 
   // Circulando (16/10): um dedo desenha o círculo, e o mapa só mexe com dois. Arrastar com um dedo
@@ -880,7 +940,7 @@ export default function Mapa() {
       marcadorEu.current.setIcon(iconeDeMim(eu.rumo));
       rumoDoMarcador.current = eu.rumo;
     }
-    const de = euNaTela.current, {para, ms} = deslizeDe(eu);
+    const de = euNaTela.current, {para, ms} = deslizeDe(eu, ritmo.current, previsto);
     const pousar = (p: {lat: number; lng: number}) => { euNaTela.current = p; marcadorEu.current!.setLatLng([p.lat, p.lng]); cortarLinha(); };
     if (!de || haversine(de, para) > DESLIZAR_ATE_M) { pousar(para); return; }
     const inicio = performance.now();

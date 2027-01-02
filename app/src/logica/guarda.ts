@@ -34,6 +34,8 @@ export const CHAVES = {
   buscas: 'rota-entregas-buscas',
   adminVisto: 'rota-entregas-admin-visto',
   comerciais: 'rota-entregas-comerciais',
+  // desde quando o primeiro comercial que ainda não subiu espera: entra no "para enviar há N min" do topo
+  comerciaisDesde: 'rota-entregas-comerciais-desde',
   localGuardado: 'rota-entregas-local-guardado',
   dono: 'rota-entregas-dono',
   somPerto: 'rota-entregas-som-perto',
@@ -43,6 +45,10 @@ export const CHAVES = {
   caminhoParaEnviar: 'rota-entregas-caminho-para-enviar',
   guiaDasCurvas: 'rota-entregas-guia-das-curvas',
   mapaGira: 'rota-entregas-mapa-gira',
+  // os erros de JavaScript deste celular, limpos de dado de cliente (logica/erros.ts)
+  erros: 'rota-entregas-erros',
+  // quantas vezes de cada um já chegaram à nuvem (047)
+  errosEnviados: 'rota-entregas-erros-enviados',
 } as const;
 
 // Cada conta tem o seu dia no aparelho (auditoria da fila, 20/10). As chaves de sempre guardam só
