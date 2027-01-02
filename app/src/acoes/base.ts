@@ -1,4 +1,4 @@
-import {envelhecer} from '../logica/avisoDaRota';
+import {envelhecer, voltarAviso, type AvisoAntes} from '../logica/avisoDaRota';
 import {criarFila} from '../logica/fila';
 import {marcarIsoladas} from '../logica/geo';
 import {criarMemoria} from '../logica/memoria';
@@ -38,6 +38,15 @@ export function desatualizarRota(mudouMuito = false) {
   const r = e().rota;
   if (!r) return;
   envelhecer(r, mudouMuito);
+  posicaoMudou();
+}
+
+// O Desfazer de um movimento de pino: as marcas de rota velha voltam como estavam antes dele, se nada mais mexeu nelas
+// (logica/avisoDaRota.ts). Senão, como qualquer mudança de posição.
+export function voltarAvisoDaRota(a: AvisoAntes | undefined) {
+  if (!voltarAviso(e().rota, a)) { desatualizarRota(); return; }
+  marcarIsoladas(e().paradas);
+  // a rota refeita sozinha que o movimento agendou: com o pino de volta, ela não tem mais motivo (agendarRefazer)
   posicaoMudou();
 }
 

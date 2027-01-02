@@ -17,13 +17,14 @@ import {MESMA_PORTA} from '../logica/outraPorta';
 import {CHAVES} from '../logica/guarda';
 import {localDeHoje} from '../logica/localGuardado';
 import {portaDesfazivel} from '../logica/desfazerPorta';
+import {avisoDoMovimento, fotoDoAviso} from '../logica/avisoDaRota';
 import {linkDoWhatsAppPara, mensagemPedirLocalizacao, numeroParaWhatsApp} from '../logica/telefone';
 import type {Parada, PortaAntes, Ponto} from '../logica/tipos';
 import {guarda, loja, MINIMIZADO, status, type Ui} from '../loja';
 import {foraDaRegiao} from '../servicos/geocodificacao';
 import {clienteNuvem, nuvem} from '../servicos/nuvem';
 import type {ClienteNuvem} from '../logica/fila';
-import {contar, desatualizarRota, e, enviarFila, ESPERA_DA_PORTA, fila, memoria, ui} from './base';
+import {contar, desatualizarRota, e, enviarFila, ESPERA_DA_PORTA, fila, memoria, ui, voltarAvisoDaRota} from './base';
 import {abrir, alturaAgora, irPara, voltar} from './navegacao';
 import {cartaoAoAndar} from '../logica/seguir';
 import {avisarPerto} from './aviso';
@@ -636,6 +637,7 @@ function desfazerMudanca(p: Parada): number {
   const grupo = p.mudanca?.grupo;
   if (!grupo) return 0;
   const juntas = e().paradas.filter(q => q.mudanca?.grupo === grupo && portaDesfazivel(q)?.de === 'mudanca');
+  const aviso = juntas[0]?.mudanca?.aviso;
   for (const q of juntas) {
     voltarDaPorta(q, q.mudanca!);
     delete q.mudanca;
@@ -643,7 +645,7 @@ function desfazerMudanca(p: Parada): number {
   if (!juntas.length) return 0;
   enviarFila();
   if (juntas.some(q => q.adiada)) marcarIsoladas(e().paradas);
-  else desatualizarRota();
+  else voltarAvisoDaRota(aviso);
   loja.mudou();
   return juntas.length;
 }
@@ -778,6 +780,7 @@ Levar as duas para o ponto que você marcou, para virarem uma parada só?`)) {
 
 Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
   const longe = [p, ...juntas].some(x => x.lat != null && x.lng != null && haversine(x as Ponto, {lat, lng}) > MUDOU_MUITO);
+  const foto = fotoDoAviso(e().rota);
   const quando = Date.now();
   for (const x of [p, ...juntas]) guardarMudanca(x, {lat, lng}, `${quando}-${p.id}`, quando);
   const desfazer = () => { if (desfazerMudanca(p)) status('Posição anterior de volta.', 3000); };
@@ -794,7 +797,11 @@ Levar todas para o ponto novo junto com esta?`)) juntas.push(...irmas);
     if (!naEmprestada(x)) guardarNome(x, lat, lng);
   }
   if (p.adiada) marcarIsoladas(e().paradas);
-  else desatualizarRota(longe);
+  else {
+    desatualizarRota(longe);
+    const aviso = avisoDoMovimento(foto, e().rota);
+    if (aviso) for (const x of [p, ...juntas]) if (x.mudanca) x.mudanca.aviso = aviso;
+  }
   loja.mudou();
   const quantas = juntas.length ? ` (${juntas.length + 1} entregas deste endereço)` : '';
   // A que não estava na ordem (sem local até agora, ou chegada depois de montar) continua fora dela: a rota refeita
@@ -1131,6 +1138,7 @@ export function cancelarQualPorta() {
 // `daEntrega`: falso no "Separar aqui", que é de propósito e fica com o peso de quem administra (042).
 export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao: number, daEntrega = true): {guardou: boolean; deLonge: boolean} {
   const longe = ps.some(x => x.lat != null && x.lng != null && haversine(x as Ponto, {lat, lng}) > MUDOU_MUITO);
+  const foto = fotoDoAviso(e().rota);
   // todas antes de lembrar qualquer uma: as do mesmo endereço dividem a mesma memória
   const quando = Date.now();
   const antes: PortaAntes[] = ps.map(p => ({
@@ -1149,7 +1157,11 @@ export function portaDaEntrega(ps: Parada[], lat: number, lng: number, precisao:
     if (chave) segurarPorta(p, chave, lat, lng, precisao, seguia);
   });
   if (ps.some(p => p.adiada)) marcarIsoladas(e().paradas);
-  else desatualizarRota(longe);
+  else {
+    desatualizarRota(longe);
+    const aviso = avisoDoMovimento(foto, e().rota);
+    if (aviso) for (const p of ps) if (p.portaAntes) p.portaAntes.aviso = aviso;
+  }
   enviarFila();
   loja.mudou();
   return {guardou, deLonge};
@@ -1167,7 +1179,7 @@ export function desfazerPorta(p: Parada) {
   voltarDaPorta(p, a);
   if (a.memoria) enviarFila();
   if (p.adiada) marcarIsoladas(e().paradas);
-  else desatualizarRota();
+  else voltarAvisoDaRota(a.aviso);
 }
 
 // O rumo só vale quando ele está andando: parado, o GPS devolve lixo ou nada, e uma seta que

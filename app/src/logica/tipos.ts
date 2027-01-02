@@ -1,3 +1,4 @@
+import type {AvisoAntes} from './avisoDaRota';
 import type {FotoDaMemoria} from './memoria';
 
 export type Precisao = 'exato' | 'planilha' | 'lembrado' | 'manual' | 'bom' | 'rua' | 'longe' | 'bairro' | 'aproximada' | 'numero' | 'censo' | 'vizinha' | 'confirmado' | 'estimado' | 'emprestada' | 'ruim' | 'nao' | 'pendente';
@@ -128,6 +129,8 @@ export interface PortaAntes {
   memoria: FotoDaMemoria | null;
   // quando a porta foi marcada: o Desfazer do cartão vale só no mesmo dia. Falta nas de antes de 25/11.
   quando?: number;
+  // o aviso de rota velha antes do movimento, para o Desfazer devolver (logica/avisoDaRota.ts)
+  aviso?: AvisoAntes;
   // o toque mudou o pino e não guardou porta (o pino emprestado, memoria.ts): voltar fica neste celular (21/12)
   soNestaRota?: boolean;
 }
