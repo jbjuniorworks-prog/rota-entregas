@@ -41,8 +41,8 @@ test('o plano casa parte dos pacotes: os casados levam o número, os outros fica
   ]);
   expect(ps[0].lat).toBeCloseTo(-10.947, 5);
   await paraABase(page);
-  // sem prova de que estão fora da gaiola, nada de aviso vermelho
-  await expect(page.locator('[data-fora-da-gaiola]')).toHaveCount(0);
+  // os dois que o plano não traz não estão na gaiola: o plano é a gaiola
+  await expect(page.locator('[data-fora-da-gaiola]').first()).toContainText('2 pacotes não estão na sua gaiola.');
   await verNoMapa(page, -10.947, -37.05123, 19);
   await expect(page.locator('.leaflet-marker-icon .balao', {hasText: /^P23/}).first()).toBeVisible();
   await expect(page.locator('.leaflet-marker-icon .balao', {hasText: /ADS/})).toHaveCount(0);
