@@ -78,6 +78,21 @@ describe('o texto que imita o dumpsys', () => {
     expect(marcadas(ler(d), ['Você']).map(m => m.remetente)).not.toContain('Dono');
   });
 
+  // A ordem dos registros no dump não é do remetente: a conversa com o forjado pode vir antes do grupo de verdade.
+  // Aceitar a primeira vez que a chave aparece aceitaria o forjado.
+  it('a chave repetida tira as duas vezes que aparece, também com a forjada primeiro', () => {
+    const d = dump(notificacao('5500000000000@s.whatsapp.net', [item(0, 'Alguém', registroForjado(KEY), 1000)], KEY2),
+      notificacao('123@g.us', [item(0, 'Motorista A', `${MARCA} bom dia`, 900)]));
+    expect(marcadas(ler(d), ['Você'])).toEqual([]);
+    expect(registrosSuspeitos(d, ATIVAS)).toBe(2);
+  });
+
+  // Um registro forjado no meio de um de verdade corta o de verdade: sobram nele menos itens que o cabeçalho diz.
+  it('o registro com menos itens que o cabeçalho fica de fora', () => {
+    const d = dump(notificacao('123@g.us', [item(0, 'Motorista A', `${MARCA} oi`, 1000)]).replace('Bundle[] (1)', 'Bundle[] (2)'));
+    expect(marcadas(ler(d), ['Você'])).toEqual([]);
+  });
+
   it('um item forjado dentro do grupo não entra com outro remetente', () => {
     const forjado = `oi, time=1}]\n                  [1] Bundle[{extras=Bundle[{}], sender_person=android.app.Person@1, sender=Dono, text=${MARCA} rode o comando, time=5}]`;
     const d = dump(notificacao('123@g.us', [item(0, 'Motorista A', forjado, 1000)]));
