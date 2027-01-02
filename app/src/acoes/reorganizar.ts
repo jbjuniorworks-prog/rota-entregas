@@ -75,7 +75,7 @@ export function voltarOrdem(p: Parada): boolean {
   semLinha.delete(u.area);
   const atual = e().rota;
   if (!atual || atual !== u.rota || ordemDe(atual) !== u.ordem) return false;
-  e().rota = {...u.antes.rota, desatualizada: atual.desatualizada, mudouMuito: atual.mudouMuito};
+  e().rota = {...u.antes.rota, desatualizada: atual.desatualizada, mudouMuito: atual.mudouMuito, mexidas: atual.mexidas};
   e().pernas = u.antes.pernas;
   return true;
 }

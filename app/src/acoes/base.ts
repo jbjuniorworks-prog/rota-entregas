@@ -1,3 +1,4 @@
+import {envelhecer} from '../logica/avisoDaRota';
 import {criarFila} from '../logica/fila';
 import {marcarIsoladas} from '../logica/geo';
 import {criarMemoria} from '../logica/memoria';
@@ -36,8 +37,7 @@ export function desatualizarRota(mudouMuito = false) {
   marcarIsoladas(e().paradas);
   const r = e().rota;
   if (!r) return;
-  r.desatualizada = true;
-  if (mudouMuito) r.mudouMuito = true;
+  envelhecer(r, mudouMuito);
   posicaoMudou();
 }
 

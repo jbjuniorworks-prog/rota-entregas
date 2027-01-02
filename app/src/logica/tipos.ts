@@ -209,6 +209,9 @@ export interface Rota {
   // posições mudaram depois que ela foi montada: a ordem continua valendo, as estimativas não
   desatualizada?: boolean;
   mudouMuito?: boolean;
+  // quantas vezes as duas marcas acima mudaram: o Desfazer de um movimento só as devolve se nada mexeu depois dele
+  // (logica/avisoDaRota.ts)
+  mexidas?: number;
   // do primeiro pino entregue ao último (logica/kmDaRota.ts): pelas ruas, e pelo caminho gravado quando ele não tem
   // buraco. `chave`: as entregas que ele descreve (chaveDoKm)
   km?: {chave: string; ruas: number; gps: number | null; lugares: number};
