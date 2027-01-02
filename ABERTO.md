@@ -155,6 +155,16 @@ ação sair. Conferido no moto g54: o botão livre o tempo todo. Com a letra gra
 longe do pino) fica cortada na tira, e o Desfazer dela pode pedir rolagem na faixa. Para roteiros de aparelho: depois de uma ação com mensagem no topo, confira
 o `elementFromPoint` no ponto do toque ou espere a mensagem sair.
 
+**Eixo 3, segurança e custo (02/01):** parte da auditoria de 28/12 (relatório fora do git), conferida contra a main
+de 02/01. A 050 já tinha resolvido a separação automática de porta. Os outros achados seguem com o dono, um PR por
+tema, e os detalhes só entram aqui quando o conserto entrar. Primeiro conserto, branch `grupo-como-texto-de-terceiros`:
+as mensagens do grupo chegam ao Claude como texto de terceiros, entre aspas de JSON e numa linha cada, e o coletor
+descarta a notificação cujo texto imita o formato do `dumpsys` (a chave tem de estar no `cmd notification list` uma
+vez só, e os itens têm de bater com a contagem do cabeçalho). No moto, em 02/01, o leitor novo e o antigo leram as
+mesmas 9 mensagens, e nenhum registro saiu. **O coletor que já está rodando continua com o código antigo até ser
+reiniciado.** Custo: o backup de 02/01 tem 91,7 mil linhas e 7,5 MB, e cresce uns 2,5 MB por mês. O plano e o tráfego
+do Supabase não foram conferidos (ficam no painel).
+
 ## Dois aparelhos no USB (31/12, dono: "temos um novo celular conectado ao pc, nesse temos bateria pra testar sem medo")
 
 Um Galaxy Tab A 8.0 (SM-T290) ficou ligado no PC junto do moto g54. Com dois aparelhos o `adb` sem `-s` recusa, e o
